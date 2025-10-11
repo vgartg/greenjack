@@ -22,6 +22,12 @@ export interface Lane {
   len: number;
 }
 
+/** The way through a junction from one lane into another. */
+export interface Turn {
+  len: number;
+  at(s: number): [x: number, y: number, angle: number];
+}
+
 // All distances are in board tiles.
 export const WIDTH = 51;
 export const HEIGHT = 33;
@@ -107,3 +113,41 @@ COLS.forEach((_, c) => {
 
 export const junctions = [...nodes.values()].filter((n) => !n.gate);
 export const gates = [...nodes.values()].filter((n) => n.gate);
+
+const turns = new Map<string, Turn>();
+
+export function turn(a: Lane, b: Lane): Turn {
+  const key = `${a.key}|${b.key}`;
+  let t = turns.get(key);
+  if (!t) turns.set(key, (t = makeTurn(a, b)));
+  return t;
+}
+
+function makeTurn(a: Lane, b: Lane): Turn {
+  const { x1: ax, y1: ay } = a;
+  const { x0: bx, y0: by } = b;
+  if (a.axis === b.axis) {
+    const len = Math.hypot(bx - ax, by - ay);
+    const angle = Math.atan2(a.dy, a.dx);
+    return { len, at: (s) => [ax + a.dx * s, ay + a.dy * s, angle] };
+  }
+  const cx = a.axis === 'EW' ? bx : ax;
+  const cy = a.axis === 'EW' ? ay : by;
+  const point = (t: number): [number, number, number] => {
+    const u = 1 - t;
+    const tx = u * (cx - ax) + t * (bx - cx);
+    const ty = u * (cy - ay) + t * (by - cy);
+    return [
+      u * u * ax + 2 * u * t * cx + t * t * bx,
+      u * u * ay + 2 * u * t * cy + t * t * by,
+      Math.atan2(ty, tx),
+    ];
+  };
+  let len = 0;
+  for (let i = 1, p = point(0); i <= 12; i++) {
+    const q = point(i / 12);
+    len += Math.hypot(q[0] - p[0], q[1] - p[1]);
+    p = q;
+  }
+  return { len, at: (s) => point(Math.min(1, s / len)) };
+}
