@@ -1,0 +1,175 @@
+import { gates, lanes, lanesFrom, nodes, turn, type Lane } from './map';
+import type { Rng } from './rng';
+import type { Signal } from './signal';
+
+export const CAR = 0.85;
+const GAP = 0.35;
+const SPEED = 2.2;
+const ACCEL = 2.6;
+const BRAKE = 4;
+
+export interface Car {
+  lane: Lane;
+  /** Lane it will take after the junction, or null when it leaves the map. */
+  next: Lane | null;
+  inTurn: boolean;
+  s: number;
+  v: number;
+  wait: number;
+  paint: number;
+}
+
+export class Traffic {
+  cars: Car[] = [];
+  private onLane = new Map<string, Car[]>();
+  private spawnIn = 0;
+
+  constructor(
+    private signals: Map<string, Signal>,
+    private rnd: Rng,
+    private population: number,
+  ) {
+    for (let i = 0; i < population; i++) this.scatter();
+    this.index();
+  }
+
+  /** Position of the middle of the car and its heading. */
+  static pose(car: Car): [number, number, number] {
+    const { lane, next, s } = car;
+    if (car.inTurn && next) return turn(lane, next).at(s);
+    return [lane.x0 + lane.dx * s, lane.y0 + lane.dy * s, Math.atan2(lane.dy, lane.dx)];
+  }
+
+  step(dt: number) {
+    this.index();
+    for (const car of this.cars) {
+      const d = this.freeAhead(car);
+      const safe = Math.sqrt(2 * BRAKE * Math.max(0, d));
+      car.v = d < 0.02 ? 0 : Math.min(car.v + ACCEL * dt, SPEED, safe);
+      car.s += Math.min(car.v * dt, Math.max(0, d));
+      car.wait = car.v < 0.15 ? car.wait + dt : 0;
+    }
+    this.cars = this.cars.filter((car) => this.advance(car));
+    this.spawnIn -= dt;
+    if (this.spawnIn <= 0 && this.cars.length < this.population) {
+      this.spawnIn = 0.4;
+      this.spawn();
+    }
+  }
+
+  private index() {
+    this.onLane.clear();
+    for (const car of this.cars) {
+      const list = this.onLane.get(car.lane.key);
+      if (list) list.push(car);
+      else this.onLane.set(car.lane.key, [car]);
+    }
+  }
+
+  private tail(lane: Lane): Car | null {
+    let last: Car | null = null;
+    for (const c of this.onLane.get(lane.key) ?? []) {
+      if (!c.inTurn && (!last || c.s < last.s)) last = c;
+    }
+    return last;
+  }
+
+  /** How far the car may roll before it has to stand still. */
+  private freeAhead(car: Car): number {
+    const { lane, next } = car;
+    const mates = this.onLane.get(lane.key) ?? [];
+    const need = CAR + GAP;
+    if (car.inTurn && next) {
+      let d = Infinity;
+      for (const c of mates) {
+        if (c !== car && c.inTurn && c.next === next && c.s > car.s) d = Math.min(d, c.s - car.s - need);
+      }
+      const last = this.tail(next);
+      if (last) d = Math.min(d, turn(lane, next).len - car.s + last.s - need);
+      return d;
+    }
+
+    let lead: Car | null = null;
+    let inBox: Car | null = null;
+    for (const c of mates) {
+      if (c === car) continue;
+      if (c.inTurn) {
+        if (!inBox || c.s < inBox.s) inBox = c;
+      } else if (c.s > car.s && (!lead || c.s < lead.s)) lead = c;
+    }
+    if (lead) return lead.s - car.s - need;
+    if (!next) return Infinity;
+
+    // First in line: the stop line decides.
+    const toLine = lane.len - CAR / 2 - car.s;
+    const light = this.signals.get(lane.to)!.light(lane.axis);
+    const cannotStop = (car.v * car.v) / (2 * BRAKE) > toLine + 0.05;
+    const past = toLine < -0.05;
+    if (light === 'red' && !past) return Math.max(0, toLine);
+    if (light === 'yellow' && !cannotStop && !past) return Math.max(0, toLine);
+
+    const box = turn(lane, next).len;
+    const last = this.tail(next);
+    // Do not enter the junction without room on the far side.
+    if (last && last.s < need && last.v < 0.5 && !past) return Math.max(0, toLine);
+    let d = Infinity;
+    if (inBox) d = lane.len - car.s + inBox.s - need;
+    if (last) d = Math.min(d, lane.len - car.s + box + last.s - need);
+    return d;
+  }
+
+  private advance(car: Car): boolean {
+    if (!car.inTurn) {
+      if (car.s < car.lane.len) return true;
+      if (!car.next) return false;
+      car.s -= car.lane.len;
+      car.inTurn = true;
+      return true;
+    }
+    const len = turn(car.lane, car.next!).len;
+    if (car.s < len) return true;
+    car.s -= len;
+    car.inTurn = false;
+    car.lane = car.next!;
+    car.next = this.choose(car.lane);
+    return true;
+  }
+
+  /** Straight or right where possible, so opposing flows never cross. */
+  private choose(lane: Lane): Lane | null {
+    if (nodes.get(lane.to)!.gate) return null;
+    const out = lanesFrom.get(lane.to)!.filter((l) => l.to !== lane.from);
+    const straight = out.find((l) => l.dx === lane.dx && l.dy === lane.dy);
+    const right = out.find((l) => l.dx === -lane.dy && l.dy === lane.dx);
+    if (straight && right) return this.rnd() < 0.78 ? straight : right;
+    return straight ?? right ?? out[0];
+  }
+
+  private make(lane: Lane, s: number): Car {
+    return {
+      lane,
+      next: this.choose(lane),
+      inTurn: false,
+      s,
+      v: SPEED,
+      wait: 0,
+      paint: 1 + Math.floor(this.rnd() * 5),
+    };
+  }
+
+  private spawn() {
+    const gate = gates[Math.floor(this.rnd() * gates.length)];
+    const lane = lanesFrom.get(gate.id)![0];
+    const last = this.tail(lane);
+    if (last && last.s < 2) return;
+    this.cars.push(this.make(lane, 0));
+  }
+
+  private scatter() {
+    const all = [...lanes.values()];
+    const lane = all[Math.floor(this.rnd() * all.length)];
+    const s = this.rnd() * (lane.len - 1);
+    if (this.cars.some((c) => c.lane === lane && Math.abs(c.s - s) < 1.4)) return;
+    this.cars.push(this.make(lane, s));
+  }
+}
