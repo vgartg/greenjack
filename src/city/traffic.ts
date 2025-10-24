@@ -17,6 +17,8 @@ export interface Car {
   v: number;
   wait: number;
   paint: number;
+  /** Remaining lanes of a fixed route. Ambient cars pick as they go. */
+  plan: Lane[] | null;
 }
 
 export class Traffic {
@@ -28,9 +30,30 @@ export class Traffic {
     private signals: Map<string, Signal>,
     private rnd: Rng,
     private population: number,
+    /** Gate kept free for the player's car. */
+    private reserved: string,
   ) {
     for (let i = 0; i < population; i++) this.scatter();
     this.index();
+  }
+
+  addPlanned(route: Lane[]): Car {
+    const car: Car = {
+      lane: route[0],
+      next: route[1] ?? null,
+      inTurn: false,
+      s: 0,
+      v: SPEED,
+      wait: 0,
+      paint: 0,
+      plan: route.slice(2),
+    };
+    this.cars.push(car);
+    return car;
+  }
+
+  remove(car: Car) {
+    this.cars = this.cars.filter((c) => c !== car);
   }
 
   /** Position of the middle of the car and its heading. */
@@ -131,7 +154,7 @@ export class Traffic {
     car.s -= len;
     car.inTurn = false;
     car.lane = car.next!;
-    car.next = this.choose(car.lane);
+    car.next = car.plan ? (car.plan.shift() ?? null) : this.choose(car.lane);
     return true;
   }
 
@@ -154,11 +177,13 @@ export class Traffic {
       v: SPEED,
       wait: 0,
       paint: 1 + Math.floor(this.rnd() * 5),
+      plan: null,
     };
   }
 
   private spawn() {
     const gate = gates[Math.floor(this.rnd() * gates.length)];
+    if (gate.id === this.reserved) return;
     const lane = lanesFrom.get(gate.id)![0];
     const last = this.tail(lane);
     if (last && last.s < 2) return;
@@ -168,6 +193,7 @@ export class Traffic {
   private scatter() {
     const all = [...lanes.values()];
     const lane = all[Math.floor(this.rnd() * all.length)];
+    if (lane.from === this.reserved) return;
     const s = this.rnd() * (lane.len - 1);
     if (this.cars.some((c) => c.lane === lane && Math.abs(c.s - s) < 1.4)) return;
     this.cars.push(this.make(lane, s));

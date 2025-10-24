@@ -151,3 +151,11 @@ function makeTurn(a: Lane, b: Lane): Turn {
   }
   return { len, at: (s) => point(Math.min(1, s / len)) };
 }
+
+export function routeLanes(route: string[]): Lane[] {
+  return route.slice(1).map((to, i) => {
+    const lane = lanes.get(`${route[i]}>${to}`);
+    if (!lane) throw new Error(`no street from ${route[i]} to ${to}`);
+    return lane;
+  });
+}

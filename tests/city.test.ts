@@ -1,8 +1,11 @@
 import { expect, test } from 'vitest';
 import { junctions, lanes, lanesFrom, turn } from '../src/city/map';
 import { Signal } from '../src/city/signal';
+import { Traffic } from '../src/city/traffic';
+import { World } from '../src/city/world';
 
 const DT = 1 / 30;
+const ROUTE = ['W2', 'J15', 'J16', 'J17', 'J18', 'J25', 'J32', 'S3'];
 
 test('every junction has at least three streets', () => {
   expect(junctions).toHaveLength(35);
@@ -37,4 +40,26 @@ test('a signal never shows green to both streets, whatever it is told', () => {
     }
     sinceGreen = s.stage === 'green' ? 0 : sinceGreen + DT;
   }
+});
+
+test('traffic keeps moving and cars in a lane do not overlap', () => {
+  const world = new World(ROUTE, 5);
+  let gone = 0;
+  let before = new Set(world.traffic.cars);
+  for (let i = 0; i < 240 / DT; i++) {
+    world.step(DT);
+    if (i % 30) continue;
+    const now = new Set(world.traffic.cars);
+    for (const c of before) if (!now.has(c)) gone++;
+    before = now;
+    const byLane = new Map<string, number[]>();
+    for (const c of now) if (!c.inTurn) byLane.set(c.lane.key, [...(byLane.get(c.lane.key) ?? []), c.s]);
+    for (const [key, list] of byLane) {
+      list.sort((a, b) => a - b);
+      for (let k = 1; k < list.length; k++) expect(list[k] - list[k - 1], key).toBeGreaterThan(0.7);
+    }
+    for (const c of now) expect(Traffic.pose(c).every(Number.isFinite)).toBe(true);
+  }
+  expect(gone).toBeGreaterThan(80);
+  expect(Math.max(...world.traffic.cars.map((c) => c.wait))).toBeLessThan(40);
 });
