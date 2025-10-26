@@ -63,3 +63,14 @@ test('traffic keeps moving and cars in a lane do not overlap', () => {
   expect(gone).toBeGreaterThan(80);
   expect(Math.max(...world.traffic.cars.map((c) => c.wait))).toBeLessThan(40);
 });
+
+test('operators notice when lights keep flipping', () => {
+  const world = new World(ROUTE, 5);
+  world.launch();
+  for (let i = 0; i < 40 && world.running; i++) {
+    const { id } = junctions[i % 35];
+    world.force(id, world.signals.get(id)!.axis === 'NS' ? 'EW' : 'NS');
+  }
+  expect(world.run.state).toBe('noticed');
+  expect([...world.signals.values()].some((s) => s.forced)).toBe(false);
+});
