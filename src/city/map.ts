@@ -159,3 +159,10 @@ export function routeLanes(route: string[]): Lane[] {
     return lane;
   });
 }
+
+/** Which axis each junction on the route has to show green for. */
+export function routeNeeds(route: string[]): { id: string; axis: Axis }[] {
+  return routeLanes(route)
+    .slice(0, -1)
+    .map((l) => ({ id: l.to, axis: l.axis }));
+}

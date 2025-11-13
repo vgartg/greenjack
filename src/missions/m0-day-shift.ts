@@ -1,0 +1,60 @@
+import { badJson, setPhase } from './common';
+import { json, notFound, readBody } from '../net/http';
+import type { Mission } from './types';
+
+const KEY = 'day-shift';
+
+export const dayShift: Mission = {
+  id: 'day-shift',
+  title: { en: 'Day shift', ru: 'Дневная смена' },
+  brief: {
+    en: 'Nothing to break yet. You are the operator on duty and the key is yours. Learn how the console and the lights work, then take the orange car across the city without a single stop.',
+    ru: 'Ломать пока нечего. Ты дежурный оператор, и ключ у тебя законный. Разберись, как работают консоль и светофоры, и проведи оранжевую машину через город без единой остановки.',
+  },
+  known: [
+    { en: 'API: {{http://signals.veresk.test/api/signals}}', ru: 'API: {{http://signals.veresk.test/api/signals}}' },
+    { en: `Your key goes in a header: {{X-Api-Key: ${KEY}}}`, ru: `Твой ключ передаётся в заголовке: {{X-Api-Key: ${KEY}}}` },
+    {
+      en: 'NS gives green to the vertical street, EW to the horizontal one',
+      ru: 'NS даёт зелёный вертикальной улице, EW — горизонтальной',
+    },
+  ],
+  hints: [
+    {
+      en: 'Start by reading: {{curl -H "X-Api-Key: day-shift" http://signals.veresk.test/api/signals}}',
+      ru: 'Сначала прочитай список: {{curl -H "X-Api-Key: day-shift" http://signals.veresk.test/api/signals}}',
+    },
+    {
+      en: 'The list says how to switch a signal: POST to /api/signals/J15 with a JSON body.',
+      ru: 'В ответе написано, как переключать: POST на /api/signals/J15 с телом в JSON.',
+    },
+    {
+      en: `{{curl -H "X-Api-Key: day-shift" -d '{"phase":"EW"}' http://signals.veresk.test/api/signals/J15}}`,
+      ru: `{{curl -H "X-Api-Key: day-shift" -d '{"phase":"EW"}' http://signals.veresk.test/api/signals/J15}}`,
+    },
+  ],
+  route: ['W2', 'J15', 'J16', 'J17', 'J18', 'J25', 'J32', 'S3'],
+  seed: 11,
+  lesson: {
+    en: 'This is how the system is meant to work: a request, a key, a signal that obeys. In the next missions you get no key.',
+    ru: 'Так система и должна работать: запрос, ключ, светофор слушается. В следующих миссиях ключа не будет.',
+  },
+  create: () => ({
+    hosts: {
+      'signals.veresk.test': (req, ctx) => {
+        if (req.headers['x-api-key'] !== KEY) return json(401, { error: 'send your key in X-Api-Key' });
+        if (req.path === '/api/signals') {
+          return json(200, {
+            signals: 'J01 to J35, see the map',
+            switch: 'POST /api/signals/{id} {"phase": "NS" | "EW"}',
+          });
+        }
+        const m = /^\/api\/signals\/(J\d\d)$/.exec(req.path);
+        if (!m) return notFound();
+        if (req.method !== 'POST') return json(405, { error: 'use POST' });
+        const body = readBody(req);
+        return body ? setPhase(ctx, m[1], body.phase) : badJson();
+      },
+    },
+  }),
+};
