@@ -1,0 +1,35 @@
+import { describe, expect, test } from 'vitest';
+import { junctions, routeLanes } from '../src/city/map';
+import { Game } from '../src/game';
+import { missions } from '../src/missions';
+import { solutions } from './solutions';
+
+describe('every mission', () => {
+  test.each(missions)('$id is complete', (m) => {
+    expect(() => routeLanes(m.route)).not.toThrow();
+    expect(m.hints).toHaveLength(3);
+    for (const id of m.own ?? []) expect(m.route).not.toContain(id);
+    if (m.fix) expect(m.fix.options.filter((o) => o.ok)).toHaveLength(1);
+    for (const text of [m.title, m.brief, m.lesson, ...m.known, ...m.hints]) {
+      expect(text.en).not.toBe('');
+      expect(text.ru).not.toBe('');
+    }
+  });
+
+  test.each(missions)('$id obeys clicks after the solution, on every junction', (m) => {
+    const game = new Game(m);
+    expect(game.aim('J01', 'NS')).toBe(false);
+    solutions[m.id](game);
+    for (const j of junctions) {
+      for (const axis of ['NS', 'EW'] as const) {
+        game.aim(j.id, axis);
+        const s = game.world.signals.get(j.id)!;
+        expect(s.forced, `${j.id} ${axis}`).toBe(true);
+        for (let i = 0; i < 70; i++) s.step(1 / 30);
+        expect(s.light(axis), `${j.id} ${axis}`).toBe('green');
+      }
+      // The operators would notice this many changes.
+      game.world.heat = 0;
+    }
+  });
+});
