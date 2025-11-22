@@ -1,12 +1,16 @@
 # Green Wave
 
-A browser game for practising web security: a live map of an imaginary city whose traffic lights are run by badly written servers. The goal is to find a way in and take one car from A to B on green.
+A browser game for practising web security: a live map of an imaginary city whose traffic lights are run by badly written servers. The goal is to find a way in, take one car from A to B on green, and then pick the fix that closes the hole.
 
-Work in progress. So far there is the city: streets, signals and traffic, without a screen.
+Everything is simulated inside the page. There is no backend and nothing is sent anywhere.
+
+More missions are on the way.
 
 ```
 npm install
+npm run dev      # http://localhost:5173
 npm test
+npm run build    # static files in dist/
 ```
 
 ## License

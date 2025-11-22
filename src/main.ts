@@ -1,1 +1,4 @@
-document.querySelector('#app')!.textContent = 'Green Wave';
+import './style.css';
+import { App } from './ui/app';
+
+new App(document.querySelector('#app')!);
