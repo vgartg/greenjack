@@ -17,3 +17,16 @@ export function h<K extends keyof HTMLElementTagNameMap>(
   for (const c of children) if (c !== null && c !== false) el.append(c);
   return el;
 }
+
+const RUNNABLE = /^(curl|http:|jwt|sniff|bus|crc)/;
+
+/** Text with {{code}} in it. Code that can be run goes to the console on click. */
+export function rich(text: string, use: (code: string) => void): (Node | string)[] {
+  return text.split(/(\{\{.+?\}\}(?!\}))/).map((part) => {
+    if (!part.startsWith('{{')) return part;
+    const code = part.slice(2, -2);
+    if (!RUNNABLE.test(code)) return h('code', {}, code);
+    const line = code.startsWith('http:') ? `curl "${code}"` : code;
+    return h('button', { class: 'code', type: 'button', onclick: () => use(line) }, code);
+  });
+}

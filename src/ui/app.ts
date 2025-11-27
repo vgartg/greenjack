@@ -1,43 +1,236 @@
+import type { Axis } from '../city/map';
+import type { Run } from '../city/world';
 import { Game } from '../game';
 import { missions } from '../missions';
+import { Progress } from '../progress';
 import { Board } from './board';
+import { Console } from './console';
 import { h } from './dom';
-import { t } from './i18n';
+import { getLang, setLang, t } from './i18n';
 import { fill, S } from './strings';
+import { taskView } from './task';
+
+const TABS = ['task', 'console'] as const;
+type Tab = (typeof TABS)[number];
 
 const STEP = 1 / 30;
+const CELLS = 20;
 
 export class App {
-  private game = new Game(missions[0]);
+  private progress = new Progress();
+  private index = 0;
+  private game!: Game;
+  private tab: Tab = 'task';
   private clock = 0;
   private last = 0;
+  private shown = '';
+
   private board: Board;
-  private launch = h('button', { type: 'button', class: 'launch', onclick: () => this.game.world.launch() });
+  private console = new Console();
+
+  private head = h('header', {});
+  private tabs = h('div', { class: 'tabs', role: 'tablist' });
+  private pane = h('div', { class: 'pane', role: 'tabpanel', id: 'pane' });
+  private verdict = h('div', { class: 'verdict', role: 'status' });
+  private launch = h('button', { type: 'button', class: 'launch', onclick: () => this.start() });
   private status = h('p', { class: 'status' });
+  private gauge = h('div', { class: 'gauge', role: 'meter', 'aria-valuemin': '0', 'aria-valuemax': '100' });
+  private mood = h('span', {});
 
   constructor(root: HTMLElement) {
-    this.board = new Board((id, axis) => {
-      if (this.game.aim(id, axis)) this.board.ping(id);
-    }, t(S.board));
-    this.board.show(this.game);
-    this.launch.textContent = t(S.launch);
+    this.board = new Board((id, axis) => this.pick(id, axis), t(S.board));
+    for (let i = 0; i < CELLS; i++) this.gauge.append(h('i', {}));
     root.append(
-      h('header', {}, h('div', { class: 'name' }, h('h1', {}, t(S.title)), h('p', {}, t(S.subtitle)))),
+      this.head,
       h(
         'main',
         {},
         h(
           'section',
           { class: 'panel' },
-          h('div', { class: 'frame' }, this.board.el),
-          h('div', { class: 'controls' }, this.launch, this.status),
+          h('div', { class: 'frame' }, h('div', { class: 'scroll' }, this.board.el), this.verdict),
+          h(
+            'div',
+            { class: 'controls' },
+            this.launch,
+            this.status,
+            h('div', { class: 'attention' }, this.mood, this.gauge),
+          ),
         ),
+        h('section', { class: 'desk' }, this.tabs, this.pane),
       ),
     );
+    const saved = missions.findIndex((m) => !this.progress.get(m.id).solved);
+    this.open(saved < 0 ? 0 : saved);
+    document.fonts.addEventListener('loadingdone', () => this.board.paintBase());
     requestAnimationFrame((now) => {
       this.last = now;
       this.frame(now);
     });
+    if (import.meta.env.DEV) Object.assign(window, { app: this });
+  }
+
+  private get mission() {
+    return missions[this.index];
+  }
+
+  private open(index: number) {
+    this.index = index;
+    this.game = new Game(this.mission, {
+      access: (id) => {
+        // After the answer to the command that did it.
+        queueMicrotask(() => this.console.print(fill(t(S.gotAccess), { id }), 'good'));
+        this.board.ping(id);
+        this.hideVerdict();
+      },
+      runEnd: (run) => this.finish(run),
+      replay: (what, answer) => this.console.print(`${what}: ${answer}`, 'echo'),
+    });
+    this.board.show(this.game);
+    this.console.start(this.game);
+    this.hideVerdict();
+    this.renderHead();
+    this.show('task');
+  }
+
+  private renderHead() {
+    document.documentElement.lang = getLang();
+    document.title = t(S.title);
+    this.board.el.setAttribute('aria-label', t(S.board));
+    this.gauge.setAttribute('aria-label', t(S.attention));
+    this.head.replaceChildren(
+      h('div', { class: 'name' }, h('h1', {}, t(S.title)), h('p', {}, t(S.subtitle))),
+      h(
+        'nav',
+        { 'aria-label': t(S.mission) },
+        ...missions.map((m, i) => {
+          const mark = this.progress.get(m.id);
+          const state = mark.solved ? t(S.solved) : '';
+          const label = `${t(S.mission)} ${i}: ${t(m.title)}${state ? `, ${state}` : ''}`;
+          return h(
+            'button',
+            {
+              type: 'button',
+              class: `pick${mark.solved ? ' solved' : ''}`,
+              'aria-label': label,
+              title: label,
+              'aria-current': i === this.index ? 'true' : undefined,
+              onclick: () => this.open(i),
+            },
+            String(i),
+          );
+        }),
+      ),
+      h(
+        'div',
+        { class: 'lang' },
+        ...(['en', 'ru'] as const).map((l) =>
+          h('button', { type: 'button', 'aria-pressed': String(getLang() === l), onclick: () => this.switchLang(l) }, l.toUpperCase()),
+        ),
+      ),
+    );
+  }
+
+  private switchLang(lang: 'en' | 'ru') {
+    if (lang === getLang()) return;
+    setLang(lang);
+    this.console.relabel();
+    this.board.paintBase();
+    this.hideVerdict();
+    this.shown = '';
+    this.renderHead();
+    this.show(this.tab);
+  }
+
+  private show(tab: Tab) {
+    const changed = tab !== this.tab;
+    this.tab = tab;
+    this.tabs.replaceChildren(
+      ...TABS.map((name) =>
+        h(
+          'button',
+          {
+            type: 'button',
+            role: 'tab',
+            id: `tab-${name}`,
+            'aria-selected': String(name === tab),
+            'aria-controls': 'pane',
+            onclick: () => this.show(name),
+          },
+          t(S[name]),
+        ),
+      ),
+    );
+    this.pane.setAttribute('aria-labelledby', `tab-${tab}`);
+    const keep = changed ? 0 : this.pane.scrollTop;
+    this.pane.replaceChildren(this.view(tab));
+    this.pane.scrollTop = keep;
+    if (tab === 'console') this.console.focus();
+  }
+
+  private view(tab: Tab): HTMLElement {
+    const { mission } = this;
+    const mark = this.progress.get(mission.id);
+    if (tab === 'console') return this.console.el;
+    return taskView(
+      mission,
+      mark,
+      (code) => {
+        this.show('console');
+        this.console.suggest(code);
+      },
+      () => {
+        this.progress.update(mission.id, { hints: mark.hints + 1 });
+        this.show('task');
+      },
+    );
+  }
+
+  private pick(id: string, axis: Axis) {
+    if (this.game.aim(id, axis)) this.board.ping(id);
+    else this.say(t(S.locked), t(S.noAccess));
+  }
+
+  private start() {
+    this.hideVerdict();
+    this.game.world.launch();
+  }
+
+  private finish(run: Run) {
+    const { access, mission } = this.game;
+    const again = h('button', { type: 'button', class: 'key', onclick: () => this.start() }, t(S.again));
+    if (run.state === 'stopped') {
+      this.say(fill(t(S.stopped), { id: run.at }), t(access ? S.stoppedText : S.stoppedLocked), again);
+    } else if (run.state === 'noticed') {
+      this.say(t(S.noticed), t(S.noticedText), again);
+    } else if (!access) {
+      this.say(t(S.lucky), t(S.luckyText));
+    } else {
+      const peak = Math.round(run.peak);
+      const mark = this.progress.get(mission.id);
+      this.progress.update(mission.id, { solved: true, quiet: Math.min(mark.quiet, peak) });
+      this.renderHead();
+      const go =
+        this.index + 1 < missions.length
+          ? h('button', { type: 'button', class: 'key', onclick: () => this.open(this.index + 1) }, t(S.next))
+          : undefined;
+      this.say(t(S.arrived), fill(t(S.arrivedText), { t: Math.round(run.t), p: peak }), go);
+      this.verdict.classList.add('good');
+    }
+  }
+
+  private say(title: string, text: string, action?: HTMLElement) {
+    this.verdict.classList.remove('good');
+    this.verdict.replaceChildren(
+      h('div', {}, h('b', {}, title), h('p', {}, text)),
+      action ?? h('button', { type: 'button', class: 'key', onclick: () => this.hideVerdict() }, t(S.close)),
+    );
+    this.verdict.classList.add('open');
+  }
+
+  private hideVerdict() {
+    this.verdict.classList.remove('open', 'good');
+    this.verdict.replaceChildren();
   }
 
   private frame(now: number) {
@@ -50,14 +243,28 @@ export class App {
       this.clock -= STEP;
     }
     this.board.draw(dt, now / 1000);
-    const { run, car, running } = this.game.world;
-    this.launch.disabled = running;
-    this.status.textContent =
+    this.renderStatus();
+    requestAnimationFrame((next) => this.frame(next));
+  }
+
+  private renderStatus() {
+    const { world, access } = this.game;
+    const { run, car, heat } = world;
+    const text =
       run.state === 'countdown'
         ? fill(t(S.countdown), { n: Math.ceil(run.t) })
-        : car
-          ? fill(t(S.driving), { id: car.lane.to })
-          : '';
-    requestAnimationFrame((next) => this.frame(next));
+        : run.state === 'driving' && car
+          ? fill(t(S.driving), { id: car.lane.to.startsWith('J') ? car.lane.to : t({ en: 'B', ru: 'Б' }) })
+          : t(access ? S.open : S.locked);
+    const lit = Math.min(CELLS, Math.ceil((heat / 100) * CELLS));
+    const key = `${text}|${lit}|${world.running}`;
+    if (key === this.shown) return;
+    this.shown = key;
+    this.status.textContent = text;
+    this.launch.textContent = t(S.launch);
+    this.launch.disabled = world.running;
+    [...this.gauge.children].forEach((c, i) => c.classList.toggle('on', i < lit));
+    this.gauge.setAttribute('aria-valuenow', String(Math.round(heat)));
+    this.mood.textContent = `${t(S.attention)}: ${t(heat < 35 ? S.calm : heat < 70 ? S.wary : S.alarm)}`;
   }
 }
