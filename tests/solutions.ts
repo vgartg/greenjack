@@ -1,4 +1,5 @@
 import type { Game } from '../src/game';
+import { missions } from '../src/missions';
 import { run } from '../src/shell/shell';
 
 /** Spoilers: one working way through every mission, as typed in the console. */
@@ -6,4 +7,10 @@ export const solutions: Record<string, (game: Game) => void> = {
   'day-shift': (g) => {
     run(g, `curl -H "X-Api-Key: day-shift" -d '{"phase":"EW"}' http://signals.veresk.test/api/signals/J15`);
   },
+  cabinet: (g) => {
+    run(g, 'curl -d "user=service&pass=tl300" http://cabinet.veresk.test/service/login');
+    run(g, 'curl -d "signal=J02&phase=NS" http://cabinet.veresk.test/service/phase');
+  },
 };
+
+export const byId = (id: string) => missions.find((m) => m.id === id)!;

@@ -2,7 +2,10 @@ import { describe, expect, test } from 'vitest';
 import { junctions, routeLanes } from '../src/city/map';
 import { Game } from '../src/game';
 import { missions } from '../src/missions';
-import { solutions } from './solutions';
+import { run } from '../src/shell/shell';
+import { byId, solutions } from './solutions';
+
+const start = (id: string) => new Game(byId(id));
 
 describe('every mission', () => {
   test.each(missions)('$id is complete', (m) => {
@@ -31,5 +34,14 @@ describe('every mission', () => {
       // The operators would notice this many changes.
       game.world.heat = 0;
     }
+  });
+});
+
+describe('the front door stays shut', () => {
+  test('cabinet wants the factory login', () => {
+    const g = start('cabinet');
+    expect(run(g, 'curl -d "signal=J02&phase=NS" http://cabinet.veresk.test/service/phase')).toContain('401');
+    expect(run(g, 'curl -d "user=service&pass=1234" http://cabinet.veresk.test/service/login')).toContain('401');
+    expect(g.access).toBe(false);
   });
 });
