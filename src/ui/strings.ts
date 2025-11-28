@@ -8,6 +8,7 @@ export const S = s({
   mission: { en: 'Mission', ru: 'Миссия' },
   task: { en: 'Task', ru: 'Задание' },
   console: { en: 'Console', ru: 'Консоль' },
+  fix: { en: 'Fix', ru: 'Починка' },
   launch: { en: 'Send the car', ru: 'Пустить машину' },
   again: { en: 'Try again', ru: 'Ещё раз' },
   attention: { en: 'Operators', ru: 'Операторы' },
@@ -44,6 +45,7 @@ export const S = s({
     en: 'Too many changes, too many drivers waiting. Switch only what the car is about to reach.',
     ru: 'Слишком много переключений, слишком много водителей ждут. Переключай только то, к чему машина подъезжает.',
   },
+  toFix: { en: 'Fix the hole', ru: 'Закрыть дыру' },
   next: { en: 'Next mission', ru: 'Следующая миссия' },
   close: { en: 'Close', ru: 'Закрыть' },
   known: { en: 'What you have', ru: 'Что известно' },
@@ -56,11 +58,22 @@ export const S = s({
   greet: { en: 'Type help for the list of commands.', ru: 'Набери help, чтобы увидеть список команд.' },
   input: { en: 'Command', ru: 'Команда' },
   run: { en: 'Run', ru: 'Ввод' },
+  fixLocked: {
+    en: 'First drive the car through. Then you will see what the hole is called and pick the right fix.',
+    ru: 'Сначала проведи машину. Потом узнаешь, как называется дыра, и выберешь правильную починку.',
+  },
+  fixRight: { en: 'Closed.', ru: 'Закрыто.' },
+  fixWrong: { en: 'Still open.', ru: 'Всё ещё открыто.' },
+  allDone: {
+    en: 'That was the last mission. All holes in Veresk are closed.',
+    ru: 'Это была последняя миссия. Все дыры в Вереске закрыты.',
+  },
   board: {
     en: 'Map of the city with traffic lights. The same commands work in the console.',
     ru: 'Карта города со светофорами. Те же команды работают в консоли.',
   },
   solved: { en: 'solved', ru: 'пройдена' },
+  fixed: { en: 'fixed', ru: 'починена' },
 });
 
 export const fill = (text: string, values: Record<string, string | number>) =>

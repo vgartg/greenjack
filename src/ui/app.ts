@@ -6,11 +6,12 @@ import { Progress } from '../progress';
 import { Board } from './board';
 import { Console } from './console';
 import { h } from './dom';
+import { fixView } from './fix';
 import { getLang, setLang, t } from './i18n';
 import { fill, S } from './strings';
 import { taskView } from './task';
 
-const TABS = ['task', 'console'] as const;
+const TABS = ['task', 'console', 'fix'] as const;
 type Tab = (typeof TABS)[number];
 
 const STEP = 1 / 30;
@@ -21,6 +22,7 @@ export class App {
   private index = 0;
   private game!: Game;
   private tab: Tab = 'task';
+  private tried: number[] = [];
   private clock = 0;
   private last = 0;
   private shown = '';
@@ -76,6 +78,7 @@ export class App {
 
   private open(index: number) {
     this.index = index;
+    this.tried = [];
     this.game = new Game(this.mission, {
       access: (id) => {
         // After the answer to the command that did it.
@@ -105,13 +108,14 @@ export class App {
         { 'aria-label': t(S.mission) },
         ...missions.map((m, i) => {
           const mark = this.progress.get(m.id);
-          const state = mark.solved ? t(S.solved) : '';
+          const fixed = mark.solved && (mark.fixed || !m.fix);
+          const state = fixed ? t(S.fixed) : mark.solved ? t(S.solved) : '';
           const label = `${t(S.mission)} ${i}: ${t(m.title)}${state ? `, ${state}` : ''}`;
           return h(
             'button',
             {
               type: 'button',
-              class: `pick${mark.solved ? ' solved' : ''}`,
+              class: `pick${mark.solved ? ' solved' : ''}${fixed ? ' fixed' : ''}`,
               'aria-label': label,
               title: label,
               'aria-current': i === this.index ? 'true' : undefined,
@@ -172,17 +176,32 @@ export class App {
     const { mission } = this;
     const mark = this.progress.get(mission.id);
     if (tab === 'console') return this.console.el;
-    return taskView(
+    if (tab === 'task') {
+      return taskView(
+        mission,
+        mark,
+        (code) => {
+          this.show('console');
+          this.console.suggest(code);
+        },
+        () => {
+          this.progress.update(mission.id, { hints: mark.hints + 1 });
+          this.show('task');
+        },
+      );
+    }
+    return fixView(
       mission,
-      mark,
-      (code) => {
-        this.show('console');
-        this.console.suggest(code);
+      { solved: mark.solved, tried: this.tried, last: this.index === missions.length - 1 },
+      (i) => {
+        this.tried.push(i);
+        if (mission.fix!.options[i].ok) {
+          this.progress.update(mission.id, { fixed: true });
+          this.renderHead();
+        }
+        this.show('fix');
       },
-      () => {
-        this.progress.update(mission.id, { hints: mark.hints + 1 });
-        this.show('task');
-      },
+      () => this.open(this.index + 1),
     );
   }
 
@@ -210,10 +229,10 @@ export class App {
       const mark = this.progress.get(mission.id);
       this.progress.update(mission.id, { solved: true, quiet: Math.min(mark.quiet, peak) });
       this.renderHead();
-      const go =
-        this.index + 1 < missions.length
-          ? h('button', { type: 'button', class: 'key', onclick: () => this.open(this.index + 1) }, t(S.next))
-          : undefined;
+      if (this.tab === 'fix') this.show('fix');
+      const go = mission.fix
+        ? h('button', { type: 'button', class: 'key', onclick: () => (this.hideVerdict(), this.show('fix')) }, t(S.toFix))
+        : h('button', { type: 'button', class: 'key', onclick: () => this.open(this.index + 1) }, t(S.next));
       this.say(t(S.arrived), fill(t(S.arrivedText), { t: Math.round(run.t), p: peak }), go);
       this.verdict.classList.add('good');
     }
