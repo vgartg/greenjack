@@ -44,4 +44,13 @@ describe('the front door stays shut', () => {
     expect(run(g, 'curl -d "user=service&pass=1234" http://cabinet.veresk.test/service/login')).toContain('401');
     expect(g.access).toBe(false);
   });
+
+  test('switching your own light is not a break-in', () => {
+    const g = start('neighbour');
+    const put = `curl -X PUT -H "Authorization: Bearer roadworks-22" -d '{"phase":"NS"}' http://api.veresk.test/v1/signals/`;
+    expect(run(g, put + 'J22')).toContain('200');
+    expect(g.access).toBe(false);
+    run(g, put + 'J30');
+    expect(g.access).toBe(true);
+  });
 });

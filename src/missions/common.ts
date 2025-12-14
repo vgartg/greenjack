@@ -12,3 +12,5 @@ export function setPhase(ctx: Ctx, id: string, axis: unknown): Res {
 }
 
 export const badJson = () => json(400, { error: 'body is not valid JSON' });
+
+export const bearer = (header = '') => /^Bearer\s+(\S+)$/i.exec(header)?.[1] ?? '';

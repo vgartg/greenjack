@@ -11,6 +11,9 @@ export const solutions: Record<string, (game: Game) => void> = {
     run(g, 'curl -d "user=service&pass=tl300" http://cabinet.veresk.test/service/login');
     run(g, 'curl -d "signal=J02&phase=NS" http://cabinet.veresk.test/service/phase');
   },
+  neighbour: (g) => {
+    run(g, `curl -X PUT -H "Authorization: Bearer roadworks-22" -d '{"phase":"EW"}' http://api.veresk.test/v1/signals/J29`);
+  },
 };
 
 export const byId = (id: string) => missions.find((m) => m.id === id)!;
