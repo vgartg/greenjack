@@ -1,5 +1,6 @@
-import { expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import { makeReq, parseForm } from '../src/net/http';
+import { query, SqlError, type Db } from '../src/net/sql';
 import { words } from '../src/shell/words';
 
 test('url is taken literally', () => {
@@ -14,4 +15,37 @@ test('shell words', () => {
   expect(words(`curl -H "A: $T" -d '{"a": "$T"}' x\\ y`, vars)).toEqual(['curl', '-H', 'A: tok', '-d', '{"a": "$T"}', 'x y']);
   expect(words('"" \'\'', vars)).toEqual(['', '']);
   expect(() => words("it's", vars)).toThrow();
+});
+
+describe('sql', () => {
+  const db: Db = {
+    users: [
+      { id: 1, name: 'ann', role: 'viewer' },
+      { id: 2, name: "o'neil", role: 'operator' },
+    ],
+  };
+  const names = (sql: string) => query(db, sql).map((r) => r.name);
+
+  test('where', () => {
+    expect(names("SELECT name FROM users WHERE name = 'o''neil'")).toEqual(["o'neil"]);
+    expect(names("SELECT name FROM users WHERE id > 1 OR name LIKE 'a%'")).toEqual(['ann', "o'neil"]);
+    expect(names("SELECT name FROM users WHERE NOT (id = 1 AND role = 'viewer')")).toEqual(["o'neil"]);
+    // AND binds tighter than OR.
+    expect(names("SELECT name FROM users WHERE id = 1 OR id = 2 AND name = 'x'")).toEqual(['ann']);
+  });
+  test('union, limit, comments', () => {
+    expect(names("SELECT name FROM users UNION SELECT 'z' -- ' tail")).toEqual(['ann', "o'neil", 'z']);
+    expect(query(db, 'SELECT * FROM users LIMIT 1')).toEqual([db.users[0]]);
+  });
+  test('errors', () => {
+    for (const bad of [
+      "SELECT name FROM users WHERE name = 'x",
+      "SELECT name FROM users WHERE name = 'o'brien'",
+      'SELECT nope FROM users',
+      'SELECT name FROM nope',
+      "SELECT name FROM users UNION SELECT 1, 2",
+    ]) {
+      expect(() => query(db, bad), bad).toThrow(SqlError);
+    }
+  });
 });
