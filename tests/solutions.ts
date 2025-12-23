@@ -14,6 +14,11 @@ export const solutions: Record<string, (game: Game) => void> = {
   neighbour: (g) => {
     run(g, `curl -X PUT -H "Authorization: Bearer roadworks-22" -d '{"phase":"EW"}' http://api.veresk.test/v1/signals/J29`);
   },
+  promotion: (g) => {
+    run(g, 'A="Authorization: Bearer intern-7"');
+    run(g, `curl -X PATCH -H "$A" -d '{"role":"operator"}' http://office.veresk.test/api/profile`);
+    run(g, `curl -H "$A" -d '{"phase":"EW"}' http://office.veresk.test/api/signals/J07`);
+  },
 };
 
 export const byId = (id: string) => missions.find((m) => m.id === id)!;

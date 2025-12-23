@@ -53,4 +53,11 @@ describe('the front door stays shut', () => {
     run(g, put + 'J30');
     expect(g.access).toBe(true);
   });
+
+  test('intern cannot switch lights', () => {
+    const g = start('promotion');
+    expect(
+      run(g, `curl -H "Authorization: Bearer intern-7" -d '{"phase":"NS"}' http://office.veresk.test/api/signals/J07`),
+    ).toContain('403');
+  });
 });
