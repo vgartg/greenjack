@@ -60,4 +60,18 @@ describe('the front door stays shut', () => {
       run(g, `curl -H "Authorization: Bearer intern-7" -d '{"phase":"NS"}' http://office.veresk.test/api/signals/J07`),
     ).toContain('403');
   });
+
+  test('login: first row wins, and that is the kiosk', () => {
+    const g = start('login');
+    expect(run(g, `curl -d "user=' OR 1=1 --" http://desk.veresk.test/login`)).toContain('kiosk');
+    expect(run(g, 'curl -d "signal=J35&phase=NS" http://desk.veresk.test/phase')).toContain('403');
+  });
+
+  test('login: other injections work too', () => {
+    for (const user of [`' OR role='operator' --`, `' UNION SELECT 'me','operator' --`, `n.orlova'/*`]) {
+      const g = start('login');
+      const out = run(g, `curl -d "user=${user}&pass=*/ OR '1'='2" http://desk.veresk.test/login`);
+      expect(out, user).toContain('operator');
+    }
+  });
 });

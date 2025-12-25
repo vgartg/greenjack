@@ -19,6 +19,10 @@ export const solutions: Record<string, (game: Game) => void> = {
     run(g, `curl -X PATCH -H "$A" -d '{"role":"operator"}' http://office.veresk.test/api/profile`);
     run(g, `curl -H "$A" -d '{"phase":"EW"}' http://office.veresk.test/api/signals/J07`);
   },
+  login: (g) => {
+    run(g, `curl -d "user=n.orlova' --&pass=x" http://desk.veresk.test/login`);
+    run(g, 'curl -d "signal=J35&phase=NS" http://desk.veresk.test/phase');
+  },
 };
 
 export const byId = (id: string) => missions.find((m) => m.id === id)!;
