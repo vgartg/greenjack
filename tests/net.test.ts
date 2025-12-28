@@ -1,7 +1,8 @@
 import { createHash, createHmac } from 'node:crypto';
 import { describe, expect, test } from 'vitest';
 import { makeReq, parseForm } from '../src/net/http';
-import { hmac, sha256 } from '../src/net/sha256';
+import { b64url, decodeJwt, hs256, signJwt } from '../src/net/jwt';
+import { sha256 } from '../src/net/sha256';
 import { query, SqlError, type Db } from '../src/net/sql';
 import { words } from '../src/shell/words';
 
@@ -12,13 +13,18 @@ test('sha256 agrees with node', () => {
   }
 });
 
-test('hmac agrees with node, long keys included', () => {
-  const bytes = (s: string) => new TextEncoder().encode(s);
+test('hs256 agrees with node, long keys included', () => {
   for (const key of ['k', 'x'.repeat(100)]) {
-    expect(Buffer.from(hmac(bytes(key), bytes('a.b'))).toString('hex')).toBe(
-      createHmac('sha256', key).update('a.b').digest('hex'),
-    );
+    expect(hs256('a.b', key)).toBe(createHmac('sha256', key).update('a.b').digest('base64url'));
   }
+});
+
+test('jwt round trip keeps non-latin text', () => {
+  const token = decodeJwt(signJwt({ alg: 'HS256' }, { name: 'Вереск' }, 'k'));
+  expect(token?.payload).toEqual({ name: 'Вереск' });
+  expect(signJwt({ alg: 'none' }, {}).endsWith('.')).toBe(true);
+  expect(decodeJwt('nope')).toBeNull();
+  expect(b64url('>>>???')).toBe('Pj4-Pz8_');
 });
 
 test('url is taken literally', () => {
