@@ -1,7 +1,25 @@
+import { createHash, createHmac } from 'node:crypto';
 import { describe, expect, test } from 'vitest';
 import { makeReq, parseForm } from '../src/net/http';
+import { hmac, sha256 } from '../src/net/sha256';
 import { query, SqlError, type Db } from '../src/net/sql';
 import { words } from '../src/shell/words';
+
+test('sha256 agrees with node', () => {
+  for (const n of [0, 1, 55, 56, 63, 64, 65, 200]) {
+    const data = new Uint8Array(n).fill(97);
+    expect(Buffer.from(sha256(data)).toString('hex')).toBe(createHash('sha256').update(data).digest('hex'));
+  }
+});
+
+test('hmac agrees with node, long keys included', () => {
+  const bytes = (s: string) => new TextEncoder().encode(s);
+  for (const key of ['k', 'x'.repeat(100)]) {
+    expect(Buffer.from(hmac(bytes(key), bytes('a.b'))).toString('hex')).toBe(
+      createHmac('sha256', key).update('a.b').digest('hex'),
+    );
+  }
+});
 
 test('url is taken literally', () => {
   const req = makeReq('get', 'http://a.test/files/../x?name=../y&b=1%262');
