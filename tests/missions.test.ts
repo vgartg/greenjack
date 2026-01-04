@@ -74,4 +74,14 @@ describe('the front door stays shut', () => {
       expect(out, user).toContain('operator');
     }
   });
+
+  test('badge: edited token with the old signature is refused', () => {
+    const g = start('badge');
+    const { token } = JSON.parse(run(g, 'curl http://pass.veresk.test/visitor').split('\n\n')[1]);
+    const [h, , s] = token.split('.');
+    const p = btoa('{"role":"operator"}').replace(/=+$/, '');
+    expect(run(g, `curl -X POST -H "Authorization: Bearer ${h}.${p}.${s}" http://pass.veresk.test/signals/J08`)).toContain(
+      'signature mismatch',
+    );
+  });
 });

