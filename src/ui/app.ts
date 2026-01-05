@@ -8,10 +8,11 @@ import { Console } from './console';
 import { h } from './dom';
 import { fixView } from './fix';
 import { getLang, setLang, t } from './i18n';
+import { RequestForm } from './request';
 import { fill, S } from './strings';
 import { taskView } from './task';
 
-const TABS = ['task', 'console', 'fix'] as const;
+const TABS = ['task', 'console', 'request', 'fix'] as const;
 type Tab = (typeof TABS)[number];
 
 const STEP = 1 / 30;
@@ -29,6 +30,7 @@ export class App {
 
   private board: Board;
   private console = new Console();
+  private request = new RequestForm();
 
   private head = h('header', {});
   private tabs = h('div', { class: 'tabs', role: 'tablist' });
@@ -91,9 +93,14 @@ export class App {
     });
     this.board.show(this.game);
     this.console.start(this.game);
+    this.request.start(this.game, this.firstUrl());
     this.hideVerdict();
     this.renderHead();
     this.show('task');
+  }
+
+  private firstUrl() {
+    return this.mission.known.map((k) => /http:[^}\s]+/.exec(k.en)?.[0]).find(Boolean) ?? '';
   }
 
   private renderHead() {
@@ -139,6 +146,7 @@ export class App {
     if (lang === getLang()) return;
     setLang(lang);
     this.console.relabel();
+    this.request.relabel();
     this.board.paintBase();
     this.hideVerdict();
     this.shown = '';
@@ -176,6 +184,10 @@ export class App {
     const { mission } = this;
     const mark = this.progress.get(mission.id);
     if (tab === 'console') return this.console.el;
+    if (tab === 'request') {
+      this.request.refresh();
+      return this.request.el;
+    }
     if (tab === 'task') {
       return taskView(
         mission,

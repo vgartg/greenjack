@@ -532,6 +532,62 @@ pre {
   font: 700 19px/1 var(--narrow);
 }
 
+/* Request form */
+
+.request {
+  padding: 18px 24px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+
+.request label {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.request .line {
+  display: flex;
+  gap: 10px;
+}
+
+.request .grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.request input,
+.request select,
+.request textarea,
+.request .answer {
+  display: block;
+  width: 100%;
+  margin-top: 3px;
+  padding: 9px 10px;
+  border: 1px solid #8f9a8d;
+  border-radius: 3px;
+  background: #f8f9f3;
+  color: var(--ink);
+  font: 400 12.5px/1.5 var(--mono);
+}
+
+.request textarea {
+  resize: vertical;
+}
+
+.request .key {
+  align-self: flex-start;
+  margin: 0;
+}
+
+.request .answer {
+  min-height: 90px;
+  background: var(--desk-low);
+  color: var(--text);
+}
+
 /* Fix */
 
 .cwe {
@@ -649,7 +705,10 @@ pre {
     padding-block: 4px;
   }
 
-  .prompt input {
+  .prompt input,
+  .request input,
+  .request select,
+  .request textarea {
     /* iOS zooms into anything smaller. */
     font-size: 16px;
   }
@@ -657,7 +716,8 @@ pre {
 
 @media (max-width: 520px) {
   .task,
-  .fix {
+  .fix,
+  .request {
     padding-left: 16px;
     padding-right: 16px;
   }
