@@ -10,8 +10,16 @@ export interface Ctx {
 
 export type Host = (req: Req, ctx: Ctx) => Res;
 
+export interface Bus {
+  sniff(): string;
+  send(frame: number[], ctx: Ctx): string;
+  /** Rewrites a frame that worked so that it addresses another junction. */
+  aim(frame: number[], id: string, axis: Axis): number[];
+}
+
 export interface Backend {
   hosts: Record<string, Host>;
+  bus?: Bus;
 }
 
 export interface Option {

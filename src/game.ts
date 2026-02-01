@@ -4,10 +4,9 @@ import type { Backend, Ctx, Mission } from './missions/types';
 import type { Req, Res } from './net/http';
 
 /** A command that worked once. Clicks on the map repeat it for other junctions. */
-interface Template {
-  req: Req;
-  id: string;
-}
+type Template =
+  | { kind: 'http'; req: Req; id: string }
+  | { kind: 'bus'; frame: number[] };
 
 export interface Events {
   /** The player has switched a junction on the route for the first time. */
@@ -54,17 +53,36 @@ export class Game {
     this.history = [req, ...this.history.filter((r) => r !== req)].slice(0, HISTORY);
     const res = this.send(req);
     const id = this.takeForced();
-    if (id && this.counts(id)) this.gain({ req, id });
+    if (id && this.counts(id)) this.gain({ kind: 'http', req, id }, id);
     return res;
+  }
+
+  sniff(): string | null {
+    return this.backend.bus?.sniff() ?? null;
+  }
+
+  sendFrame(frame: number[]): string | null {
+    const { bus } = this.backend;
+    if (!bus) return null;
+    const answer = bus.send(frame, this.ctx);
+    const id = this.takeForced();
+    if (id && this.counts(id)) this.gain({ kind: 'bus', frame }, id);
+    return answer;
   }
 
   /** Repeats the working command for another junction. False if there is none yet. */
   aim(id: string, axis: Axis): boolean {
     const tpl = this.template;
     if (!tpl) return false;
-    const req = retarget(tpl.req, tpl.id, id, axis);
-    const res = this.send(req);
-    this.events.replay?.(`${req.method} ${id} ${axis}`, String(res?.status ?? 'no answer'));
+    if (tpl.kind === 'bus') {
+      const bus = this.backend.bus!;
+      const answer = bus.send(bus.aim(tpl.frame, id, axis), this.ctx);
+      this.events.replay?.(`bus ${id} ${axis}`, answer);
+    } else {
+      const req = retarget(tpl.req, tpl.id, id, axis);
+      const res = this.send(req);
+      this.events.replay?.(`${req.method} ${id} ${axis}`, String(res?.status ?? 'no answer'));
+    }
     this.takeForced();
     return true;
   }
@@ -90,11 +108,11 @@ export class Game {
     return !this.mission.own?.includes(id);
   }
 
-  private gain(template: Template) {
+  private gain(template: Template, id: string) {
     this.template = template;
     if (this.access) return;
     this.access = true;
-    this.events.access?.(template.id);
+    this.events.access?.(id);
   }
 }
 

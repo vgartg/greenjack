@@ -1,4 +1,5 @@
 import type { Game } from '../game';
+import { crc16, fromHex, toHex } from '../net/crc';
 import { makeReq, reason, type Res } from '../net/http';
 import { decodeJwt, signJwt } from '../net/jwt';
 import { t, type Text } from '../ui/i18n';
@@ -10,6 +11,9 @@ const HELP: Text = {
 route                          junctions on the way and the green they need
 jwt decode TOKEN               show header and payload
 jwt sign HEADER PAYLOAD [KEY]  build a token from two JSON strings
+sniff                          listen to the radio bus
+bus send HEX                   put a frame on the radio bus
+crc HEX                        CRC-16/CCITT of the bytes
 NAME=value                     save a value, use it as $NAME
 clear
 
@@ -19,10 +23,18 @@ Everything runs inside this page. Nothing is sent anywhere.`,
 route                          перекрёстки на пути и нужный зелёный
 jwt decode ТОКЕН               показать заголовок и содержимое
 jwt sign ЗАГОЛОВОК ДАННЫЕ [КЛЮЧ]  собрать токен из двух строк JSON
+sniff                          слушать радиошину
+bus send HEX                   отправить кадр в радиошину
+crc HEX                        CRC-16/CCITT от байтов
 ИМЯ=значение                   запомнить значение, дальше $ИМЯ
 clear
 
 Всё работает внутри этой страницы. Наружу ничего не уходит.`,
+};
+
+const NO_BUS: Text = {
+  en: 'no radio adapter in this mission',
+  ru: 'в этой миссии радиоадаптера нет',
 };
 
 export function formatRes(res: Res, headers = false): string {
@@ -85,6 +97,12 @@ function jwt(args: string[]): string {
   throw new Error("usage: jwt decode TOKEN | jwt sign '{\"alg\":...}' '{...}' [KEY]");
 }
 
+function bytes(args: string[]): number[] {
+  const b = fromHex(args.join(''));
+  if (!b) throw new Error('expected bytes in hex, for example: a5 0c 01');
+  return b;
+}
+
 /** Runs one line and returns what to print. Throws Error with a readable message. */
 export function run(game: Game, line: string): string {
   const assign = /^\s*([A-Za-z_]\w*)=(.*)$/.exec(line);
@@ -106,6 +124,13 @@ export function run(game: Game, line: string): string {
       return game.needs.map((n) => `${n.id}  ${n.axis}`).join('\n');
     case 'echo':
       return args.join(' ');
+    case 'crc':
+      return toHex([crc16(bytes(args)) >> 8, crc16(bytes(args)) & 0xff]);
+    case 'sniff':
+      return game.sniff() ?? t(NO_BUS);
+    case 'bus':
+      if (args[0] !== 'send') throw new Error('usage: bus send HEX');
+      return game.sendFrame(bytes(args.slice(1))) ?? t(NO_BUS);
     default:
       throw new Error(`${cmd}: unknown command, try help`);
   }

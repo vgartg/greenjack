@@ -1,5 +1,6 @@
 import { createHash, createHmac } from 'node:crypto';
 import { describe, expect, test } from 'vitest';
+import { crc16, fromHex, toHex } from '../src/net/crc';
 import { makeReq, parseForm } from '../src/net/http';
 import { b64url, decodeJwt, hs256, signJwt } from '../src/net/jwt';
 import { sha256 } from '../src/net/sha256';
@@ -25,6 +26,13 @@ test('jwt round trip keeps non-latin text', () => {
   expect(signJwt({ alg: 'none' }, {}).endsWith('.')).toBe(true);
   expect(decodeJwt('nope')).toBeNull();
   expect(b64url('>>>???')).toBe('Pj4-Pz8_');
+});
+
+test('crc16 check value', () => {
+  expect(crc16([...'123456789'].map((c) => c.charCodeAt(0)))).toBe(0x29b1);
+  expect(fromHex('a5 0C,ff')).toEqual([0xa5, 0x0c, 0xff]);
+  expect(fromHex('a5 0')).toBeNull();
+  expect(toHex([1, 255])).toBe('01 ff');
 });
 
 test('url is taken literally', () => {
