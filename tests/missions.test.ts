@@ -84,4 +84,10 @@ describe('the front door stays shut', () => {
       'signature mismatch',
     );
   });
+
+  test('ambulance: old checksum does not fit a new junction', () => {
+    const g = start('ambulance');
+    expect(run(g, 'sniff')).toContain('J22');
+    expect(run(g, 'bus send a5 1f 10 01 00 00')).toContain('bad checksum');
+  });
 });

@@ -27,6 +27,10 @@ export const solutions: Record<string, (game: Game) => void> = {
     g.vars.T = run(g, `jwt sign '{"alg":"none","typ":"JWT"}' '{"sub":"visitor","role":"operator"}'`);
     run(g, `curl -H "Authorization: Bearer $T" -d '{"phase":"EW"}' http://pass.veresk.test/signals/J08`);
   },
+  ambulance: (g) => {
+    g.vars.C = run(g, 'crc a5 1f 10 01');
+    run(g, 'bus send a5 1f 10 01 $C');
+  },
 };
 
 export const byId = (id: string) => missions.find((m) => m.id === id)!;

@@ -4,6 +4,7 @@ import { neighbour } from './m2-neighbour';
 import { promotion } from './m3-promotion';
 import { login } from './m4-login';
 import { badge } from './m5-badge';
+import { ambulance } from './m6-ambulance';
 import type { Mission } from './types';
 
 export const missions: Mission[] = [
@@ -13,4 +14,5 @@ export const missions: Mission[] = [
   promotion,
   login,
   badge,
+  ambulance,
 ];
