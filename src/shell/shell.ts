@@ -11,6 +11,7 @@ const HELP: Text = {
 route                          junctions on the way and the green they need
 jwt decode TOKEN               show header and payload
 jwt sign HEADER PAYLOAD [KEY]  build a token from two JSON strings
+url encode|decode TEXT
 sniff                          listen to the radio bus
 bus send HEX                   put a frame on the radio bus
 crc HEX                        CRC-16/CCITT of the bytes
@@ -23,6 +24,7 @@ Everything runs inside this page. Nothing is sent anywhere.`,
 route                          перекрёстки на пути и нужный зелёный
 jwt decode ТОКЕН               показать заголовок и содержимое
 jwt sign ЗАГОЛОВОК ДАННЫЕ [КЛЮЧ]  собрать токен из двух строк JSON
+url encode|decode ТЕКСТ
 sniff                          слушать радиошину
 bus send HEX                   отправить кадр в радиошину
 crc HEX                        CRC-16/CCITT от байтов
@@ -124,6 +126,10 @@ export function run(game: Game, line: string): string {
       return game.needs.map((n) => `${n.id}  ${n.axis}`).join('\n');
     case 'echo':
       return args.join(' ');
+    case 'url':
+      if (args[0] === 'encode') return encodeURIComponent(args.slice(1).join(' '));
+      if (args[0] === 'decode') return decodeURIComponent(args.slice(1).join(' '));
+      throw new Error('usage: url encode|decode TEXT');
     case 'crc':
       return toHex([crc16(bytes(args)) >> 8, crc16(bytes(args)) & 0xff]);
     case 'sniff':

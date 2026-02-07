@@ -90,4 +90,14 @@ describe('the front door stays shut', () => {
     expect(run(g, 'sniff')).toContain('J22');
     expect(run(g, 'bus send a5 1f 10 01 00 00')).toContain('bad checksum');
   });
+
+  test('camera: controller is out of reach and its name is blocked', () => {
+    const g = start('camera');
+    expect(run(g, 'curl http://ctrl.lan/')).toContain('could not resolve');
+    expect(run(g, 'curl "http://cams.veresk.test/snapshot?url=http://ctrl.lan/"')).toContain('403');
+    // Unencoded & belongs to the outer address.
+    expect(
+      run(g, 'curl "http://cams.veresk.test/snapshot?url=http://10.20.0.2/set?node=J07&phase=NS"'),
+    ).toContain('need node and phase');
+  });
 });

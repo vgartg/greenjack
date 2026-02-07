@@ -31,6 +31,9 @@ export const solutions: Record<string, (game: Game) => void> = {
     g.vars.C = run(g, 'crc a5 1f 10 01');
     run(g, 'bus send a5 1f 10 01 $C');
   },
+  camera: (g) => {
+    run(g, 'curl "http://cams.veresk.test/snapshot?url=http://10.20.0.2/set?node=J07%26phase=NS"');
+  },
 };
 
 export const byId = (id: string) => missions.find((m) => m.id === id)!;
