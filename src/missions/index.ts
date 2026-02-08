@@ -6,6 +6,7 @@ import { login } from './m4-login';
 import { badge } from './m5-badge';
 import { ambulance } from './m6-ambulance';
 import { camera } from './m7-camera';
+import { night } from './m8-night';
 import type { Mission } from './types';
 
 export const missions: Mission[] = [
@@ -17,4 +18,5 @@ export const missions: Mission[] = [
   badge,
   ambulance,
   camera,
+  night,
 ];

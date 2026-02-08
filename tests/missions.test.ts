@@ -100,4 +100,14 @@ describe('the front door stays shut', () => {
       run(g, 'curl "http://cams.veresk.test/snapshot?url=http://10.20.0.2/set?node=J07&phase=NS"'),
     ).toContain('need node and phase');
   });
+
+  test('night: plain ../ is filtered, district is checked', () => {
+    const g = start('night');
+    expect(run(g, 'curl "http://night.veresk.test/files?name=../config/app.env"')).toContain('404');
+    const sign = `jwt sign '{"alg":"HS256"}' '{"role":"operator","district":"west"}' heather-under-snow`;
+    g.vars.T = run(g, sign);
+    const post = `curl -H "Authorization: Bearer $T" -d '{"phase":"NS"}' http://night.veresk.test/signals/`;
+    expect(run(g, post + 'J05')).toContain('J05 is in district');
+    expect(run(g, post + 'J01')).toContain('200');
+  });
 });

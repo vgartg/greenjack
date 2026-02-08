@@ -114,6 +114,9 @@ COLS.forEach((_, c) => {
 export const junctions = [...nodes.values()].filter((n) => !n.gate);
 export const gates = [...nodes.values()].filter((n) => n.gate);
 
+/** West bank is everything left of the river. */
+export const district = (id: string) => (nodes.get(id)!.x < 29 ? 'west' : 'east');
+
 const turns = new Map<string, Turn>();
 
 export function turn(a: Lane, b: Lane): Turn {
