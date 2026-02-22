@@ -14,8 +14,8 @@ export interface Run {
 }
 
 export const COUNTDOWN = 3;
-const HEAT_CHANGE = 7;
-const HEAT_DECAY = 2;
+const HEAT_CHANGE = 9;
+const HEAT_DECAY = 1.2;
 const PATIENCE = 14;
 const HEAT_WAITING = 0.6;
 
