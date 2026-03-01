@@ -21,6 +21,14 @@ const C = {
 } as const;
 
 const PAINTS = ['', '#edefe6', '#a9bbc0', '#d8c069', '#6f93ad', '#a9584c'];
+/** Roofs: hue, saturation, lightness. */
+const ROOFS = [
+  [64, 14, 83],
+  [64, 14, 83],
+  [14, 34, 63],
+  [38, 42, 70],
+  [196, 14, 62],
+];
 const FONT = "'Sofia Sans Extra Condensed Variable', 'Arial Narrow', sans-serif";
 
 const DISTRICTS: { x: number; y: number; en: string; ru: string }[] = [
@@ -295,6 +303,16 @@ function paintTiles(g: Ctx) {
       } else if (water && (x + y * 2) % 5 === 0) g.fillRect(x + 0.22, y + 0.48, 0.6, 0.09);
     }
   }
+  for (const b of placeHouses()) {
+    const [h, s, l] = b.roof;
+    g.fillStyle = 'rgba(24, 32, 28, .38)';
+    g.fillRect(b.x + 0.2, b.y + 0.24, b.w, b.h);
+    for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) tile(g, b.x + x, b.y + y, h, s, l + (rnd() - 0.5) * 3);
+    // Ridge along the longer side.
+    g.fillStyle = `hsl(${h} ${s}% ${l - 11}%)`;
+    if (b.w >= b.h) g.fillRect(b.x + 0.25, b.y + b.h / 2 - 0.05, b.w - 0.5, 0.1);
+    else g.fillRect(b.x + b.w / 2 - 0.05, b.y + 0.25, 0.1, b.h - 0.5);
+  }
 }
 
 function tile(g: Ctx, x: number, y: number, h: number, s: number, l: number) {
@@ -304,6 +322,44 @@ function tile(g: Ctx, x: number, y: number, h: number, s: number, l: number) {
   g.fillRect(x + 0.03, y + 0.03, 0.94, 0.94);
   g.fillStyle = `hsl(${h} ${s}% ${l}%)`;
   g.fillRect(x + 0.07, y + 0.07, 0.9, 0.9);
+}
+
+interface House {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  roof: number[];
+}
+
+/** Scatters small houses over the free tiles, clear of streets, water, park and labels. */
+function placeHouses(): House[] {
+  const rnd = rng(12);
+  const taken = new Set<number>();
+  const at = (x: number, y: number) => y * WIDTH + x;
+  const reserve = (x0: number, y0: number, x1: number, y1: number) => {
+    for (let y = Math.floor(y0); y < y1; y++) for (let x = Math.floor(x0); x < x1; x++) taken.add(at(x, y));
+  };
+  for (const [a, b] of streets) {
+    reserve(Math.min(a.x, b.x) - 1, Math.min(a.y, b.y) - 1, Math.max(a.x, b.x) + 1, Math.max(a.y, b.y) + 1);
+  }
+  for (const j of junctions) reserve(j.x - 2.6, j.y - 1.95, j.x - 1, j.y - 1);
+  for (const d of DISTRICTS) reserve(d.x - 4, d.y - 1.1, d.x + 4, d.y + 1.1);
+  const free = (x: number, y: number) =>
+    x >= 0 && y >= 0 && x < WIDTH && y < HEIGHT && !taken.has(at(x, y)) && !isWater(x, y) && !isPark(x, y);
+  const out: House[] = [];
+  for (let y = 0; y < HEIGHT; y++) {
+    for (let x = 0; x < WIDTH; x++) {
+      if (!free(x, y) || rnd() < 0.5) continue;
+      const w = free(x + 1, y) && rnd() < 0.6 ? 2 : 1;
+      const deep = free(x, y + 1) && (w === 1 || free(x + 1, y + 1));
+      const h = deep && rnd() < (w === 1 ? 0.7 : 0.35) ? 2 : 1;
+      out.push({ x, y, w, h, roof: ROOFS[Math.floor(rnd() * ROOFS.length)] });
+      // One tile of yard to the right and below.
+      reserve(x - 1, y, x + w + 1, y + h + 1);
+    }
+  }
+  return out;
 }
 
 function paintRoads(g: Ctx) {
