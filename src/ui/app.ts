@@ -24,6 +24,7 @@ export class App {
   private game!: Game;
   private tab: Tab = 'task';
   private tried: number[] = [];
+  private slow = false;
   private clock = 0;
   private last = 0;
   private shown = '';
@@ -37,6 +38,7 @@ export class App {
   private pane = h('div', { class: 'pane', role: 'tabpanel', id: 'pane' });
   private verdict = h('div', { class: 'verdict', role: 'status' });
   private launch = h('button', { type: 'button', class: 'launch', onclick: () => this.start() });
+  private pace = h('button', { type: 'button', class: 'pace', onclick: () => this.togglePace() });
   private status = h('p', { class: 'status' });
   private gauge = h('div', { class: 'gauge', role: 'meter', 'aria-valuemin': '0', 'aria-valuemax': '100' });
   private mood = h('span', {});
@@ -59,6 +61,7 @@ export class App {
             this.launch,
             this.status,
             h('div', { class: 'attention' }, this.mood, this.gauge),
+            this.pace,
           ),
         ),
         h('section', { class: 'desk' }, this.tabs, this.pane),
@@ -107,6 +110,10 @@ export class App {
     document.documentElement.lang = getLang();
     document.title = t(S.title);
     this.board.el.setAttribute('aria-label', t(S.board));
+    this.pace.textContent = '½×';
+    this.pace.title = t(S.slow);
+    this.pace.setAttribute('aria-label', t(S.slow));
+    this.pace.setAttribute('aria-pressed', String(this.slow));
     this.gauge.setAttribute('aria-label', t(S.attention));
     this.head.replaceChildren(
       h('div', { class: 'name' }, h('h1', {}, t(S.title)), h('p', {}, t(S.subtitle))),
@@ -227,6 +234,11 @@ export class App {
     this.game.world.launch();
   }
 
+  private togglePace() {
+    this.slow = !this.slow;
+    this.pace.setAttribute('aria-pressed', String(this.slow));
+  }
+
   private finish(run: Run) {
     const { access, mission } = this.game;
     const again = h('button', { type: 'button', class: 'key', onclick: () => this.start() }, t(S.again));
@@ -268,7 +280,7 @@ export class App {
     // A background tab must not fast-forward the city when it comes back.
     const dt = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
-    this.clock += dt;
+    this.clock += this.slow ? dt / 2 : dt;
     while (this.clock >= STEP) {
       this.game.world.step(STEP);
       this.clock -= STEP;

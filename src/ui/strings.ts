@@ -12,6 +12,7 @@ export const S = s({
   fix: { en: 'Fix', ru: 'Починка' },
   launch: { en: 'Send the car', ru: 'Пустить машину' },
   again: { en: 'Try again', ru: 'Ещё раз' },
+  slow: { en: 'Half speed', ru: 'Вполовину медленнее' },
   attention: { en: 'Operators', ru: 'Операторы' },
   calm: { en: 'calm', ru: 'спокойны' },
   wary: { en: 'watching', ru: 'настороже' },

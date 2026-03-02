@@ -313,6 +313,21 @@ main {
   background: var(--red);
 }
 
+.pace {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--desk-high);
+  font-weight: 700;
+}
+
+.pace[aria-pressed='true'] {
+  background: var(--plate);
+  color: var(--ink);
+}
+
 /* Desk */
 
 .desk {
