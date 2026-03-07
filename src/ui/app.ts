@@ -10,6 +10,7 @@ import { fixView } from './fix';
 import { getLang, setLang, t } from './i18n';
 import { RequestForm } from './request';
 import { fill, S } from './strings';
+import { Strip } from './strip';
 import { taskView } from './task';
 
 const TABS = ['task', 'console', 'request', 'fix'] as const;
@@ -30,6 +31,7 @@ export class App {
   private shown = '';
 
   private board: Board;
+  private strip = new Strip((id, axis) => this.pick(id, axis));
   private console = new Console();
   private request = new RequestForm();
 
@@ -55,6 +57,7 @@ export class App {
           'section',
           { class: 'panel' },
           h('div', { class: 'frame' }, h('div', { class: 'scroll' }, this.board.el), this.verdict),
+          this.strip.el,
           h(
             'div',
             { class: 'controls' },
@@ -95,6 +98,7 @@ export class App {
       replay: (what, answer) => this.console.print(`${what}: ${answer}`, 'echo'),
     });
     this.board.show(this.game);
+    this.strip.show(this.game);
     this.console.start(this.game);
     this.request.start(this.game, this.firstUrl());
     this.hideVerdict();
@@ -155,6 +159,7 @@ export class App {
     this.console.relabel();
     this.request.relabel();
     this.board.paintBase();
+    this.strip.show(this.game);
     this.hideVerdict();
     this.shown = '';
     this.renderHead();
@@ -286,6 +291,7 @@ export class App {
       this.clock -= STEP;
     }
     this.board.draw(dt, now / 1000);
+    this.strip.update();
     this.renderStatus();
     requestAnimationFrame((next) => this.frame(next));
   }

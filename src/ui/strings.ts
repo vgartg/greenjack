@@ -26,8 +26,8 @@ export const S = s({
     ru: 'Щит тебя пока не слушается. Сначала переключи через консоль один светофор на маршруте.',
   },
   gotAccess: {
-    en: '{id} obeyed. From now on a click on the map repeats your command for any junction.\nClick the street that needs green. A light stays for 12 seconds and needs 2 to change.',
-    ru: '{id} послушался. Теперь щелчок по карте повторяет твою команду для любого перекрёстка.\nНажимай на улицу, которой нужен зелёный. Свет держится 12 секунд, на переключение уходит 2.',
+    en: '{id} obeyed. From now on a click on the map repeats your command for any junction.\nClick the street that needs green, or a lamp under the map. A light stays for 12 seconds and needs 2 to change.',
+    ru: '{id} послушался. Теперь щелчок по карте повторяет твою команду для любого перекрёстка.\nНажимай на улицу, которой нужен зелёный, или на лампу под картой. Свет держится 12 секунд, на переключение уходит 2.',
   },
   arrived: { en: 'Green all the way', ru: 'Доехали на зелёный' },
   arrivedText: { en: '{t} s without a stop. Attention peaked at {p}%.', ru: '{t} с без остановок. Внимание операторов: не выше {p}%.' },
@@ -85,6 +85,11 @@ export const S = s({
     en: 'Map of the city with traffic lights. The same commands work in the console.',
     ru: 'Карта города со светофорами. Те же команды работают в консоли.',
   },
+  route: { en: 'Route', ru: 'Маршрут' },
+  stop: { en: '{id}, {light}. Give green', ru: '{id}, {light}. Дать зелёный' },
+  green: { en: 'green', ru: 'зелёный' },
+  yellow: { en: 'yellow', ru: 'жёлтый' },
+  red: { en: 'red', ru: 'красный' },
   solved: { en: 'solved', ru: 'пройдена' },
   fixed: { en: 'fixed', ru: 'починена' },
 });
