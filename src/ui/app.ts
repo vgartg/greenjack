@@ -1,4 +1,5 @@
-import type { Axis } from '../city/map';
+import { nodes, WIDTH, type Axis } from '../city/map';
+import { Traffic } from '../city/traffic';
 import type { Run } from '../city/world';
 import { Game } from '../game';
 import { missions } from '../missions';
@@ -32,6 +33,7 @@ export class App {
 
   private board: Board;
   private strip = new Strip((id, axis) => this.pick(id, axis));
+  private scroll = h('div', { class: 'scroll' });
   private console = new Console();
   private request = new RequestForm();
 
@@ -47,6 +49,7 @@ export class App {
 
   constructor(root: HTMLElement) {
     this.board = new Board((id, axis) => this.pick(id, axis), t(S.board));
+    this.scroll.append(this.board.el);
     for (let i = 0; i < CELLS; i++) this.gauge.append(h('i', {}));
     root.append(
       this.head,
@@ -56,7 +59,7 @@ export class App {
         h(
           'section',
           { class: 'panel' },
-          h('div', { class: 'frame' }, h('div', { class: 'scroll' }, this.board.el), this.verdict),
+          h('div', { class: 'frame' }, this.scroll, this.verdict),
           this.strip.el,
           h(
             'div',
@@ -99,6 +102,7 @@ export class App {
     });
     this.board.show(this.game);
     this.strip.show(this.game);
+    this.follow(true);
     this.console.start(this.game);
     this.request.start(this.game, this.firstUrl());
     this.hideVerdict();
@@ -236,6 +240,8 @@ export class App {
 
   private start() {
     this.hideVerdict();
+    this.follow(true);
+    this.scroll.scrollIntoView({ block: 'nearest' });
     this.game.world.launch();
   }
 
@@ -274,6 +280,7 @@ export class App {
       action ?? h('button', { type: 'button', class: 'key', onclick: () => this.hideVerdict() }, t(S.close)),
     );
     this.verdict.classList.add('open');
+    this.scroll.scrollIntoView({ block: 'nearest' });
   }
 
   private hideVerdict() {
@@ -292,8 +299,19 @@ export class App {
     }
     this.board.draw(dt, now / 1000);
     this.strip.update();
+    this.follow(false);
     this.renderStatus();
     requestAnimationFrame((next) => this.frame(next));
+  }
+
+  /** On a phone the board is wider than the screen: keep the car in the middle. */
+  private follow(toStart: boolean) {
+    const { scroll } = this;
+    if (scroll.scrollWidth <= scroll.clientWidth) return;
+    const { car, route } = this.game.world;
+    if (!car && !toStart) return;
+    const x = car ? Traffic.pose(car)[0] : nodes.get(route[0])!.x;
+    scroll.scrollLeft = (x / WIDTH) * scroll.scrollWidth - scroll.clientWidth / 2;
   }
 
   private renderStatus() {
