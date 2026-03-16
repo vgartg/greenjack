@@ -18,6 +18,7 @@ export function taskView(
     h('h2', {}, t(mission.title)),
     h('p', { class: 'brief' }, t(mission.brief)),
     h('p', { class: 'goal' }, t(S.goal)),
+    mark.solved && h('p', { class: 'best' }, fill(t(S.best), { p: mark.quiet })),
     h('h3', {}, t(S.known)),
     h('ul', {}, ...mission.known.map((k) => h('li', {}, ...rich(t(k), use)))),
     h('h3', {}, t(S.hints)),

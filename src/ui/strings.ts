@@ -50,6 +50,7 @@ export const S = s({
   toFix: { en: 'Fix the hole', ru: 'Закрыть дыру' },
   next: { en: 'Next mission', ru: 'Следующая миссия' },
   close: { en: 'Close', ru: 'Закрыть' },
+  best: { en: 'Quietest run so far: attention peaked at {p}%.', ru: 'Самый тихий проезд: внимание не выше {p}%.' },
   known: { en: 'What you have', ru: 'Что известно' },
   hint: { en: 'Show a hint ({n} left)', ru: 'Показать подсказку (ещё {n})' },
   hints: { en: 'Hints', ru: 'Подсказки' },
