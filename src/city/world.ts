@@ -69,7 +69,7 @@ export class World {
     if (this.heat < 100) return;
     for (const s of this.signals.values()) s.release();
     this.heat = 50;
-    if (this.running) this.end('noticed');
+    this.end('noticed');
   }
 
   private stepRun(dt: number) {
