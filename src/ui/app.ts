@@ -321,7 +321,7 @@ export class App {
       run.state === 'countdown'
         ? fill(t(S.countdown), { n: Math.ceil(run.t) })
         : run.state === 'driving' && car
-          ? fill(t(S.driving), { id: car.lane.to.startsWith('J') ? car.lane.to : t({ en: 'B', ru: 'Б' }) })
+          ? fill(t(S.driving), { id: world.ahead.startsWith('J') ? world.ahead : t({ en: 'B', ru: 'Б' }) })
           : t(access ? S.open : S.locked);
     const lit = Math.min(CELLS, Math.ceil((heat / 100) * CELLS));
     const key = `${text}|${lit}|${world.running}`;

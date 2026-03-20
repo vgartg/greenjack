@@ -42,6 +42,13 @@ export class World {
     return this.run.state === 'countdown' || this.run.state === 'driving';
   }
 
+  /** The node the player's car is heading for. */
+  get ahead(): string {
+    const { car } = this;
+    if (!car) return '';
+    return car.inTurn && car.next ? car.next.to : car.lane.to;
+  }
+
   force(id: string, axis: Axis): boolean {
     const signal = this.signals.get(id);
     if (!signal) return false;
@@ -90,7 +97,7 @@ export class World {
   private end(state: RunState) {
     this.run.state = state;
     if (this.car) {
-      this.run.at = this.car.lane.to;
+      this.run.at = this.ahead;
       this.traffic.remove(this.car);
       this.car = null;
     }
