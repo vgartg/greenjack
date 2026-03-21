@@ -501,6 +501,10 @@ h3 {
   margin: 6px 0 0;
 }
 
+.pane:focus {
+  outline: 0;
+}
+
 .task ul,
 .task ol {
   margin: 0;

@@ -39,7 +39,7 @@ export class App {
 
   private head = h('header', {});
   private tabs = h('div', { class: 'tabs', role: 'tablist' });
-  private pane = h('div', { class: 'pane', role: 'tabpanel', id: 'pane' });
+  private pane = h('div', { class: 'pane', role: 'tabpanel', id: 'pane', tabindex: '-1' });
   private verdict = h('div', { class: 'verdict', role: 'status' });
   private launch = h('button', { type: 'button', class: 'launch', onclick: () => this.start() });
   private pace = h('button', { type: 'button', class: 'pace', onclick: () => this.togglePace() });
@@ -115,6 +115,11 @@ export class App {
   }
 
   private renderHead() {
+    const refocus = this.head.contains(document.activeElement)
+      ? document.activeElement!.closest('.lang')
+        ? '[aria-pressed=true]'
+        : '[aria-current]'
+      : '';
     document.documentElement.lang = getLang();
     document.title = t(S.title);
     this.board.el.setAttribute('aria-label', t(S.board));
@@ -155,6 +160,12 @@ export class App {
         ),
       ),
     );
+    if (refocus) this.focusIn(this.head, refocus);
+  }
+
+  /** Rebuilt parts lose keyboard focus, so hand it back. */
+  private focusIn(root: HTMLElement, selector: string) {
+    root.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
   }
 
   private switchLang(lang: 'en' | 'ru') {
@@ -172,6 +183,8 @@ export class App {
 
   private show(tab: Tab) {
     const changed = tab !== this.tab;
+    const inTabs = this.tabs.contains(document.activeElement);
+    const inPane = this.pane.contains(document.activeElement);
     this.tab = tab;
     this.tabs.replaceChildren(
       ...TABS.map((name) =>
@@ -194,6 +207,8 @@ export class App {
     this.pane.replaceChildren(this.view(tab));
     this.pane.scrollTop = keep;
     if (tab === 'console') this.console.focus();
+    else if (inTabs) this.focusIn(this.tabs, '[aria-selected=true]');
+    else if (inPane) this.pane.focus({ preventScroll: true });
   }
 
   private view(tab: Tab): HTMLElement {
