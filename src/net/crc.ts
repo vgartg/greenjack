@@ -21,3 +21,5 @@ export const withCrc = (bytes: number[]) => {
   const c = crc16(bytes);
   return [...bytes, c >> 8, c & 0xff];
 };
+
+export const xor = (a: number[], b: number[]) => a.map((x, i) => x ^ (b[i] ?? 0));
