@@ -23,9 +23,13 @@ const REASONS: Record<number, string> = {
   401: 'Unauthorized',
   403: 'Forbidden',
   404: 'Not Found',
+  402: 'Payment Required',
   405: 'Method Not Allowed',
+  409: 'Conflict',
+  423: 'Locked',
   500: 'Internal Server Error',
   502: 'Bad Gateway',
+  508: 'Loop Detected',
 };
 
 export const reason = (status: number) => REASONS[status] ?? '';
