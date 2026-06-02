@@ -18,13 +18,17 @@ export function h<K extends keyof HTMLElementTagNameMap>(
   return el;
 }
 
-const RUNNABLE = /^(curl|http:|jwt|sniff|bus|crc)/;
+/** Commands with something to run. A bare `xor` in a sentence is just its name. */
+export const RUNNABLE = /^(http:|sniff$|[A-Z]=|(curl|jwt|bus|crc|fuzz|b64|xor) .*[^A-Z ])/;
+
+/** A marker ends at `}}`, unless the braces belong to JSON inside the command. */
+export const CODE = /\{\{(.+?)\}\}(?![}'])/;
 
 /** Text with {{code}} in it. Code that can be run goes to the console on click. */
 export function rich(text: string, use: (code: string) => void): (Node | string)[] {
-  return text.split(/(\{\{.+?\}\}(?!\}))/).map((part) => {
-    if (!part.startsWith('{{')) return part;
-    const code = part.slice(2, -2);
+  // Splitting by a group puts every code on an odd place.
+  return text.split(CODE).map((code, i) => {
+    if (i % 2 === 0) return code;
     if (!RUNNABLE.test(code)) return h('code', {}, code);
     const line = code.startsWith('http:') ? `curl "${code}"` : code;
     return h('button', { class: 'code', type: 'button', onclick: () => use(line) }, code);
