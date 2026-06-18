@@ -1,1 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="5" fill="#b4bdb0"/><path d="M11 0h10v32H11zM0 11h32v10H0z" fill="#343b39"/><path d="M5 12.500l7 3.500-7 3.500z" fill="#3df08b"/><rect x="12" y="6" width="8" height="2.500" fill="#ff4a36"/><rect x="12" y="23.500" width="8" height="2.500" fill="#ff4a36"/><rect x="17" y="13" width="11" height="6" rx="1.500" fill="#ff7a1a"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <radialGradient id="lamp" cx=".38" cy=".3" r=".8">
+      <stop offset="0" stop-color="#b6ffd2" />
+      <stop offset=".4" stop-color="#3df08b" />
+      <stop offset="1" stop-color="#0c9a55" />
+    </radialGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="#161b19" />
+  <circle cx="32" cy="34" r="25" fill="#0a5a34" />
+  <circle cx="32" cy="34" r="22" fill="url(#lamp)" />
+  <path d="M5 33a27 27 0 0 1 54 0l-5 1a22 22 0 0 0-44 0z" fill="#ff7a1a" />
+  <path d="M32 24a8 8 0 0 1 4 14.900l3 11.100H25l3-11.100A8 8 0 0 1 32 24z" fill="#10231a" />
+</svg>
