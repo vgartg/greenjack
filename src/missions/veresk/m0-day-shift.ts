@@ -1,6 +1,6 @@
-import { badJson, setPhase } from './common';
-import { json, notFound, readBody } from '../net/http';
-import type { Mission } from './types';
+import { badJson, setPhase } from '../common';
+import { json, notFound, readBody } from '../../net/http';
+import type { Mission } from '../types';
 
 const KEY = 'day-shift';
 
@@ -34,6 +34,8 @@ export const dayShift: Mission = {
     },
   ],
   route: ['W2', 'J15', 'J16', 'J17', 'J18', 'J25', 'J32', 'S3'],
+  from: { kind: 'depot', name: { en: 'Bus depot', ru: 'Автопарк' } },
+  to: { kind: 'garage', name: { en: 'Workshop', ru: 'Мастерская' } },
   seed: 11,
   lesson: {
     en: 'This is how the system is meant to work: a request, a key, a signal that obeys. In the next missions you get no key.',

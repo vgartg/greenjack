@@ -1,6 +1,6 @@
-import { setPhase } from './common';
-import { cookies, html, json, notFound, readBody, text } from '../net/http';
-import type { Mission } from './types';
+import { setPhase } from '../common';
+import { cookies, html, json, notFound, readBody, text } from '../../net/http';
+import type { Mission } from '../types';
 
 const SID = 'c4b1n3t';
 
@@ -28,6 +28,8 @@ export const cabinet: Mission = {
     },
   ],
   route: ['N1', 'J02', 'J09', 'J16', 'J17', 'J18', 'J19', 'J26', 'J33', 'S4'],
+  from: { kind: 'warehouse', name: { en: 'Tool store', ru: 'Склад' } },
+  to: { kind: 'garage', name: { en: 'Assembly shop', ru: 'Цех' } },
   seed: 21,
   lesson: {
     en: 'Factory passwords are printed in manuals, and manuals are public. Scanners try them within minutes of a device going online. Look for docs, robots.txt and comments first: a lot of access is simply written down.',

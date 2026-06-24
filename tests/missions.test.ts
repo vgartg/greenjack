@@ -1,29 +1,35 @@
 import { describe, expect, test } from 'vitest';
-import { junctions, routeLanes } from '../src/city/map';
-import { Game } from '../src/game';
-import { missions } from '../src/missions';
+import { cities, cityOf, missions, siteOf } from '../src/cities';
 import { run } from '../src/shell/shell';
-import { byId, solutions } from './solutions';
+import { byId, play, solutions } from './solutions';
 
-const start = (id: string) => new Game(byId(id));
+const start = (id: string) => play(byId(id));
 
 describe('every mission', () => {
+  test('ids are unique: progress is stored by id', () => {
+    expect(new Set(missions.map((m) => m.id)).size).toBe(missions.length);
+    expect(new Set(cities.map((c) => c.id)).size).toBe(cities.length);
+  });
+
   test.each(missions)('$id is complete', (m) => {
-    expect(() => routeLanes(m.route)).not.toThrow();
-    expect(m.hints).toHaveLength(3);
+    expect(() => siteOf(m).map.routeLanes(m.route)).not.toThrow();
+    for (const { hints } of m.ways ?? [m]) expect(hints).toHaveLength(3);
+    if (m.ways) expect(m.hints).toHaveLength(0);
+    if (cityOf(m).id === 'kremen') expect(m.chain!.length).toBeGreaterThanOrEqual(2);
     for (const id of m.own ?? []) expect(m.route).not.toContain(id);
     if (m.fix) expect(m.fix.options.filter((o) => o.ok)).toHaveLength(1);
-    for (const text of [m.title, m.brief, m.lesson, ...m.known, ...m.hints]) {
+    for (const text of [m.title, m.brief, m.lesson, ...m.known, ...m.hints, ...(m.ways ?? []).flatMap((w) => [w.name, w.weakness.name, ...w.hints])]) {
       expect(text.en).not.toBe('');
       expect(text.ru).not.toBe('');
     }
   });
 
-  test.each(missions)('$id obeys clicks after the solution, on every junction', (m) => {
-    const game = new Game(m);
-    expect(game.aim('J01', 'NS')).toBe(false);
+  const lit = missions.filter((m) => !m.gear);
+  test.each(lit)('$id obeys clicks after the solution, on every junction', (m) => {
+    const game = play(m);
+    expect(game.aim(m.route[1], 'NS')).toBe(false);
     solutions[m.id](game);
-    for (const j of junctions) {
+    for (const j of game.map.junctions) {
       for (const axis of ['NS', 'EW'] as const) {
         game.aim(j.id, axis);
         const s = game.world.signals.get(j.id)!;
@@ -93,7 +99,7 @@ describe('the front door stays shut', () => {
 
   test('camera: controller is out of reach and its name is blocked', () => {
     const g = start('camera');
-    expect(run(g, 'curl http://ctrl.lan/')).toContain('could not resolve');
+    expect(() => run(g, 'curl http://ctrl.lan/')).toThrow('could not resolve');
     expect(run(g, 'curl "http://cams.veresk.test/snapshot?url=http://ctrl.lan/"')).toContain('403');
     // Unencoded & belongs to the outer address.
     expect(

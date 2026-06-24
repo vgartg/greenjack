@@ -1,0 +1,120 @@
+import type { Tool } from './city/gear';
+import type { Mission, Way } from './missions/types';
+import type { Text } from './ui/i18n';
+
+/** What a player has done in one mission. */
+export interface Mark {
+  solved: boolean;
+  /** Lowest attention peak of a finished run, in percent. */
+  quiet: number;
+  hints: number;
+  fixed: boolean;
+  /** Solved before any hint was opened. */
+  alone: boolean;
+  /** Missions with several ways: hints opened and driven or not, for each. */
+  ways?: Record<string, WayMark>;
+}
+
+export interface WayMark {
+  hints: number;
+  done: boolean;
+}
+
+export type Marks = Record<string, Mark>;
+
+export const empty = (): Mark => ({ solved: false, quiet: 100, hints: 0, fixed: false, alone: false });
+
+const number = (v: unknown, or: number) =>
+  typeof v === 'number' && Number.isFinite(v) ? Math.round(Math.min(100, Math.max(0, v))) : or;
+
+/** Reads marks from storage or from the network, where anything may arrive. */
+export function clean(raw: unknown, known: (id: string) => boolean): Marks {
+  const out: Marks = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const [id, m] of Object.entries(raw)) {
+    if (!known(id) || !m || typeof m !== 'object') continue;
+    const v = m as Record<string, unknown>;
+    const solved = v.solved === true;
+    const hints = number(v.hints, 0);
+    out[id] = {
+      solved,
+      quiet: number(v.quiet, 100),
+      hints,
+      fixed: solved && v.fixed === true,
+      // Saves from before there was such a field.
+      alone: solved && (typeof v.alone === 'boolean' ? v.alone : hints === 0),
+    };
+    const ways = cleanWays(v.ways);
+    if (ways) out[id].ways = ways;
+  }
+  return out;
+}
+
+function cleanWays(raw: unknown): Mark['ways'] {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const list = Object.entries(raw).filter(([id, w]) => /^[a-z]{1,12}$/.test(id) && w && typeof w === 'object');
+  if (!list.length) return undefined;
+  return Object.fromEntries(list.slice(0, 6).map(([id, w]) => [id, { hints: number(w.hints, 0), done: w.done === true }]));
+}
+
+function mergeWays(a: Mark['ways'], b: Mark['ways']): Mark['ways'] {
+  if (!a || !b) return a ?? b;
+  const out = { ...a };
+  for (const [id, y] of Object.entries(b)) {
+    const x = out[id];
+    out[id] = x ? { hints: Math.max(x.hints, y.hints), done: x.done || y.done } : y;
+  }
+  return out;
+}
+
+/** Joins two histories. The order does not matter and nothing earned is ever lost. */
+export function merge(a: Marks, b: Marks): Marks {
+  const out: Marks = { ...a };
+  for (const [id, y] of Object.entries(b)) {
+    const x = out[id];
+    const ways = mergeWays(x?.ways, y.ways);
+    out[id] = x
+      ? {
+          solved: x.solved || y.solved,
+          quiet: Math.min(x.quiet, y.quiet),
+          hints: Math.max(x.hints, y.hints),
+          fixed: x.fixed || y.fixed,
+          alone: x.alone || y.alone,
+          ...(ways && { ways }),
+        }
+      : y;
+  }
+  return out;
+}
+
+/** What a finished run adds: which ways it has taken and whether any was found without its hints. */
+export function finished(mission: Mission, mark: Mark, used: ReadonlySet<Tool>): { found: Way[]; change: Partial<Mark> } {
+  if (!mission.ways) return { found: [], change: { alone: mark.alone || (!mark.solved && !mark.hints) } };
+  const found = mission.ways.filter((w) => w.tools.every((tool) => used.has(tool)));
+  const ways = { ...mark.ways };
+  // The lesson and the fix only appear afterwards, so a way is new until it is done.
+  const fresh = found.some((w) => !ways[w.id]?.done && !ways[w.id]?.hints);
+  for (const w of found) ways[w.id] = { hints: ways[w.id]?.hints ?? 0, done: true };
+  const own = !found.length && !mark.solved && !mark.hints;
+  return { found, change: { ways, alone: mark.alone || fresh || own } };
+}
+
+/** The three lamps of a mission: driven through, hole closed, no hints. */
+export const lamps = (m: Mark, hasFix = true): [boolean, boolean, boolean] => [
+  m.solved,
+  m.solved && (m.fixed || !hasFix),
+  m.solved && m.alone,
+];
+
+/** Lamps needed for each rank. */
+export const RANKS: { from: number; name: Text }[] = [
+  { from: 0, name: { en: 'Trainee', ru: 'Стажёр' } },
+  { from: 6, name: { en: 'Observer', ru: 'Наблюдатель' } },
+  { from: 15, name: { en: 'Dispatcher', ru: 'Диспетчер' } },
+  { from: 28, name: { en: 'Shift lead', ru: 'Старший смены' } },
+  { from: 48, name: { en: 'Signal engineer', ru: 'Инженер светофоров' } },
+  { from: 78, name: { en: 'Chief engineer', ru: 'Главный инженер' } },
+  { from: 117, name: { en: 'Green wave', ru: 'Зелёная волна' } },
+];
+
+export const rankOf = (count: number) => RANKS.findLast((r) => count >= r.from)!;

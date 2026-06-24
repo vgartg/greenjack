@@ -1,24 +1,15 @@
-import { junctionId, junctions, type Axis } from '../city/map';
-import { crc16, toHex, withCrc } from '../net/crc';
-import { notFound, text } from '../net/http';
-import type { Bus, Mission } from './types';
-
-const SYNC = 0xa5;
-const PRIORITY = 0x10;
-const CODE = { NS: 0x01, EW: 0x02 } as const;
-
-const number = (id: string) => Number(id.slice(1));
-
-export function frame(id: string, axis: Axis): number[] {
-  return withCrc([SYNC, number(id), PRIORITY, CODE[axis]]);
-}
+import type { Axis } from '../../city/map';
+import { toHex } from '../../net/crc';
+import { notFound, text } from '../../net/http';
+import { frame, receive } from '../radio';
+import type { Bus, Mission } from '../types';
 
 // Junctions the ambulances of this mission use. None is on the player's route.
 const HEARD: [string, Axis][] = [
-  [junctionId(3, 0), 'NS'],
-  [junctionId(2, 0), 'NS'],
-  [junctionId(1, 0), 'NS'],
-  [junctionId(3, 5), 'EW'],
+  ['J22', 'NS'],
+  ['J15', 'NS'],
+  ['J08', 'NS'],
+  ['J27', 'EW'],
 ];
 
 function bus(): Bus {
@@ -32,18 +23,7 @@ function bus(): Bus {
       clock += 15;
       return lines.join('\n');
     },
-    send(bytes, ctx) {
-      if (bytes.length !== 6) return `dropped: 6 bytes expected, got ${bytes.length}`;
-      if (bytes[0] !== SYNC) return 'dropped: no sync byte';
-      const crc = crc16(bytes.slice(0, 4));
-      if (bytes[4] !== crc >> 8 || bytes[5] !== (crc & 0xff)) return 'dropped: bad checksum';
-      if (bytes[2] !== PRIORITY) return 'dropped: unknown command';
-      const axis = bytes[3] === CODE.NS ? 'NS' : bytes[3] === CODE.EW ? 'EW' : null;
-      if (!axis) return 'dropped: unknown phase';
-      const junction = junctions[bytes[1] - 1];
-      if (!junction || !ctx.force(junction.id, axis)) return 'no answer: nobody has this number';
-      return `${junction.id}: priority accepted, ${axis} for 12 s`;
-    },
+    send: receive,
     aim: (_, id, axis) => frame(id, axis),
   };
 }
@@ -78,6 +58,8 @@ export const ambulance: Mission = {
     },
   ],
   route: ['S2', 'J31', 'J24', 'J25', 'J18', 'J19', 'J12', 'J13', 'J14', 'E1'],
+  from: { kind: 'villa', name: { en: 'Patient', ru: 'Пациент' } },
+  to: { kind: 'hospital', name: { en: 'Hospital', ru: 'Больница' } },
   seed: 76,
   lesson: {
     en: 'A checksum catches noise, not people: anyone can count it. The frames also had no counter, so even a plain recording would have worked again. Look for both in any radio, bus or webhook protocol.',

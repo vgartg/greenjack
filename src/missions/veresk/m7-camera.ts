@@ -1,6 +1,6 @@
-import { setPhase } from './common';
-import { json, makeReq, notFound, text } from '../net/http';
-import type { Host, Mission } from './types';
+import { setPhase } from '../common';
+import { json, makeReq, notFound, text } from '../../net/http';
+import type { Host, Mission } from '../types';
 
 const CTRL_IP = '10.20.0.2';
 
@@ -34,6 +34,8 @@ export const camera: Mission = {
     },
   ],
   route: ['N6', 'J07', 'J14', 'J21', 'J28', 'J27', 'J26', 'J33', 'J32', 'J31', 'J30', 'S1'],
+  from: { kind: 'office', name: { en: 'Studio', ru: 'Студия' } },
+  to: { kind: 'warehouse', name: { en: 'Archive', ru: 'Архив' } },
   seed: 87,
   lesson: {
     en: 'The server went where you told it to, with its own access. Any feature that takes a URL deserves this test: previews, webhooks, imports, PDF export. Blocking names does not help, since one machine has many addresses.',

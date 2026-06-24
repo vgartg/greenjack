@@ -28,101 +28,126 @@ export interface Turn {
   at(s: number): [x: number, y: number, angle: number];
 }
 
-// All distances are in board tiles.
+export interface Plan {
+  cols: number[];
+  rows: number[];
+  /** Streets that do not exist, as pairs of neighbours: `J11-J12`. */
+  missing?: string[];
+  /** Junctions that do not exist. The streets run on to the next one. */
+  gone?: string[];
+  /** Gates that do not exist, for a side closed by the sea or a mountain. */
+  closed?: string[];
+}
+
+// All distances are in board tiles. Every city fills the same board.
 export const WIDTH = 51;
 export const HEIGHT = 33;
-export const COLS = [5, 12, 18, 25, 33, 39, 46];
-export const ROWS = [4, 11, 16, 23, 29];
 export const ROAD_HALF = 0.8;
 export const BOX = 1;
 const LANE = 0.4;
 
-/** Streets that do not exist: two river crossings, the park, two dead ends. */
-const MISSING = new Set(['J11-J12', 'J25-J26', 'J23-J24', 'J27-J34', 'J03-J10']);
+export class CityMap {
+  readonly nodes = new Map<string, Node>();
+  readonly lanes = new Map<string, Lane>();
+  readonly lanesFrom = new Map<string, Lane[]>();
+  readonly streets: [Node, Node][] = [];
+  readonly junctions: Node[];
+  readonly gates: Node[];
+  private missing: Set<string>;
 
-export const nodes = new Map<string, Node>();
-export const lanes = new Map<string, Lane>();
-export const lanesFrom = new Map<string, Lane[]>();
-export const streets: [Node, Node][] = [];
+  constructor(readonly plan: Plan) {
+    const { cols, rows } = plan;
+    const gone = new Set([...(plan.gone ?? []), ...(plan.closed ?? [])]);
+    this.missing = new Set(plan.missing);
+    const id = (r: number, c: number) => 'J' + String(r * cols.length + c + 1).padStart(2, '0');
+    const add = (name: string, x: number, y: number, gate: boolean) => {
+      if (gone.has(name)) return;
+      this.nodes.set(name, { id: name, x, y, gate });
+      this.lanesFrom.set(name, []);
+    };
+    rows.forEach((y, r) => cols.forEach((x, c) => add(id(r, c), x, y, false)));
+    rows.forEach((y, r) => {
+      add(`W${r}`, 0, y, true);
+      add(`E${r}`, WIDTH, y, true);
+    });
+    cols.forEach((x, c) => {
+      add(`N${c}`, x, 0, true);
+      add(`S${c}`, x, HEIGHT, true);
+    });
+    rows.forEach((_, r) => this.addLine([`W${r}`, ...cols.map((_, c) => id(r, c)), `E${r}`]));
+    cols.forEach((_, c) => this.addLine([`N${c}`, ...rows.map((_, r) => id(r, c)), `S${c}`]));
+    const all = [...this.nodes.values()];
+    this.junctions = all.filter((n) => !n.gate);
+    // A gate without a street is just the edge of the board.
+    this.gates = all.filter((n) => n.gate && this.lanesFrom.get(n.id)!.length);
+  }
 
-export const junctionId = (row: number, col: number) =>
-  'J' + String(row * COLS.length + col + 1).padStart(2, '0');
+  private addLine(ids: string[]) {
+    const real = ids.filter((id) => this.nodes.has(id));
+    for (let i = 1; i < real.length; i++) this.addStreet(real[i - 1], real[i]);
+  }
 
-function addNode(id: string, x: number, y: number, gate: boolean) {
-  nodes.set(id, { id, x, y, gate });
-  lanesFrom.set(id, []);
+  private addStreet(from: string, to: string) {
+    if (this.missing.has(`${from}-${to}`)) return;
+    const a = this.nodes.get(from)!;
+    const b = this.nodes.get(to)!;
+    this.streets.push([a, b]);
+    this.addLane(a, b);
+    this.addLane(b, a);
+  }
+
+  private addLane(a: Node, b: Node) {
+    const dx = Math.sign(b.x - a.x);
+    const dy = Math.sign(b.y - a.y);
+    const cutA = a.gate ? 0 : BOX;
+    const cutB = b.gate ? 0 : BOX;
+    // Traffic keeps to the right.
+    const ox = -dy * LANE;
+    const oy = dx * LANE;
+    const x0 = a.x + dx * cutA + ox;
+    const y0 = a.y + dy * cutA + oy;
+    const x1 = b.x - dx * cutB + ox;
+    const y1 = b.y - dy * cutB + oy;
+    const lane: Lane = {
+      key: `${a.id}>${b.id}`,
+      from: a.id,
+      to: b.id,
+      axis: dx === 0 ? 'NS' : 'EW',
+      dx,
+      dy,
+      x0,
+      y0,
+      x1,
+      y1,
+      len: Math.abs(x1 - x0) + Math.abs(y1 - y0),
+    };
+    this.lanes.set(lane.key, lane);
+    this.lanesFrom.get(a.id)!.push(lane);
+  }
+
+  routeLanes(route: string[]): Lane[] {
+    return route.slice(1).map((to, i) => {
+      const lane = this.lanes.get(`${route[i]}>${to}`);
+      if (!lane) throw new Error(`no street from ${route[i]} to ${to}`);
+      return lane;
+    });
+  }
+
+  /** Which axis each junction on the route has to show green for. */
+  routeNeeds(route: string[]): { id: string; axis: Axis }[] {
+    return this.routeLanes(route)
+      .slice(0, -1)
+      .map((l) => ({ id: l.to, axis: l.axis }));
+  }
 }
 
-function addLane(a: Node, b: Node) {
-  const dx = Math.sign(b.x - a.x);
-  const dy = Math.sign(b.y - a.y);
-  const cutA = a.gate ? 0 : BOX;
-  const cutB = b.gate ? 0 : BOX;
-  // Traffic keeps to the right.
-  const ox = -dy * LANE;
-  const oy = dx * LANE;
-  const x0 = a.x + dx * cutA + ox;
-  const y0 = a.y + dy * cutA + oy;
-  const x1 = b.x - dx * cutB + ox;
-  const y1 = b.y - dy * cutB + oy;
-  const lane: Lane = {
-    key: `${a.id}>${b.id}`,
-    from: a.id,
-    to: b.id,
-    axis: dx === 0 ? 'NS' : 'EW',
-    dx,
-    dy,
-    x0,
-    y0,
-    x1,
-    y1,
-    len: Math.abs(x1 - x0) + Math.abs(y1 - y0),
-  };
-  lanes.set(lane.key, lane);
-  lanesFrom.get(a.id)!.push(lane);
-}
-
-function addStreet(from: string, to: string) {
-  if (MISSING.has(`${from}-${to}`)) return;
-  const a = nodes.get(from)!;
-  const b = nodes.get(to)!;
-  streets.push([a, b]);
-  addLane(a, b);
-  addLane(b, a);
-}
-
-ROWS.forEach((y, r) => COLS.forEach((x, c) => addNode(junctionId(r, c), x, y, false)));
-ROWS.forEach((y, r) => {
-  addNode(`W${r}`, 0, y, true);
-  addNode(`E${r}`, WIDTH, y, true);
-});
-COLS.forEach((x, c) => {
-  addNode(`N${c}`, x, 0, true);
-  addNode(`S${c}`, x, HEIGHT, true);
-});
-ROWS.forEach((_, r) => {
-  addStreet(`W${r}`, junctionId(r, 0));
-  for (let c = 1; c < COLS.length; c++) addStreet(junctionId(r, c - 1), junctionId(r, c));
-  addStreet(junctionId(r, COLS.length - 1), `E${r}`);
-});
-COLS.forEach((_, c) => {
-  addStreet(`N${c}`, junctionId(0, c));
-  for (let r = 1; r < ROWS.length; r++) addStreet(junctionId(r - 1, c), junctionId(r, c));
-  addStreet(junctionId(ROWS.length - 1, c), `S${c}`);
-});
-
-export const junctions = [...nodes.values()].filter((n) => !n.gate);
-export const gates = [...nodes.values()].filter((n) => n.gate);
-
-/** West bank is everything left of the river. */
-export const district = (id: string) => (nodes.get(id)!.x < 29 ? 'west' : 'east');
-
-const turns = new Map<string, Turn>();
+const turns = new WeakMap<Lane, Map<Lane, Turn>>();
 
 export function turn(a: Lane, b: Lane): Turn {
-  const key = `${a.key}|${b.key}`;
-  let t = turns.get(key);
-  if (!t) turns.set(key, (t = makeTurn(a, b)));
+  let from = turns.get(a);
+  if (!from) turns.set(a, (from = new Map()));
+  let t = from.get(b);
+  if (!t) from.set(b, (t = makeTurn(a, b)));
   return t;
 }
 
@@ -153,19 +178,4 @@ function makeTurn(a: Lane, b: Lane): Turn {
     p = q;
   }
   return { len, at: (s) => point(Math.min(1, s / len)) };
-}
-
-export function routeLanes(route: string[]): Lane[] {
-  return route.slice(1).map((to, i) => {
-    const lane = lanes.get(`${route[i]}>${to}`);
-    if (!lane) throw new Error(`no street from ${route[i]} to ${to}`);
-    return lane;
-  });
-}
-
-/** Which axis each junction on the route has to show green for. */
-export function routeNeeds(route: string[]): { id: string; axis: Axis }[] {
-  return routeLanes(route)
-    .slice(0, -1)
-    .map((l) => ({ id: l.to, axis: l.axis }));
 }

@@ -1,6 +1,6 @@
-import { badJson, bearer, setPhase } from './common';
-import { json, notFound, readBody } from '../net/http';
-import type { Mission } from './types';
+import { badJson, bearer, setPhase } from '../common';
+import { json, notFound, readBody } from '../../net/http';
+import type { Mission } from '../types';
 
 const TOKEN = 'intern-7';
 
@@ -32,6 +32,8 @@ export const promotion: Mission = {
     },
   ],
   route: ['E0', 'J07', 'J06', 'J05', 'J04', 'J11', 'J10', 'J09', 'J08', 'W1'],
+  from: { kind: 'office', name: { en: 'Road office', ru: 'Дорожный центр' } },
+  to: { kind: 'villa', name: { en: 'Home', ru: 'Дом' } },
   seed: 43,
   lesson: {
     en: 'The handler copied everything you sent straight into the user record. The form showed only the phone, but forms do not limit requests. Compare what an object contains with what you are allowed to send, then send the difference.',

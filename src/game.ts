@@ -1,5 +1,8 @@
-import { routeNeeds, type Axis } from './city/map';
-import { World, type Run } from './city/world';
+import type { Site } from './cities/types';
+import type { Axis, CityMap } from './city/map';
+import { findLane, placeBridge, placeSign, type Tool } from './city/gear';
+import { plots, type Placed } from './city/places';
+import { World, type Devices, type Run } from './city/world';
 import type { Backend, Ctx, Mission } from './missions/types';
 import type { Req, Res } from './net/http';
 
@@ -9,51 +12,82 @@ type Template =
   | { kind: 'bus'; frame: number[] };
 
 export interface Events {
-  /** The player has switched a junction on the route for the first time. */
-  access(id: string): void;
+  /** The player has made something obey for the first time. */
+  access(tool: Tool, id: string): void;
   runEnd(run: Run): void;
   /** A click on the map was repeated as a request. */
   replay(what: string, answer: string): void;
 }
 
-const HISTORY = 20;
+export interface Sent {
+  req: Req;
+  /** 0 if nobody answered. */
+  status: number;
+}
+
+const HISTORY = 50;
 
 /** One attempt at one mission: the city, the servers and what the player has so far. */
 export class Game {
   readonly world: World;
+  readonly map: CityMap;
+  readonly places: Placed[];
   readonly needs: { id: string; axis: Axis }[];
   vars: Record<string, string> = {};
-  history: Req[] = [];
-  access = false;
-  private template: Template | null = null;
+  history: Sent[] = [];
+  /** Cookies the servers have set. */
+  jar: Record<string, string> = {};
+  /** While a tool sends thousands of requests, the history stays readable. */
+  quiet = false;
+  private templates: Partial<Record<Tool, Template>> = {};
   private backend: Backend;
-  private jar: Record<string, string> = {};
-  private forced: string | null = null;
+  private forced: { tool: Tool; id: string } | null = null;
   private ctx: Ctx;
 
   constructor(
     readonly mission: Mission,
+    readonly site: Site,
     private events: Partial<Events> = {},
   ) {
-    this.world = new World(mission.route, mission.seed);
+    const { map } = site;
+    this.map = map;
+    const { places, power, garage } = plots(site, mission);
+    this.places = places;
+    const gear = mission.gear ?? {};
+    const devices: Devices = {
+      signs: (gear.signs ?? []).map((s) => placeSign(site, s)),
+      bridges: (gear.bridges ?? []).map((b) => placeBridge(site, b)),
+      power: power && { id: gear.power!.id, plot: power, feeds: gear.power!.feeds, out: 0, rest: 0 },
+      garage: garage && { id: gear.garage!.id, plot: garage, open: 0, inside: 0, leaving: 0 },
+      radio: !!gear.radio,
+      trucks: gear.trucks ?? 0,
+      flood: gear.flood ? findLane(site, gear.flood).key : null,
+    };
+    this.world = new World(map, mission.route, mission.seed, mission.chase ?? null, places, devices, mission.limit);
     this.world.onRunEnd = (run) => this.events.runEnd?.(run);
-    this.needs = routeNeeds(mission.route);
+    this.needs = map.routeNeeds(mission.route);
     this.backend = mission.create();
     this.ctx = {
       force: (id, axis) => {
         if (!this.world.force(id, axis)) return false;
-        this.forced = id;
+        this.forced = { tool: 'light', id };
         return true;
       },
+      act: (tool, id) => {
+        const outcome = this.world.act(tool, id);
+        if (outcome === 'done') this.forced = { tool, id };
+        return outcome;
+      },
+      has: (id) => this.world.signals.has(id),
     };
   }
 
   /** Returns null if the host does not exist as far as the player can see. */
   request(req: Req): Res | null {
-    this.history = [req, ...this.history.filter((r) => r !== req)].slice(0, HISTORY);
     const res = this.send(req);
-    const id = this.takeForced();
-    if (id && this.counts(id)) this.gain({ kind: 'http', req, id }, id);
+    if (!this.quiet) this.history = [{ req, status: res?.status ?? 0 }, ...this.history].slice(0, HISTORY);
+    const hit = this.takeForced();
+    if (hit && this.counts(hit.id)) this.gain({ kind: 'http', req, id: hit.id }, hit);
     return res;
   }
 
@@ -65,26 +99,35 @@ export class Game {
     const { bus } = this.backend;
     if (!bus) return null;
     const answer = bus.send(frame, this.ctx);
-    const id = this.takeForced();
-    if (id && this.counts(id)) this.gain({ kind: 'bus', frame }, id);
+    const hit = this.takeForced();
+    if (hit && this.counts(hit.id)) this.gain({ kind: 'bus', frame }, hit);
     return answer;
   }
 
+  /** Anything at all under control? */
+  get access() {
+    return Object.keys(this.templates).length > 0;
+  }
+
+  owns = (tool: Tool) => !!this.templates[tool];
+
   /** Repeats the working command for another junction. False if there is none yet. */
-  aim(id: string, axis: Axis): boolean {
-    const tpl = this.template;
-    if (!tpl) return false;
+  aim = (id: string, axis: Axis): boolean => this.fire('light', id, axis) !== 'locked';
+
+  /** The same for any device. The axis only matters to lights. */
+  fire(tool: Tool, id: string, axis: Axis = 'NS'): 'locked' | 'busy' | 'done' {
+    const tpl = this.templates[tool];
+    if (!tpl) return 'locked';
     if (tpl.kind === 'bus') {
       const bus = this.backend.bus!;
       const answer = bus.send(bus.aim(tpl.frame, id, axis), this.ctx);
       this.events.replay?.(`bus ${id} ${axis}`, answer);
     } else {
-      const req = retarget(tpl.req, tpl.id, id, axis);
+      const req = retarget(tpl.req, tpl.id, id, tool === 'light' ? axis : null);
       const res = this.send(req);
-      this.events.replay?.(`${req.method} ${id} ${axis}`, String(res?.status ?? 'no answer'));
+      this.events.replay?.(tool === 'light' ? `${req.method} ${id} ${axis}` : `${req.method} ${id}`, String(res?.status ?? 'no answer'));
     }
-    this.takeForced();
-    return true;
+    return this.takeForced() ? 'done' : 'busy';
   }
 
   private send(req: Req): Res | null {
@@ -99,26 +142,28 @@ export class Game {
   }
 
   private takeForced() {
-    const id = this.forced;
+    const hit = this.forced;
     this.forced = null;
-    return id;
+    return hit;
   }
 
   private counts(id: string) {
     return !this.mission.own?.includes(id);
   }
 
-  private gain(template: Template, id: string) {
-    this.template = template;
-    if (this.access) return;
-    this.access = true;
-    this.events.access?.(id);
+  private gain(template: Template, { tool, id }: { tool: Tool; id: string }) {
+    const first = !this.templates[tool];
+    this.templates[tool] = template;
+    if (first) this.events.access?.(tool, id);
   }
 }
 
-function retarget(req: Req, from: string, to: string, axis: Axis): Req {
+function retarget(req: Req, from: string, to: string, axis: Axis | null): Req {
   // Headers stay as they are: a token may well contain the letters NS.
-  const swap = (s: string) => s.replaceAll(from, to).replace(/(NS|EW)(?![A-Za-z])/g, axis);
+  const swap = (s: string) => {
+    const moved = s.replaceAll(from, to);
+    return axis ? moved.replace(/(NS|EW)(?![A-Za-z])/g, axis) : moved;
+  };
   const query = Object.fromEntries(Object.entries(req.query).map(([k, v]) => [k, swap(v)]));
   return { ...req, path: swap(req.path), target: swap(req.target), query, body: swap(req.body) };
 }

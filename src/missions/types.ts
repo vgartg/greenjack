@@ -1,4 +1,7 @@
 import type { Axis } from '../city/map';
+import type { Site } from '../cities/types';
+import type { Gear, Tool } from '../city/gear';
+import type { Chase, Outcome } from '../city/world';
 import type { Req, Res } from '../net/http';
 import type { Text } from '../ui/i18n';
 
@@ -6,6 +9,9 @@ import type { Text } from '../ui/i18n';
 export interface Ctx {
   /** Returns false if there is no such junction. */
   force(id: string, axis: Axis): boolean;
+  has(id: string): boolean;
+  /** Boards, radio, bridges, power, trucks and the garage. */
+  act(tool: Exclude<Tool, 'light'>, id: string): Outcome;
 }
 
 export type Host = (req: Req, ctx: Ctx) => Res;
@@ -28,19 +34,72 @@ export interface Option {
   why: Text;
 }
 
+export interface Weakness {
+  name: Text;
+  cwe: number;
+}
+
+/** What the building looks like from above. */
+export type PlaceKind =
+  | 'garage'
+  | 'depot'
+  | 'bank'
+  | 'hospital'
+  | 'villa'
+  | 'market'
+  | 'office'
+  | 'warehouse'
+  | 'petrol'
+  | 'museum'
+  | 'scrapyard'
+  | 'hotel'
+  | 'substation'
+  | 'hideout';
+
+export interface Place {
+  kind: PlaceKind;
+  name: Text;
+}
+
+/** One of several ways through a mission, with hints of its own. */
+export interface Way {
+  id: string;
+  /** Says where to look, not what to do. */
+  name: Text;
+  tools: Tool[];
+  weakness: Weakness;
+  hints: Text[];
+}
+
 export interface Mission {
   id: string;
   title: Text;
   /** Name of the weakness. The UI keeps it hidden until the mission is solved. */
-  weakness?: { name: Text; cwe: number };
+  weakness?: Weakness;
+  /** In a chain, every link in the order it is used. */
+  chain?: Weakness[];
   brief: Text;
   /** Facts the player starts with. */
   known: Text[];
   hints: Text[];
+  /** With several ways the hints live there and `hints` stays empty. */
+  ways?: Way[];
   /** Junctions the player controls legitimately. */
   own?: string[];
+  /** A place of its own instead of the map of the city. */
+  site?: Site;
   route: string[];
+  /** The car leaves from a door on the first street and hides behind one on the last. */
+  from: Place;
+  to: Place;
+  /** Stops on the way, on the street that begins at `after`. */
+  via?: { after: string; place: Place }[];
   seed: number;
+  /** The car is followed. It may stop, but it must not be caught. */
+  chase?: Chase;
+  /** Seconds the car may take. It may stop on the way. */
+  limit?: number;
+  gear?: Gear;
   lesson: Text;
   fix?: { ask: Text; options: Option[] };
   create(): Backend;

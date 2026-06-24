@@ -1,29 +1,35 @@
 import type { Game } from '../game';
+import type { Req } from '../net/http';
+import { common, complete } from '../shell/complete';
+import { parseCurl } from '../shell/curl';
 import { run } from '../shell/shell';
+import { commands, words } from '../shell/words';
+import { answerBody, copyButton } from './answer';
 import { h } from './dom';
+import { Field, paint } from './field';
 import { t } from './i18n';
 import { S } from './strings';
 
 const KEEP = 300;
+const OFFER = 8;
 
 export class Console {
   readonly el: HTMLElement;
   private out = h('div', { class: 'out', role: 'log', tabindex: '0' });
-  private input = h('input', {
-    type: 'text',
-    autocomplete: 'off',
-    autocapitalize: 'off',
-    autocorrect: 'off',
-    spellcheck: 'false',
-    enterkeyhint: 'send',
-  });
+  private field = new Field({ enterkeyhint: 'send' }, true);
+  private choices = h('div', { class: 'choices', role: 'status' });
   private go = h('button', { type: 'submit' });
   private past: string[] = [];
   private at = 0;
+  /** What was typed before walking into the history. */
+  private draft = '';
+  private urls: string[] = [];
   private game!: Game;
 
-  constructor() {
-    this.input.addEventListener('keydown', (e) => this.recall(e));
+  constructor(private toForm: (req: Req) => void) {
+    const { input } = this.field;
+    input.addEventListener('keydown', (e) => this.onKey(e));
+    input.addEventListener('input', () => this.choices.replaceChildren());
     this.el = h(
       'form',
       {
@@ -34,65 +40,185 @@ export class Console {
         },
       },
       this.out,
-      h('div', { class: 'prompt' }, h('span', { 'aria-hidden': 'true' }, '>'), this.input, this.go),
+      this.choices,
+      h('div', { class: 'prompt' }, h('span', { 'aria-hidden': 'true' }, '>'), this.field.el, this.go),
     );
+    // The whole strip is the prompt, not only its first line.
+    this.el.querySelector('.prompt')!.addEventListener('click', (e) => {
+      if (e.target !== this.go && document.activeElement !== input) input.focus();
+    });
     this.relabel();
   }
 
   relabel() {
-    this.input.setAttribute('aria-label', t(S.input));
+    this.field.input.setAttribute('aria-label', t(S.input));
     this.go.textContent = t(S.run);
   }
 
-  start(game: Game) {
+  start(game: Game, urls: string[]) {
     this.game = game;
+    this.urls = urls;
     this.out.replaceChildren();
-    this.input.value = '';
+    this.choices.replaceChildren();
+    this.field.value = '';
+    this.draft = '';
+    this.at = this.past.length;
     this.print(t(S.greet), 'note');
   }
 
-  print(text: string, kind: 'in' | 'answer' | 'bad' | 'note' | 'good' | 'echo') {
-    const { out } = this;
-    out.append(h('pre', { class: kind }, text));
-    while (out.childElementCount > KEEP) out.firstElementChild!.remove();
-    out.scrollTop = out.scrollHeight;
+  print(text: string, kind: 'answer' | 'bad' | 'note' | 'good' | 'echo') {
+    this.add(h('pre', { class: kind }, text));
   }
 
   /** Puts a command on the prompt without running it. */
   suggest(line: string) {
-    this.input.value = line;
-    this.input.focus();
+    this.choices.replaceChildren();
+    this.field.value = line;
+    this.field.input.focus();
+    this.field.toEnd();
   }
 
   focus() {
-    this.input.focus({ preventScroll: true });
+    this.field.input.focus({ preventScroll: true });
     this.out.scrollTop = this.out.scrollHeight;
   }
 
+  private add(el: HTMLElement) {
+    const { out } = this;
+    out.append(el);
+    while (out.childElementCount > KEEP) out.firstElementChild!.remove();
+    out.scrollTop = out.scrollHeight;
+  }
+
   private submit() {
-    const line = this.input.value.trim();
-    if (!line) return;
-    this.input.value = '';
-    if (this.past[this.past.length - 1] !== line) this.past.push(line);
+    const text = this.field.value.trim();
+    this.choices.replaceChildren();
+    if (!text) return;
+    this.field.value = '';
+    this.draft = '';
+    if (this.past[this.past.length - 1] !== text) this.past.push(text);
     this.at = this.past.length;
+    for (const line of commands(text)) this.exec(line);
+  }
+
+  private exec(line: string) {
     if (line === 'clear') {
       this.out.replaceChildren();
       return;
     }
-    this.print(line, 'in');
+    this.add(this.entry(line));
     try {
       const answer = run(this.game, line);
-      if (answer) this.print(answer, /^HTTP [45]/.test(answer) ? 'bad' : 'answer');
+      if (answer) this.showAnswer(answer);
     } catch (e) {
       this.print(e instanceof Error ? e.message : String(e), 'bad');
     }
   }
 
-  private recall(e: KeyboardEvent) {
-    const step = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
-    if (!step || !this.past.length) return;
+  private entry(line: string): HTMLElement {
+    const tools = [
+      h('button', { type: 'button', class: 'mini', onclick: () => this.suggest(line) }, t(S.edit)),
+      copyButton(() => line, t(S.copy), t(S.copied)),
+    ];
+    const req = this.requestOf(line);
+    if (req) tools.unshift(h('button', { type: 'button', class: 'mini', onclick: () => this.toForm(req) }, t(S.toForm)));
+    return h('div', { class: 'entry' }, h('pre', { class: 'in' }, ...paint(line)), h('div', { class: 'tools' }, ...tools));
+  }
+
+  private requestOf(line: string): Req | null {
+    if (!/^curl\s/.test(line) || line.includes('$(')) return null;
+    try {
+      return parseCurl(words(line, this.game.vars).slice(1)).req;
+    } catch {
+      return null;
+    }
+  }
+
+  private showAnswer(answer: string) {
+    const cut = answer.startsWith('HTTP ') ? answer.indexOf('\n\n') : -1;
+    const bad = /^HTTP [45]/.test(answer);
+    if (cut < 0) return this.print(answer, bad ? 'bad' : 'answer');
+    const pick = (value: string) => {
+      this.choices.replaceChildren();
+      this.field.insert(value);
+    };
+    this.add(
+      h(
+        'pre',
+        { class: bad ? 'bad' : 'answer' },
+        h('b', {}, answer.slice(0, cut)),
+        '\n\n',
+        ...answerBody(answer.slice(cut + 2), pick, t(S.insert)),
+      ),
+    );
+  }
+
+  private onKey(e: KeyboardEvent) {
+    // While an input method is composing, Enter belongs to it.
+    if (e.isComposing) return;
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      this.submit();
+    } else if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey) {
+      // With nothing to complete, Tab leaves the field as everywhere else.
+      if (this.complete()) e.preventDefault();
+    } else if (e.key.toLowerCase() === 'l' && e.ctrlKey) {
+      e.preventDefault();
+      this.out.replaceChildren();
+    } else if (e.key === 'Escape') this.choices.replaceChildren();
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') this.recall(e, e.key === 'ArrowUp' ? -1 : 1);
+  }
+
+  private complete(): boolean {
+    const { input, value } = this.field;
+    if (input.selectionStart !== input.selectionEnd) return false;
+    const caret = input.selectionStart;
+    const urls = [...new Set([...this.game.history.map(({ req }) => `http://${req.host}${req.path}`), ...this.urls])];
+    const found = complete(value, caret, { urls, vars: Object.keys(this.game.vars) });
+    if (!found) return false;
+    const { from, options } = found;
+    const put = (text: string) => this.field.insert(text, from, input.selectionStart);
+    if (options.length === 1) {
+      put(options[0]);
+      return true;
+    }
+    const head = common(options);
+    if (head.length > caret - from) put(head);
+    this.choices.replaceChildren(
+      ...options.slice(0, OFFER).map((o) =>
+        h(
+          'button',
+          {
+            type: 'button',
+            class: 'mini',
+            onclick: () => {
+              put(o);
+              this.choices.replaceChildren();
+            },
+          },
+          o,
+        ),
+      ),
+    );
+    return true;
+  }
+
+  /** Arrows move inside a long command first and reach the history from its edge. */
+  private recall(e: KeyboardEvent, step: -1 | 1) {
+    if (e.shiftKey || e.altKey || e.ctrlKey || !this.past.length) return;
+    const { input, value } = this.field;
+    const untouched = value === (this.past[this.at] ?? '') && input.selectionStart === value.length;
+    const edge = step < 0 ? input.selectionStart === 0 : input.selectionStart === value.length;
+    const line = parseFloat(getComputedStyle(input).lineHeight);
+    const single = input.clientHeight < line * 3;
+    if (!untouched && !edge && !single) return;
+    const next = Math.max(0, Math.min(this.past.length, this.at + step));
+    if (next === this.at) return;
     e.preventDefault();
-    this.at = Math.max(0, Math.min(this.past.length, this.at + step));
-    this.input.value = this.past[this.at] ?? '';
+    if (this.at === this.past.length) this.draft = value;
+    this.at = next;
+    this.choices.replaceChildren();
+    this.field.value = this.past[next] ?? this.draft;
+    this.field.toEnd();
   }
 }

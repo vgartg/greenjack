@@ -5,9 +5,13 @@ import { S } from './strings';
 
 export interface FixState {
   solved: boolean;
+  /** Ways the player has found. */
+  ways: string[];
   /** Options opened so far. */
   tried: number[];
   last: boolean;
+  /** Told once, when this mission has opened the next city. */
+  news: string;
 }
 
 export function fixView(
@@ -23,17 +27,12 @@ export function fixView(
     'div',
     { class: 'fix' },
     h('h2', {}, t(weakness?.name ?? mission.title)),
-    weakness
-      ? h(
-          'p',
-          { class: 'cwe' },
-          h(
-            'a',
-            { href: `https://cwe.mitre.org/data/definitions/${weakness.cwe}.html`, target: '_blank', rel: 'noreferrer' },
-            `CWE-${weakness.cwe}`,
-          ),
-        )
-      : null,
+    mission.chain
+      ? h('ol', { class: 'chain', 'aria-label': t(S.chain) }, ...mission.chain.map((w) => h('li', {}, `${t(w.name)} `, cwe(w.cwe))))
+      : weakness
+        ? h('p', { class: 'cwe' }, cwe(weakness.cwe))
+        : null,
+    !!mission.ways && h('ul', { class: 'found' }, ...mission.ways.map((w) => h('li', {}, `${t(w.name)}: `, state.ways.includes(w.id) ? h('span', {}, t(w.weakness.name), ' ', cwe(w.weakness.cwe)) : '?'))),
     h('p', { class: 'brief' }, t(mission.lesson)),
     fix ? h('h3', {}, t(fix.ask)) : null,
     ...(fix?.options ?? []).map((o, i) => {
@@ -45,7 +44,11 @@ export function fixView(
         open ? h('p', {}, h('b', {}, t(o.ok ? S.fixRight : S.fixWrong)), ` ${t(o.why)}`) : null,
       );
     }),
+    done && state.news ? h('p', { class: 'goal' }, state.news) : null,
     done && !state.last ? h('button', { type: 'button', class: 'key', onclick: onNext }, t(S.next)) : null,
     done && state.last ? h('p', { class: 'goal' }, t(S.allDone)) : null,
   );
 }
+
+const cwe = (id: number) =>
+  h('a', { href: `https://cwe.mitre.org/data/definitions/${id}.html`, target: '_blank', rel: 'noreferrer' }, `CWE-${id}`);

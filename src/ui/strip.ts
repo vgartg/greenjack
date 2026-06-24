@@ -1,8 +1,11 @@
-import { nodes, routeLanes, type Axis } from '../city/map';
+import type { Hit } from './devices';
 import type { Game } from '../game';
 import { h } from './dom';
 import { t } from './i18n';
+import type { Placed } from '../city/places';
 import { fill, S } from './strings';
+
+const badge = ({ letter, place }: Placed) => h('b', { title: t(place.name) }, letter);
 
 /** The route pulled straight: one lamp per junction, as the orange car will see it. */
 export class Strip {
@@ -12,28 +15,36 @@ export class Strip {
   private shown: string[] = [];
   private game!: Game;
 
-  constructor(private onPick: (id: string, axis: Axis) => void) {}
+  constructor(private onPick: (hit: Hit) => void) {}
 
   show(game: Game) {
     this.game = game;
     this.shown = [];
     this.stops = game.needs.map(({ id, axis }) => {
-      const b = h('button', { type: 'button', onclick: () => this.onPick(id, axis) }, h('i', {}), h('span', {}, id));
+      const b = h('button', { type: 'button', onclick: () => this.onPick({ tool: 'light', id, axis }) }, h('i', {}), h('span', {}, id));
       return b;
     });
     this.el.setAttribute('aria-label', t(S.route));
+    const [first, ...rest] = game.places;
+    const last = rest.pop()!;
+    const stops = rest.map((p) => {
+      const b = badge(p);
+      b.style.left = `${this.percent(game.map.routeLanes(game.mission.route).indexOf(p.lane), p.s / p.lane.len)}%`;
+      return b;
+    });
     this.el.replaceChildren(
-      h('b', {}, 'A'),
-      h('div', { class: 'line' }, ...this.stops, this.car),
-      h('b', {}, t({ en: 'B', ru: 'Б' })),
+      badge(first),
+      h('div', { class: 'line' }, ...this.stops, ...stops, this.car),
+      badge(last),
     );
   }
 
   update() {
-    const { world, needs, mission } = this.game;
+    const { world, needs, mission, map } = this.game;
     needs.forEach(({ id, axis }, i) => {
       const s = world.signals.get(id)!;
-      const light = s.light(axis);
+      const dark = world.traffic.dark.has(id);
+      const light = dark ? 'dark' : s.light(axis);
       const left = s.forced && s.stage === 'green' ? Math.ceil(s.hold) : 0;
       const key = `${light}${left}`;
       if (this.shown[i] === key) return;
@@ -41,18 +52,20 @@ export class Strip {
       const b = this.stops[i];
       b.dataset.light = light;
       b.firstElementChild!.textContent = left ? String(left) : '';
-      b.setAttribute('aria-label', fill(t(S.stop), { id, light: t(S[light]) }));
+      b.setAttribute('aria-label', fill(t(S.stop), { id, light: t(dark ? S.off : S[light as 'red']) }));
     });
     const { car } = world;
     this.car.hidden = !car;
     if (!car) return;
-    // Lane n runs from stop n - 1 to stop n; stops sit in the middle of equal cells.
-    const lanes = routeLanes(mission.route);
-    const i = lanes.indexOf(car.lane);
-    const at = car.inTurn ? 1 : car.s / car.lane.len;
-    const cell = 100 / needs.length;
+    const i = map.routeLanes(mission.route).indexOf(car.lane);
+    this.car.style.left = `${this.percent(i, car.inTurn ? 1 : car.s / car.lane.len)}%`;
+  }
+
+  /** Lane n runs from stop n - 1 to stop n; stops sit in the middle of equal cells. */
+  private percent(i: number, at: number): number {
+    const cell = 100 / this.game.needs.length;
     const from = i === 0 ? 0 : (i - 0.5) * cell;
-    const to = nodes.get(car.lane.to)!.gate ? 100 : (i + 0.5) * cell;
-    this.car.style.left = `${from + (to - from) * at}%`;
+    const to = i === this.game.needs.length ? 100 : (i + 0.5) * cell;
+    return from + (to - from) * at;
   }
 }

@@ -1,7 +1,7 @@
-import { badJson, bearer, setPhase } from './common';
-import { json, notFound, readBody } from '../net/http';
-import { decodeJwt, hs256, signJwt } from '../net/jwt';
-import type { Mission } from './types';
+import { badJson, bearer, setPhase } from '../common';
+import { json, notFound, readBody } from '../../net/http';
+import { decodeJwt, hs256, signJwt } from '../../net/jwt';
+import type { Mission } from '../types';
 
 // Not guessable on purpose: the way in is the header, not the key.
 const SECRET = 'q8Zt-4rVw_Lk2Ns7Yb1Xe6';
@@ -37,6 +37,8 @@ export const badge: Mission = {
     },
   ],
   route: ['W1', 'J08', 'J09', 'J16', 'J23', 'J30', 'J31', 'J32', 'J33', 'J34', 'J35', 'E4'],
+  from: { kind: 'museum', name: { en: 'City hall', ru: 'Ратуша' } },
+  to: { kind: 'garage', name: { en: 'Garage 12', ru: 'Гараж 12' } },
   seed: 65,
   lesson: {
     en: 'The server asked the token how to check the token. "none" is a real algorithm in the standard, meant for data that is already protected some other way. Always try alg none, a changed payload with the old signature, and a weak key.',

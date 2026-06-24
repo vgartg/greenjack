@@ -1,7 +1,7 @@
-import { setPhase } from './common';
-import { cookies, html, json, notFound, readBody, text } from '../net/http';
-import { query, SqlError, type Db } from '../net/sql';
-import type { Mission } from './types';
+import { setPhase } from '../common';
+import { cookies, html, json, notFound, readBody, text } from '../../net/http';
+import { query, SqlError, type Db } from '../../net/sql';
+import type { Mission } from '../types';
 
 export const login: Mission = {
   id: 'login',
@@ -30,6 +30,8 @@ export const login: Mission = {
     },
   ],
   route: ['S6', 'J35', 'J28', 'J21', 'J20', 'J19', 'J18', 'J11', 'J04', 'N3'],
+  from: { kind: 'hotel', name: { en: 'Hotel', ru: 'Гостиница' } },
+  to: { kind: 'museum', name: { en: 'Library', ru: 'Библиотека' } },
   seed: 54,
   lesson: {
     en: 'A surname broke the query, which means input was being read as code. That is the whole bug. A single quote in every field is the cheapest test there is, and a database error in the answer is a gift.',

@@ -1,8 +1,8 @@
-import { district } from '../city/map';
-import { badJson, bearer, setPhase } from './common';
-import { json, notFound, readBody, text } from '../net/http';
-import { decodeJwt, hs256, signJwt } from '../net/jwt';
-import type { Mission } from './types';
+import { badJson, bearer, setPhase } from '../common';
+import { json, notFound, readBody, text } from '../../net/http';
+import { resolve } from '../../net/files';
+import { decodeJwt, hs256, signJwt } from '../../net/jwt';
+import type { Mission } from '../types';
 
 const SECRET = 'heather-under-snow';
 
@@ -16,15 +16,8 @@ JWT_KEY=${SECRET}
 # night shift covers both banks: district=*`,
 };
 
-/** Resolves `.` and `..` like a file system does. */
-function resolve(path: string): string {
-  const out: string[] = [];
-  for (const part of path.split('/')) {
-    if (part === '..') out.pop();
-    else if (part && part !== '.') out.push(part);
-  }
-  return '/' + out.join('/');
-}
+/** West bank is everything left of the river: the first four junctions of each row. */
+const district = (id: string) => ((Number(id.slice(1)) - 1) % 7 < 4 ? 'west' : 'east');
 
 export const night: Mission = {
   id: 'night',
@@ -54,6 +47,9 @@ export const night: Mission = {
     },
   ],
   route: ['W3', 'J22', 'J15', 'J08', 'J01', 'J02', 'J03', 'J04', 'J05', 'J12', 'J19', 'J26', 'J27', 'J28', 'E3'],
+  from: { kind: 'petrol', name: { en: 'Petrol', ru: 'Заправка' } },
+  via: [{ after: 'J19', place: { kind: 'hotel', name: { en: 'Night porter', ru: 'Ночной портье' } } }],
+  to: { kind: 'garage', name: { en: 'Hideout', ru: 'Убежище' } },
   seed: 98,
   lesson: {
     en: 'No single bug here gives you the lights. A file read gave a key, and the key made a perfectly valid token. Real reports look like this: when you find something small, ask what it lets you read or reach next.',
@@ -111,8 +107,7 @@ return read(PUBLIC + name)`,
         if (token.signature !== hs256(token.signed, SECRET)) return json(401, { error: 'signature mismatch' });
         const { role, district: area } = token.payload;
         if (role !== 'operator') return json(403, { error: `role is "${role}", need "operator"` });
-        const n = Number(m[1].slice(1));
-        if (n < 1 || n > 35) return json(404, { error: `no signal ${m[1]}` });
+        if (!ctx.has(m[1])) return json(404, { error: `no signal ${m[1]}` });
         if (area !== '*' && area !== district(m[1])) {
           return json(403, { error: `${m[1]} is in district "${district(m[1])}", your token says "${area}"` });
         }

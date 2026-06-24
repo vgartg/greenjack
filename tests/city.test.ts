@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { junctions, lanes, lanesFrom, turn } from '../src/city/map';
+import { cities, veresk } from '../src/cities';
+import { turn } from '../src/city/map';
 import { Signal } from '../src/city/signal';
 import { Traffic } from '../src/city/traffic';
 import { World } from '../src/city/world';
@@ -7,12 +8,13 @@ import { World } from '../src/city/world';
 const DT = 1 / 30;
 const ROUTE = ['W2', 'J15', 'J16', 'J17', 'J18', 'J25', 'J32', 'S3'];
 
-test('every junction has at least three streets', () => {
-  expect(junctions).toHaveLength(35);
+const { junctions } = veresk.map;
+
+test.each(cities)('$id: every junction has at least three streets', ({ map: { junctions, lanesFrom } }) => {
   for (const j of junctions) expect(lanesFrom.get(j.id)!.length, j.id).toBeGreaterThanOrEqual(3);
 });
 
-test('turns start and end where the lanes do', () => {
+test.each(cities)('$id: turns start and end where the lanes do', ({ map: { lanes, lanesFrom } }) => {
   for (const a of lanes.values()) {
     for (const b of lanesFrom.get(a.to)!) {
       if (b.to === a.from) continue;
@@ -42,8 +44,8 @@ test('a signal never shows green to both streets, whatever it is told', () => {
   }
 });
 
-test('traffic keeps moving and cars in a lane do not overlap', () => {
-  const world = new World(ROUTE, 5);
+test.each(cities)('$id: traffic keeps moving and cars in a lane do not overlap', ({ map, missions }) => {
+  const world = new World(map, missions[0].route, 5);
   let gone = 0;
   let before = new Set(world.traffic.cars);
   for (let i = 0; i < 240 / DT; i++) {
@@ -65,7 +67,7 @@ test('traffic keeps moving and cars in a lane do not overlap', () => {
 });
 
 test('operators notice when lights keep flipping', () => {
-  const world = new World(ROUTE, 5);
+  const world = new World(veresk.map, ROUTE, 5);
   world.launch();
   for (let i = 0; i < 40 && world.running; i++) {
     const { id } = junctions[i % 35];

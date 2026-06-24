@@ -1,0 +1,287 @@
+import type { Site } from '../cities/types';
+import type { Bridge, Sign, Tool } from '../city/gear';
+import { ROAD_HALF, type Axis, type Lane } from '../city/map';
+import type { Placed } from '../city/places';
+import { CAR, Traffic } from '../city/traffic';
+import { LASTS, type World } from '../city/world';
+import { sea, type Ctx } from './aerial';
+import { t } from './i18n';
+import { S } from './strings';
+
+const FONT = "'Sofia Sans Extra Condensed Variable', 'Arial Narrow', sans-serif";
+const AMBER = '#ffc531';
+const DARK = '#161b19';
+
+export interface Spot {
+  tool: Exclude<Tool, 'light'>;
+  id: string;
+  x: number;
+  y: number;
+}
+
+/** Devices with a place of their own, which can be clicked right on the map. */
+export function spots({ gear }: World): Spot[] {
+  const at = (tool: Spot['tool'], id: string, x: number, y: number) => ({ tool, id, x, y });
+  return [
+    ...gear.signs.map((s) => at('sign', s.id, s.x, s.y)),
+    ...gear.bridges.map((b) => at('bridge', b.id, b.x, b.y)),
+    ...(gear.power ? [at('power', gear.power.id, gear.power.plot.x, gear.power.plot.y)] : []),
+    ...(gear.garage ? [at('garage', gear.garage.id, gear.garage.plot.x, gear.garage.plot.y)] : []),
+  ];
+}
+
+/** Below the cars: the river shows through an open bridge. */
+export function drawGround(g: Ctx, world: World, site: Site, time: number) {
+  for (const b of world.gear.bridges) drawBridge(g, b, site, time);
+}
+
+/** Above the cars. */
+export function drawDevices(g: Ctx, world: World, time: number) {
+  const { gear } = world;
+  if (gear.power) {
+    const { feeds, out } = gear.power;
+    for (const id of feeds) {
+      const n = world.map.nodes.get(id)!;
+      if (out > 0) {
+        const dark = g.createRadialGradient(n.x, n.y, 0.5, n.x, n.y, 5.4);
+        dark.addColorStop(0, 'rgba(8, 12, 22, .62)');
+        dark.addColorStop(0.6, 'rgba(8, 12, 22, .4)');
+        dark.addColorStop(1, 'rgba(8, 12, 22, 0)');
+        g.fillStyle = dark;
+        g.fillRect(n.x - 5.4, n.y - 5.4, 10.8, 10.8);
+      }
+      bolt(g, n.x - 1.55, n.y + 1.55, out > 0 ? '#7d8687' : AMBER);
+    }
+  }
+  if (gear.power) plate(g, gear.power.plot);
+  for (const s of gear.signs) drawSign(g, s, gear.flood === s.lane.key, time);
+  for (const b of gear.bridges) {
+    const side = b.axis === 'EW' ? [0, -ROAD_HALF - 1.05] : [ROAD_HALF + 1.35, 0];
+    tag(g, b.x + side[0], b.y + side[1], b.id, b.stage === 'up' ? b.left / LASTS.bridge : 0);
+  }
+  for (const truck of world.trucks) {
+    drawTruck(g, Traffic.pose(truck.car), time);
+    if (truck.left) {
+      const [x, y] = Traffic.pose(truck.car);
+      ring(g, x, y, 1.25, truck.left / LASTS.truck, AMBER);
+    }
+  }
+  if (gear.garage) {
+    const { plot, open } = gear.garage;
+    if (open > 0) ring(g, plot.x, plot.y, 1.75, open / LASTS.garage, '#3df08b');
+    plate(g, plot);
+  }
+  if (world.decoy) {
+    const n = world.map.nodes.get(world.decoy.id)!;
+    for (let i = 0; i < 3; i++) {
+      const p = (time * 0.6 + i / 3) % 1;
+      g.strokeStyle = `rgba(120, 175, 255, ${0.9 - p * 0.9})`;
+      g.lineWidth = 0.16;
+      circle(g, n.x, n.y, 0.6 + p * 2.6);
+      g.stroke();
+    }
+    ring(g, n.x, n.y, 0.9, world.decoy.left / LASTS.radio, '#9cc0ff');
+  }
+}
+
+/** What a click would do. */
+export function drawAim(g: Ctx, lane: Lane) {
+  g.fillStyle = 'rgba(255, 197, 49, .42)';
+  const half = ROAD_HALF / 2;
+  g.save();
+  g.translate(lane.x0, lane.y0);
+  g.rotate(Math.atan2(lane.dy, lane.dx));
+  g.fillRect(0, -half, lane.len, half * 2);
+  g.fillStyle = '#fff';
+  for (let x = 1; x < lane.len - 0.4; x += 1.4) {
+    g.beginPath();
+    g.moveTo(x, -0.28);
+    g.lineTo(x + 0.45, 0);
+    g.lineTo(x, 0.28);
+    g.fill();
+  }
+  g.restore();
+}
+
+/** Two leaves that rise from the banks and get shorter as seen from above. */
+function drawBridge(g: Ctx, b: Bridge, { look }: Site, time: number) {
+  const wide = ROAD_HALF + 0.42;
+  g.save();
+  g.translate(b.x, b.y);
+  if (b.axis === 'NS') g.rotate(Math.PI / 2);
+  if (b.open > 0) {
+    g.fillStyle = sea(look);
+    g.fillRect(-b.half, -wide - 0.02, b.half * 2, wide * 2 + 0.04);
+    g.fillStyle = 'rgba(255, 255, 255, .16)';
+    for (let i = 0; i < 4; i++) g.fillRect(-b.half + 0.3 + i * 0.75, -0.9 + ((i * 7) % 5) * 0.4, 0.5, 0.06);
+  }
+  const long = b.half * (1 - b.open * 0.72);
+  for (const way of [-1, 1]) {
+    g.save();
+    g.scale(way, 1);
+    // The bank is at -half, the free end points to the middle.
+    if (b.open > 0) {
+      g.fillStyle = 'rgba(8, 24, 32, .38)';
+      g.fillRect(-b.half, -wide + 0.35, long + b.open * 0.5, wide * 2);
+      g.fillStyle = '#c8c5b8';
+      g.fillRect(-b.half, -wide, long, wide * 2);
+      const face = g.createLinearGradient(-b.half, 0, -b.half + long, 0);
+      face.addColorStop(0, '#4c5052');
+      face.addColorStop(1, '#85898a');
+      g.fillStyle = face;
+      g.fillRect(-b.half, -ROAD_HALF, long, ROAD_HALF * 2);
+      g.fillStyle = '#eceadd';
+      g.fillRect(-b.half, -wide, long, 0.16);
+      g.fillRect(-b.half, wide - 0.16, long, 0.16);
+      g.fillStyle = '#e06a2b';
+      g.fillRect(-b.half + long - 0.12, -wide, 0.12, wide * 2);
+    }
+    // The hinge.
+    g.fillStyle = '#2c3133';
+    g.fillRect(-b.half - 0.06, -ROAD_HALF, 0.12, ROAD_HALF * 2);
+    // Red lamps on posts tell drivers to wait.
+    const on = b.stage !== 'down' || b.open > 0;
+    for (const [i, y] of [-wide + 0.08, wide - 0.08].entries()) {
+      const lit = on && Math.floor(time * 3 + i) % 2 === 0;
+      g.fillStyle = DARK;
+      circle(g, -b.half - 0.5, y, 0.26);
+      g.fill();
+      g.fillStyle = lit ? '#ff4a36' : on ? '#8d2b22' : '#4a2f2c';
+      circle(g, -b.half - 0.5, y, 0.17);
+      g.fill();
+    }
+    g.restore();
+  }
+  if (!b.open) {
+    g.strokeStyle = '#2c3133';
+    g.lineWidth = 0.08;
+    g.beginPath();
+    for (let i = 0; i <= 8; i++) g.lineTo(i % 2 ? 0.12 : -0.12, -ROAD_HALF + (i / 8) * ROAD_HALF * 2);
+    g.stroke();
+  }
+  g.restore();
+}
+
+function drawSign(g: Ctx, s: Sign, flooded: boolean, time: number) {
+  const closed = s.left > 0;
+  const text = t(closed ? S.boardClosed : flooded ? S.boardFlood : S.boardIdle).toUpperCase();
+  g.font = `800 0.95px ${FONT}`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  const w = Math.max(3.2, g.measureText(text).width + 1.9);
+  const [x, y] = [s.x + (s.lane.dx || 0) * 1.4, s.y + (s.lane.dy || 0) * 1.4 + 0.35];
+  g.fillStyle = 'rgba(10, 14, 14, .4)';
+  g.fillRect(x - w / 2 + 0.12, y - 0.5 + 0.16, w, 1.2);
+  g.fillStyle = '#7c8482';
+  g.fillRect(x - w / 2 + 0.3, y - 1, 0.14, 0.6);
+  g.fillRect(x + w / 2 - 0.44, y - 1, 0.14, 0.6);
+  g.fillStyle = DARK;
+  g.fillRect(x - w / 2, y - 0.55, w, 1.2);
+  g.strokeStyle = '#5a6462';
+  g.lineWidth = 0.08;
+  g.strokeRect(x - w / 2, y - 0.55, w, 1.2);
+  g.fillStyle = AMBER;
+  g.fillRect(x - w / 2, y - 0.55, 1.15, 1.2);
+  g.fillStyle = DARK;
+  g.fillText(s.id, x - w / 2 + 0.57, y + 0.1);
+  g.fillStyle = closed ? (Math.floor(time * 2) % 2 ? '#ff4a36' : '#ff8a7a') : AMBER;
+  g.fillText(text, x + 0.57, y + 0.1);
+  if (!closed) return;
+  g.fillStyle = '#ff4a36';
+  g.fillRect(x - w / 2, y + 0.65, (w * s.left) / LASTS.sign, 0.12);
+  // Crossed out for the length of the street.
+  g.strokeStyle = 'rgba(255, 74, 54, .8)';
+  g.lineWidth = 0.14;
+  g.beginPath();
+  for (let d = 1.6; d < s.lane.len - 0.6; d += 1.8) {
+    const [cx, cy] = [s.lane.x0 + s.lane.dx * d, s.lane.y0 + s.lane.dy * d];
+    g.moveTo(cx - 0.22, cy - 0.22);
+    g.lineTo(cx + 0.22, cy + 0.22);
+    g.moveTo(cx + 0.22, cy - 0.22);
+    g.lineTo(cx - 0.22, cy + 0.22);
+  }
+  g.stroke();
+}
+
+function drawTruck(g: Ctx, [x, y, a]: [number, number, number], time: number) {
+  const l = CAR * 1.75;
+  g.save();
+  g.translate(x, y);
+  g.rotate(a);
+  g.fillStyle = 'rgba(0, 0, 0, .4)';
+  g.fillRect(-l / 2 + 0.08, -0.26, l, 0.66);
+  g.fillStyle = '#e8792b';
+  g.fillRect(-l / 2, -0.33, l * 0.7, 0.66);
+  g.fillStyle = 'rgba(0, 0, 0, .18)';
+  for (let i = 1; i < 4; i++) g.fillRect(-l / 2 + (i * l * 0.7) / 4, -0.33, 0.05, 0.66);
+  g.fillStyle = '#3b4540';
+  g.fillRect(-l / 2, -0.25, 0.14, 0.5);
+  g.fillStyle = '#f1eee0';
+  g.fillRect(l * 0.22, -0.31, l * 0.28, 0.62);
+  g.fillStyle = '#26302c';
+  g.fillRect(l * 0.38, -0.25, 0.12, 0.5);
+  if (Math.floor(time * 3) % 2) {
+    g.fillStyle = AMBER;
+    for (const [px, py] of [[-l / 2, -0.3], [-l / 2, 0.3], [l * 0.24, 0]]) {
+      circle(g, px, py, 0.12);
+      g.fill();
+    }
+  }
+  g.restore();
+}
+
+/** Number of a building the player can use. Its name is on the key under the map. */
+function plate(g: Ctx, p: Placed) {
+  const above = p.fy >= 0 ? p.box[1] - 0.45 : p.box[3] + 0.45;
+  tag(g, (p.box[0] + p.box[2]) / 2, above, p.letter, 0);
+}
+
+function tag(g: Ctx, x: number, y: number, text: string, left: number) {
+  g.font = `800 0.95px ${FONT}`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  const w = g.measureText(text).width + 0.6;
+  g.fillStyle = 'rgba(10, 14, 14, .4)';
+  g.fillRect(x - w / 2 + 0.08, y - 0.42, w, 1.05);
+  g.fillStyle = AMBER;
+  g.fillRect(x - w / 2, y - 0.52, w, 1.05);
+  g.fillStyle = DARK;
+  g.fillText(text, x, y + 0.05);
+  if (left > 0) {
+    g.fillStyle = '#ff4a36';
+    g.fillRect(x - w / 2, y + 0.42, w * left, 0.13);
+  }
+}
+
+function bolt(g: Ctx, x: number, y: number, paint: string) {
+  g.fillStyle = 'rgba(20, 24, 22, .75)';
+  circle(g, x, y, 0.48);
+  g.fill();
+  g.fillStyle = paint;
+  g.beginPath();
+  g.moveTo(x + 0.08, y - 0.38);
+  g.lineTo(x - 0.24, y + 0.06);
+  g.lineTo(x - 0.03, y + 0.06);
+  g.lineTo(x - 0.08, y + 0.38);
+  g.lineTo(x + 0.24, y - 0.08);
+  g.lineTo(x + 0.03, y - 0.08);
+  g.fill();
+}
+
+function ring(g: Ctx, x: number, y: number, r: number, part: number, paint: string) {
+  g.lineWidth = 0.2;
+  g.strokeStyle = 'rgba(15, 20, 20, .45)';
+  circle(g, x, y, r);
+  g.stroke();
+  g.strokeStyle = paint;
+  g.beginPath();
+  g.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * part);
+  g.stroke();
+}
+
+function circle(g: Ctx, x: number, y: number, r: number) {
+  g.beginPath();
+  g.arc(x, y, r, 0, Math.PI * 2);
+}
+
+export type Hit = { tool: Tool; id: string; axis: Axis };

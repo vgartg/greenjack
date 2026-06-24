@@ -1,5 +1,7 @@
-import type { Game } from '../src/game';
-import { missions } from '../src/missions';
+import { missions, siteOf } from '../src/cities';
+import { Game } from '../src/game';
+import type { Mission } from '../src/missions/types';
+import type { Step } from './bot';
 import { run } from '../src/shell/shell';
 
 /** Spoilers: one working way through every mission, as typed in the console. */
@@ -42,4 +44,15 @@ export const solutions: Record<string, (game: Game) => void> = {
   },
 };
 
+/** What to do on the road when lights are not all there is. Found by trying, kept because it works from most moments. */
+export const plans: Record<string, { plan: Step[]; lead?: number }> = {
+};
+
+/** A mission with several ways has a solution for each: `id/way`. */
+export const solved = missions.flatMap((m) =>
+  (m.ways ?? [null]).map((way) => ({ name: way ? `${m.id}/${way.id}` : m.id, mission: m, way })),
+);
+
 export const byId = (id: string) => missions.find((m) => m.id === id)!;
+
+export const play = (mission: Mission) => new Game(mission, siteOf(mission));

@@ -1,7 +1,6 @@
-import { junctions } from '../city/map';
-import { badJson, bearer, setPhase } from './common';
-import { json, notFound, readBody } from '../net/http';
-import type { Mission } from './types';
+import { badJson, bearer, setPhase } from '../common';
+import { json, notFound, readBody } from '../../net/http';
+import type { Mission } from '../types';
 
 const TOKEN = 'roadworks-22';
 const MINE = 'J22';
@@ -38,6 +37,8 @@ export const neighbour: Mission = {
   ],
   own: [MINE],
   route: ['W4', 'J29', 'J30', 'J31', 'J24', 'J17', 'J18', 'J19', 'J20', 'J13', 'J06', 'N5'],
+  from: { kind: 'depot', name: { en: 'Road crew', ru: 'Дорожники' } },
+  to: { kind: 'scrapyard', name: { en: 'Scrapyard', ru: 'Автосвалка' } },
   seed: 32,
   lesson: {
     en: 'The server knew who you were and never asked whether the light was yours. This is the most common API bug there is. Test every method on every object id with an account that should not have access.',
@@ -89,7 +90,7 @@ export const neighbour: Mission = {
         }
         const m = /^\/v1\/signals\/(J\d\d)$/.exec(req.path);
         if (!m) return notFound();
-        if (!junctions.some((j) => j.id === m[1])) return json(404, { error: `no signal ${m[1]}` });
+        if (!ctx.has(m[1])) return json(404, { error: `no signal ${m[1]}` });
         if (req.method === 'GET') {
           if (m[1] !== MINE) return json(403, { error: `${m[1]} is not your signal` });
           return json(200, { id: MINE, owner: 'Roadworks 22 Ltd', update: 'PUT {"phase": "NS" | "EW"}' });

@@ -1,0 +1,26 @@
+import type { Mission } from '../missions/types';
+import type { City, Site } from './types';
+import { veresk } from './veresk';
+
+export { veresk };
+
+export const cities: City[] = [veresk];
+
+export const missions: Mission[] = cities.flatMap((c) => c.missions);
+
+export const cityOf = (mission: Mission): City => cities.find((c) => c.missions.includes(mission))!;
+
+export const cityBefore = (city: City) => cities.find((c) => c.id === city.after);
+
+/** Where a mission is played: a place of its own or the city around it. */
+export const siteOf = (mission: Mission): Site => mission.site ?? cityOf(mission);
+
+/** Missions of a city that have to be driven before the next one opens. */
+export const toOpen = (before: City) => Math.min(5, before.missions.length - 1);
+
+/** The first city is always open, the others wait for another one. */
+export function isOpen(city: City, solved: (id: string) => boolean): boolean {
+  const before = cityBefore(city);
+  if (!before || city.missions.some((m) => solved(m.id))) return true;
+  return before.missions.filter((m) => solved(m.id)).length >= toOpen(before);
+}
