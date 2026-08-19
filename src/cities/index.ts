@@ -1,10 +1,11 @@
 import type { Mission } from '../missions/types';
+import { solonets } from './solonets';
 import type { City, Site } from './types';
 import { veresk } from './veresk';
 
-export { veresk };
+export { solonets, veresk };
 
-export const cities: City[] = [veresk];
+export const cities: City[] = [veresk, solonets];
 
 export const missions: Mission[] = cities.flatMap((c) => c.missions);
 

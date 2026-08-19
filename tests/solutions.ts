@@ -42,6 +42,10 @@ export const solutions: Record<string, (game: Game) => void> = {
     g.vars.T = run(g, `jwt sign '{"alg":"HS256","typ":"JWT"}' '{"role":"operator","district":"*"}' $K`);
     run(g, `curl -H "Authorization: Bearer $T" -d '{"phase":"EW"}' http://night.veresk.test/signals/J22`);
   },
+  backup: (g) => {
+    g.vars.K = /'(sln-[^']+)'/.exec(run(g, 'curl http://lights.solonets.test/config.php.bak'))![1];
+    run(g, `curl -H "X-Api-Key: $K" -d '{"phase":"EW"}' http://lights.solonets.test/api/signals/J08`);
+  },
 };
 
 /** What to do on the road when lights are not all there is. Found by trying, kept because it works from most moments. */
