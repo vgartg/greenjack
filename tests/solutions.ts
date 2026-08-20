@@ -46,6 +46,9 @@ export const solutions: Record<string, (game: Game) => void> = {
     g.vars.K = /'(sln-[^']+)'/.exec(run(g, 'curl http://lights.solonets.test/config.php.bak'))![1];
     run(g, `curl -H "X-Api-Key: $K" -d '{"phase":"EW"}' http://lights.solonets.test/api/signals/J08`);
   },
+  header: (g) => {
+    run(g, 'curl -H "X-Forwarded-For: 10.20.0.5" -d "signal=J01&phase=NS" http://office.solonets.test/phase');
+  },
 };
 
 /** What to do on the road when lights are not all there is. Found by trying, kept because it works from most moments. */
