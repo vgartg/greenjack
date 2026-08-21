@@ -53,6 +53,10 @@ export const solutions: Record<string, (game: Game) => void> = {
     run(g, `S=$(b64 encode '{"name":"guest","level":5}')`);
     run(g, 'curl -b "seat=$S" -d "signal=J07&phase=EW" http://terminal.solonets.test/phase');
   },
+  pin: (g) => {
+    run(g, 'fuzz 0000..9999 curl -d "pin=FUZZ" http://panel.solonets.test/unlock');
+    run(g, 'curl -d "signal=J21&phase=EW" http://panel.solonets.test/phase');
+  },
 };
 
 /** What to do on the road when lights are not all there is. Found by trying, kept because it works from most moments. */
