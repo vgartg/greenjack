@@ -49,6 +49,10 @@ export const solutions: Record<string, (game: Game) => void> = {
   header: (g) => {
     run(g, 'curl -H "X-Forwarded-For: 10.20.0.5" -d "signal=J01&phase=NS" http://office.solonets.test/phase');
   },
+  cookie: (g) => {
+    run(g, `S=$(b64 encode '{"name":"guest","level":5}')`);
+    run(g, 'curl -b "seat=$S" -d "signal=J07&phase=EW" http://terminal.solonets.test/phase');
+  },
 };
 
 /** What to do on the road when lights are not all there is. Found by trying, kept because it works from most moments. */
