@@ -4,6 +4,7 @@ import { backup } from '../missions/solonets/s1-backup';
 import { header } from '../missions/solonets/s2-header';
 import { cookie } from '../missions/solonets/s3-cookie';
 import { pin } from '../missions/solonets/s4-pin';
+import { operatorQuery } from '../missions/solonets/s5-operator';
 import type { City } from './types';
 
 export const solonets: City = {
@@ -58,5 +59,5 @@ export const solonets: City = {
       { x: 42, y: 24, text: { en: 'CONTAINERS', ru: 'КОНТЕЙНЕРЫ' } }],
     seed: 41,
   },
-  missions: [backup, header, cookie, pin],
+  missions: [backup, header, cookie, pin, operatorQuery],
 };
