@@ -64,6 +64,9 @@ export const solutions: Record<string, (game: Game) => void> = {
   ping: (g) => {
     run(g, 'curl "http://tools.solonets.test/ping?host=x;signalctl set J19 EW"');
   },
+  letter: (g) => {
+    run(g, 'curl -d "text=Look&link=http://desk.solonets.test/desk/phase?signal=J26%26phase=NS" http://desk.solonets.test/report');
+  },
 };
 
 /** What to do on the road when lights are not all there is. Found by trying, kept because it works from most moments. */
