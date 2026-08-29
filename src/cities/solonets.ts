@@ -8,6 +8,7 @@ import { operatorQuery } from '../missions/solonets/s5-operator';
 import { ping } from '../missions/solonets/s6-ping';
 import { letter } from '../missions/solonets/s7-letter';
 import { weakKey } from '../missions/solonets/s8-weak-key';
+import { prototype } from '../missions/solonets/s9-prototype';
 import type { City } from './types';
 
 export const solonets: City = {
@@ -35,14 +36,16 @@ export const solonets: City = {
         shape: smooth([[-4, 28.6], [6, 28.1], [14, 29], [22, 28.4], [32.2, 28], [32.8, 21.6], [36.4, 21.4], [36.9, 27.8], [44, 28.7], [56, 28], [56, 38], [-4, 38]]),
       },
       { kind: 'park', shape: smooth([[18.6, 6.8], [24, 6.5], [29.4, 6.8], [29.6, 10.2], [24, 10.5], [18.5, 10.3]]) },
-      { kind: 'paved', shape: box(39.2, 19.3, 44.8, 23.7) }],
+      { kind: 'paved', shape: box(39.2, 19.3, 44.8, 23.7) },
+    ],
     style: 'old',
     zones: [
       { box: [39, 19, 45, 24], style: 'boxes' },
       { box: [39, 0, 51, 18], style: 'houses' },
       { box: [0, 0, 9, 11], style: 'empty' },
       { box: [32, 13, 38, 18], style: 'sheds' },
-      { box: [18, 13, 30, 17], style: 'offices' }],
+      { box: [18, 13, 30, 17], style: 'offices' },
+    ],
     landmarks: [
       { kind: 'salt', x: 7, y: 7.6 },
       { kind: 'fountain', x: 21, y: 8.4 },
@@ -53,14 +56,16 @@ export const solonets: City = {
       { kind: 'ship', x: 45, y: 31, turn: 2, paint: '#3e4a42' },
       { kind: 'boat', x: 24.4, y: 30.4 },
       { kind: 'boat', x: 21.6, y: 31.6, turn: 2, paint: '#c9a13b' },
-      { kind: 'church', x: 13.5, y: 15 }],
+      { kind: 'church', x: 13.5, y: 15 },
+    ],
     labels: [
       { x: 7, y: 10.2, text: { en: 'SALT WORKS', ru: 'СОЛЕВАРНЯ' } },
       { x: 26, y: 8.4, text: { en: 'GARDEN', ru: 'ДЕНДРАРИЙ' } },
       { x: 42, y: 8.6, text: { en: 'HILL', ru: 'ГОРКА' } },
       { x: 13.5, y: 21.6, text: { en: 'FISH MARKET', ru: 'РЫБНЫЙ РЫНОК' } },
-      { x: 42, y: 24, text: { en: 'CONTAINERS', ru: 'КОНТЕЙНЕРЫ' } }],
+      { x: 42, y: 24, text: { en: 'CONTAINERS', ru: 'КОНТЕЙНЕРЫ' } },
+    ],
     seed: 41,
   },
-  missions: [backup, header, cookie, pin, operatorQuery, ping, letter, weakKey],
+  missions: [backup, header, cookie, pin, operatorQuery, ping, letter, weakKey, prototype],
 };
