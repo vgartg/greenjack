@@ -1,0 +1,57 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { extname, join, relative } from 'node:path';
+import { brotliCompressSync, gzipSync } from 'node:zlib';
+
+const TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.woff2': 'font/woff2',
+  '.txt': 'text/plain; charset=utf-8',
+};
+const PACKED = new Set(['.html', '.js', '.css', '.svg', '.txt']);
+
+interface File {
+  type: string;
+  cache: string;
+  plain: Buffer;
+  gzip?: Buffer;
+  br?: Buffer;
+}
+
+/** The whole build is read once at start. A request only picks from this list, so there is no path to escape from. */
+export function serveFiles(root: string) {
+  const files = new Map<string, File>();
+  for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const path = join(entry.parentPath, entry.name);
+    const url = '/' + relative(root, path).split('\\').join('/');
+    const ext = extname(path);
+    const plain = readFileSync(path);
+    const packed = PACKED.has(ext) ? { gzip: gzipSync(plain), br: brotliCompressSync(plain) } : {};
+    const cache = url.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache';
+    files.set(url, { type: TYPES[ext] ?? 'application/octet-stream', cache, plain, ...packed });
+  }
+  const index = files.get('/index.html');
+  if (index) files.set('/', index);
+
+  return (req: IncomingMessage, res: ServerResponse, path: string): boolean => {
+    const file = files.get(path);
+    if (!file) return false;
+    const accepts = String(req.headers['accept-encoding'] ?? '');
+    const kind = file.br && /\bbr\b/.test(accepts) ? 'br' : file.gzip && /\bgzip\b/.test(accepts) ? 'gzip' : null;
+    const body = kind ? file[kind]! : file.plain;
+    res.writeHead(200, {
+      'content-type': file.type,
+      'cache-control': file.cache,
+      'content-length': body.length,
+      vary: 'accept-encoding',
+      ...(kind ? { 'content-encoding': kind } : {}),
+    });
+    res.end(req.method === 'HEAD' ? undefined : body);
+    return true;
+  };
+}
