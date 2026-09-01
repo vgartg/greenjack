@@ -5,12 +5,15 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "server": "vite build --ssr server/main.ts && node build/main.js",
+    "build": "tsc --noEmit && vite build && vite build --ssr server/main.ts",
+    "start": "node build/main.js",
     "preview": "vite preview",
     "test": "vitest run"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"
@@ -18,6 +21,10 @@
   "dependencies": {
     "@fontsource-variable/martian-mono": "^6.0.3",
     "@fontsource-variable/sofia-sans": "^6.0.1",
-    "@fontsource-variable/sofia-sans-extra-condensed": "^6.0.1"
+    "@fontsource-variable/sofia-sans-extra-condensed": "^6.0.1",
+    "pg": "^8.23.1"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }
