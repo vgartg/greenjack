@@ -1,0 +1,50 @@
+import { CityMap } from '../city/map';
+import { smooth } from '../city/shapes';
+import { detour } from '../missions/kremen/k1-detour';
+import type { City } from './types';
+
+export const kremen: City = {
+  id: 'kremen',
+  name: { en: 'Kremen', ru: 'Кремень' },
+  about: {
+    en: 'A mining town around a mountain, at night. No single hole is enough here: each mission is a chain.',
+    ru: 'Горняцкий город вокруг горы, ночь. Одной дыры здесь мало: каждая миссия — цепочка.',
+  },
+  after: 'solonets',
+  map: new CityMap({
+    cols: [6, 14, 21, 30, 37, 45],
+    rows: [4, 9, 15, 21, 28],
+    gone: ['J09', 'J15'],
+    missing: ['J08-J10', 'J14-J16', 'J03-J21', 'J19-J25', 'J23-J29'],
+  }),
+  look: {
+    light: 'night',
+    land: [150, 14, 44],
+    areas: [
+      { kind: 'mountain', shape: smooth([[16, 6], [21, 5.2], [27.6, 6], [28.4, 12], [27.8, 18.6], [21, 19.4], [15.8, 18.4], [15.4, 12]]) },
+      { kind: 'water', shape: smooth([[38.8, 23], [42, 22.6], [43.5, 24.4], [42.4, 26.4], [39.4, 26.2], [38.4, 24.6]]) },
+      { kind: 'park', shape: smooth([[7.4, 22.6], [12.7, 22.5], [12.8, 26.6], [7.5, 26.7]]) }],
+    style: 'slabs',
+    zones: [
+      { box: [7, 5, 13, 8], style: 'empty' },
+      { box: [38, 10, 45, 14], style: 'sheds' },
+      { box: [22, 22, 29, 27], style: 'offices' },
+      { box: [0, 10, 13, 21], style: 'houses' },
+      { box: [31, 0, 51, 8], style: 'old' },
+      { box: [38, 22, 51, 33], style: 'houses' }],
+    landmarks: [
+      { kind: 'shaft', x: 8.8, y: 6.5 },
+      { kind: 'chimney', x: 43.4, y: 11.2 },
+      { kind: 'tanks', x: 39.2, y: 12.8 },
+      { kind: 'station', x: 25.5, y: 22.9 },
+      { kind: 'church', x: 33.5, y: 12.2 }],
+    labels: [
+      { x: 11.6, y: 7.4, text: { en: 'MINE 2', ru: 'ШАХТА 2' } },
+      { x: 21.5, y: 17.6, text: { en: 'MT KREMEN', ru: 'ГОРА КРЕМЕНЬ' } },
+      { x: 41.6, y: 13.4, text: { en: 'SMELTER', ru: 'ПЛАВИЛЬНЯ' } },
+      { x: 25.5, y: 26.2, text: { en: 'CENTRE', ru: 'ЦЕНТР' } },
+      { x: 41, y: 24.5, text: { en: 'POND', ru: 'ПРУД' } }],
+    seed: 77,
+  },
+  missions: [detour],
+};
