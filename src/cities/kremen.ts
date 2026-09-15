@@ -2,6 +2,7 @@ import { CityMap } from '../city/map';
 import { smooth } from '../city/shapes';
 import { detour } from '../missions/kremen/k1-detour';
 import { directory } from '../missions/kremen/k2-directory';
+import { timetable } from '../missions/kremen/k3-timetable';
 import type { City } from './types';
 
 export const kremen: City = {
@@ -47,5 +48,5 @@ export const kremen: City = {
       { x: 41, y: 24.5, text: { en: 'POND', ru: 'ПРУД' } }],
     seed: 77,
   },
-  missions: [detour, directory],
+  missions: [detour, directory, timetable],
 };
