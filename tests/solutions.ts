@@ -95,6 +95,15 @@ export const solutions: Record<string, (game: Game) => void> = {
     g.vars.K = /api_key\s*= (\S+)/.exec(run(g, `curl -d '${xml}' http://import.kremen.test/routes`))![1];
     run(g, `curl -H "X-Api-Key: $K" -H "X-Real-IP: 10.8.0.7" -d '{"phase":"EW"}' http://signals.kremen.test/signals/J30`);
   },
+  reset: (g) => {
+    const post = (body: string, path: string) => run(g, `curl -d "${body}" http://login.kremen.test${path}`);
+    post('login=temp.14', '/forgot');
+    const mine = Number(/code: (\d+)/.exec(run(g, 'curl -H "Authorization: Bearer temp-14" http://repair.kremen.test/messages'))![1]);
+    post('login=l.flint', '/forgot');
+    post(`login=l.flint&code=${mine + 37}&pass=new`, '/reset');
+    post('login=l.flint&pass=new', '/login');
+    post('signal=J26&phase=NS', '/phase');
+  },
 };
 
 /** What to do on the road when lights are not all there is. Found by trying, kept because it works from most moments. */
