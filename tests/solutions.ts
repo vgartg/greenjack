@@ -104,6 +104,9 @@ export const solutions: Record<string, (game: Game) => void> = {
     post('login=l.flint&pass=new', '/login');
     post('signal=J26&phase=NS', '/phase');
   },
+  diagnostics: (g) => {
+    run(g, 'curl "http://photo.kremen.test/show?src=http://diag.lan/ping?host=x;signalctl set J25 EW"');
+  },
 };
 
 /** What to do on the road when lights are not all there is. Found by trying, kept because it works from most moments. */
