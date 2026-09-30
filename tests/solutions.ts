@@ -107,6 +107,12 @@ export const solutions: Record<string, (game: Game) => void> = {
   diagnostics: (g) => {
     run(g, 'curl "http://photo.kremen.test/show?src=http://diag.lan/ping?host=x;signalctl set J25 EW"');
   },
+  keystream: (g) => {
+    g.vars.P = /frame\s+((?:[0-9a-f]{2} ?){6})/.exec(run(g, 'curl http://plough.kremen.test/./journal'))![1].trim();
+    g.vars.C = /^\S+\s+(.*)$/m.exec(run(g, 'sniff'))![1];
+    run(g, 'K=$(xor "$P" "$C")');
+    run(g, 'bus send $(xor "$K" "a5 0c 10 02 $(crc a5 0c 10 02)")');
+  },
 };
 
 /** What to do on the road when lights are not all there is. Found by trying, kept because it works from most moments. */
