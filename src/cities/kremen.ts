@@ -6,6 +6,7 @@ import { timetable } from '../missions/kremen/k3-timetable';
 import { reset } from '../missions/kremen/k4-reset';
 import { diagnostics } from '../missions/kremen/k5-diagnostics';
 import { keystream } from '../missions/kremen/k6-keystream';
+import { mainBoard } from '../missions/kremen/k7-main-board';
 import type { City } from './types';
 
 export const kremen: City = {
@@ -28,7 +29,8 @@ export const kremen: City = {
     areas: [
       { kind: 'mountain', shape: smooth([[16, 6], [21, 5.2], [27.6, 6], [28.4, 12], [27.8, 18.6], [21, 19.4], [15.8, 18.4], [15.4, 12]]) },
       { kind: 'water', shape: smooth([[38.8, 23], [42, 22.6], [43.5, 24.4], [42.4, 26.4], [39.4, 26.2], [38.4, 24.6]]) },
-      { kind: 'park', shape: smooth([[7.4, 22.6], [12.7, 22.5], [12.8, 26.6], [7.5, 26.7]]) }],
+      { kind: 'park', shape: smooth([[7.4, 22.6], [12.7, 22.5], [12.8, 26.6], [7.5, 26.7]]) },
+    ],
     style: 'slabs',
     zones: [
       { box: [7, 5, 13, 8], style: 'empty' },
@@ -36,20 +38,23 @@ export const kremen: City = {
       { box: [22, 22, 29, 27], style: 'offices' },
       { box: [0, 10, 13, 21], style: 'houses' },
       { box: [31, 0, 51, 8], style: 'old' },
-      { box: [38, 22, 51, 33], style: 'houses' }],
+      { box: [38, 22, 51, 33], style: 'houses' },
+    ],
     landmarks: [
       { kind: 'shaft', x: 8.8, y: 6.5 },
       { kind: 'chimney', x: 43.4, y: 11.2 },
       { kind: 'tanks', x: 39.2, y: 12.8 },
       { kind: 'station', x: 25.5, y: 22.9 },
-      { kind: 'church', x: 33.5, y: 12.2 }],
+      { kind: 'church', x: 33.5, y: 12.2 },
+    ],
     labels: [
       { x: 11.6, y: 7.4, text: { en: 'MINE 2', ru: 'ШАХТА 2' } },
       { x: 21.5, y: 17.6, text: { en: 'MT KREMEN', ru: 'ГОРА КРЕМЕНЬ' } },
       { x: 41.6, y: 13.4, text: { en: 'SMELTER', ru: 'ПЛАВИЛЬНЯ' } },
       { x: 25.5, y: 26.2, text: { en: 'CENTRE', ru: 'ЦЕНТР' } },
-      { x: 41, y: 24.5, text: { en: 'POND', ru: 'ПРУД' } }],
+      { x: 41, y: 24.5, text: { en: 'POND', ru: 'ПРУД' } },
+    ],
     seed: 77,
   },
-  missions: [detour, directory, timetable, reset, diagnostics, keystream],
+  missions: [detour, directory, timetable, reset, diagnostics, keystream, mainBoard],
 };
