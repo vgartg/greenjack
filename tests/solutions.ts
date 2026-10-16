@@ -119,6 +119,9 @@ export const solutions: Record<string, (game: Game) => void> = {
     run(g, `curl -X PATCH -H "Authorization: Bearer $T" -d '{"areas":["*"]}' http://main.kremen.test/me`);
     run(g, `curl -H "Authorization: Bearer $T" -d '{"phase":"EW"}' http://main.kremen.test/signals/J29`);
   },
+  alarm: (g) => {
+    run(g, 'curl -H "X-HTTP-Method-Override: PUT" "http://lights.zlatov.test/signals/J07?phase=EW"');
+  },
 };
 
 /** What to do on the road when lights are not all there is. Found by trying, kept because it works from most moments. */

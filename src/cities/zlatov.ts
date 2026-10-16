@@ -1,0 +1,50 @@
+import { CityMap } from '../city/map';
+import { box, ribbon, smooth } from '../city/shapes';
+import { alarm } from '../missions/zlatov/z1-alarm';
+import type { City } from './types';
+
+export const zlatov: City = {
+  id: 'zlatov',
+  name: { en: 'Zlatov', ru: 'Златов' },
+  about: {
+    en: 'The capital at sunset, banks on every corner. The car is followed: open the road ahead and shut it behind.',
+    ru: 'Столица на закате, банки на каждом углу. За машиной погоня: открывай дорогу впереди и закрывай позади.',
+  },
+  after: 'solonets',
+  map: new CityMap({
+    cols: [6, 15, 22, 27, 38, 45],
+    rows: [4, 10, 17, 24, 29],
+    // Three bridges over the canal and no more.
+    missing: ['J19-J25', 'J21-J27', 'J04-J05', 'J28-J29'],
+  }),
+  look: {
+    light: 'dusk',
+    land: [48, 20, 58],
+    areas: [
+      { kind: 'water', shape: smooth(ribbon([[32.4, -3], [32.4, 5], [32, 11], [33, 17], [34.4, 23], [33.6, 29], [33.2, 36]], 3)) },
+      { kind: 'park', shape: smooth([[7.5, 18.5], [13.6, 18.4], [13.8, 23.6], [7.4, 23.7]]) },
+      { kind: 'paved', shape: box(23.3, 5.4, 25.7, 8.6) }],
+    style: 'offices',
+    zones: [
+      { box: [0, 11, 21, 16], style: 'old' },
+      { box: [0, 26, 51, 33], style: 'old' },
+      { box: [39, 18, 51, 24], style: 'slabs' },
+      { box: [16, 18, 26, 24], style: 'slabs' }],
+    landmarks: [
+      { kind: 'bank', x: 10.5, y: 6.8 },
+      { kind: 'theatre', x: 10.5, y: 12.9, paint: '#a5583f' },
+      { kind: 'police', x: 41.5, y: 12.4 },
+      { kind: 'station', x: 41.5, y: 20 },
+      { kind: 'fountain', x: 24.5, y: 7 },
+      { kind: 'boat', x: 32.6, y: 13.8, turn: 1, paint: '#d8c069' },
+      { kind: 'ferris', x: 10.5, y: 20.4 }],
+    labels: [
+      { x: 10.5, y: 8.6, text: { en: 'EXCHANGE', ru: 'БИРЖА' } },
+      { x: 10.5, y: 15.3, text: { en: 'OPERA', ru: 'ОПЕРА' } },
+      { x: 41.5, y: 14.8, text: { en: 'POLICE', ru: 'ПОЛИЦИЯ' } },
+      { x: 10.5, y: 23, text: { en: 'FUNFAIR', ru: 'АТТРАКЦИОНЫ' } },
+      { x: 41.5, y: 22.9, text: { en: 'STATION', ru: 'ВОКЗАЛ' } }],
+    seed: 9,
+  },
+  missions: [alarm],
+};
