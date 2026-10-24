@@ -1,6 +1,7 @@
 import { CityMap } from '../city/map';
 import { box, ribbon, smooth } from '../city/shapes';
 import { alarm } from '../missions/zlatov/z1-alarm';
+import { receipt } from '../missions/zlatov/z2-receipt';
 import type { City } from './types';
 
 export const zlatov: City = {
@@ -46,5 +47,5 @@ export const zlatov: City = {
       { x: 41.5, y: 22.9, text: { en: 'STATION', ru: 'ВОКЗАЛ' } }],
     seed: 9,
   },
-  missions: [alarm],
+  missions: [alarm, receipt],
 };

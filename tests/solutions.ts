@@ -122,6 +122,12 @@ export const solutions: Record<string, (game: Game) => void> = {
   alarm: (g) => {
     run(g, 'curl -H "X-HTTP-Method-Override: PUT" "http://lights.zlatov.test/signals/J07?phase=EW"');
   },
+  receipt: (g) => {
+    const log = run(g, 'curl http://clock.zlatov.test/app.log');
+    g.vars.A = /x-stamp: (\S+)/.exec(log)![1];
+    g.vars.B = /x-signature: (\S+)/.exec(log)![1];
+    run(g, `curl -H "X-Stamp: $A" -H "X-Signature: $B" -d '{"signal":"J01","phase":"NS"}' http://clock.zlatov.test/orders`);
+  },
 };
 
 /** What to do on the road when lights are not all there is. Found by trying, kept because it works from most moments. */
