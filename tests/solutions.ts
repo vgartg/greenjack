@@ -128,6 +128,11 @@ export const solutions: Record<string, (game: Game) => void> = {
     g.vars.B = /x-signature: (\S+)/.exec(log)![1];
     run(g, `curl -H "X-Stamp: $A" -H "X-Signature: $B" -d '{"signal":"J01","phase":"NS"}' http://clock.zlatov.test/orders`);
   },
+  postcard: (g) => {
+    g.vars.K = /tulip\S+/.exec(run(g, 'curl -d "text=<%= settings.lights.key %>" http://tour.zlatov.test/postcard'))![0];
+    run(g, `T=$(jwt sign '{"alg":"HS256"}' '{"role":"operator"}' $K)`);
+    run(g, `curl -H "Authorization: Bearer $T" -d '{"phase":"EW"}' http://tour.zlatov.test/signals/J12`);
+  },
 };
 
 /** What to do on the road when lights are not all there is. Found by trying, kept because it works from most moments. */
