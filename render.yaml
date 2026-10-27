@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: green-wave
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: NODE_ENV
+        value: production
+      # A Postgres address, for example a free Neon database.
+      - key: DATABASE_URL
+        sync: false
+      # 1: the server calls itself every 10 minutes and does not fall asleep.
+      # That takes all 750 free hours of the workspace, so give it a workspace of its own.
+      - key: KEEP_AWAKE
+        sync: false
