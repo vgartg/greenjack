@@ -3,6 +3,7 @@ import { box, ribbon, smooth } from '../city/shapes';
 import { alarm } from '../missions/zlatov/z1-alarm';
 import { postcard } from '../missions/zlatov/z3-postcard';
 import { receipt } from '../missions/zlatov/z2-receipt';
+import { vault } from '../missions/zlatov/z4-vault';
 import type { City } from './types';
 
 export const zlatov: City = {
@@ -25,13 +26,15 @@ export const zlatov: City = {
     areas: [
       { kind: 'water', shape: smooth(ribbon([[32.4, -3], [32.4, 5], [32, 11], [33, 17], [34.4, 23], [33.6, 29], [33.2, 36]], 3)) },
       { kind: 'park', shape: smooth([[7.5, 18.5], [13.6, 18.4], [13.8, 23.6], [7.4, 23.7]]) },
-      { kind: 'paved', shape: box(23.3, 5.4, 25.7, 8.6) }],
+      { kind: 'paved', shape: box(23.3, 5.4, 25.7, 8.6) },
+    ],
     style: 'offices',
     zones: [
       { box: [0, 11, 21, 16], style: 'old' },
       { box: [0, 26, 51, 33], style: 'old' },
       { box: [39, 18, 51, 24], style: 'slabs' },
-      { box: [16, 18, 26, 24], style: 'slabs' }],
+      { box: [16, 18, 26, 24], style: 'slabs' },
+    ],
     landmarks: [
       { kind: 'bank', x: 10.5, y: 6.8 },
       { kind: 'theatre', x: 10.5, y: 12.9, paint: '#a5583f' },
@@ -39,14 +42,16 @@ export const zlatov: City = {
       { kind: 'station', x: 41.5, y: 20 },
       { kind: 'fountain', x: 24.5, y: 7 },
       { kind: 'boat', x: 32.6, y: 13.8, turn: 1, paint: '#d8c069' },
-      { kind: 'ferris', x: 10.5, y: 20.4 }],
+      { kind: 'ferris', x: 10.5, y: 20.4 },
+    ],
     labels: [
       { x: 10.5, y: 8.6, text: { en: 'EXCHANGE', ru: 'БИРЖА' } },
       { x: 10.5, y: 15.3, text: { en: 'OPERA', ru: 'ОПЕРА' } },
       { x: 41.5, y: 14.8, text: { en: 'POLICE', ru: 'ПОЛИЦИЯ' } },
       { x: 10.5, y: 23, text: { en: 'FUNFAIR', ru: 'АТТРАКЦИОНЫ' } },
-      { x: 41.5, y: 22.9, text: { en: 'STATION', ru: 'ВОКЗАЛ' } }],
+      { x: 41.5, y: 22.9, text: { en: 'STATION', ru: 'ВОКЗАЛ' } },
+    ],
     seed: 9,
   },
-  missions: [alarm, receipt, postcard],
+  missions: [alarm, receipt, postcard, vault],
 };
