@@ -440,6 +440,92 @@ main {
   pointer-events: none;
 }
 
+/* Keys for bridges, boards and the rest */
+
+.panel:has(.gear:not([hidden])) {
+  --fit: calc((100dvh - 324px) * 51 / 33);
+}
+
+.gear {
+  width: 100%;
+  max-width: var(--fit);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.gear[hidden] {
+  display: none;
+}
+
+.gear button {
+  position: relative;
+  flex: 1 1 128px;
+  max-width: 240px;
+  min-width: 0;
+  display: flex;
+  align-items: stretch;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 4px;
+  background: var(--desk-high);
+  box-shadow: inset 0 0 0 1px var(--line);
+  text-align: left;
+}
+
+.gear b {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  background: var(--yellow);
+  color: #1f1a08;
+  font: 800 22px/1 var(--narrow);
+}
+
+.gear span {
+  min-width: 0;
+  padding: 7px 10px 9px;
+  font: 700 18px/1.05 var(--narrow);
+  white-space: nowrap;
+}
+
+.gear small {
+  display: block;
+  color: var(--dim);
+  font: 500 14px/1.2 var(--sans);
+}
+
+.gear button::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 4px;
+  width: calc(var(--left, 0) * 100%);
+  background: var(--green);
+}
+
+.gear button:hover {
+  background: #38444a;
+}
+
+.gear .shut b {
+  background: #59655f;
+  color: #1c2422;
+}
+
+.gear [aria-pressed='true'] {
+  background: var(--plate);
+  color: var(--ink);
+  box-shadow: none;
+}
+
+.gear [aria-pressed='true'] small {
+  color: #55625b;
+}
+
 .controls {
   width: 100%;
   max-width: var(--fit);
