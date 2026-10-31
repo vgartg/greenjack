@@ -1,0 +1,16 @@
+name: Keep awake
+
+# A second alarm clock for the free server: wakes it if it fell asleep after all.
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    if: vars.SITE_URL != ''
+    runs-on: ubuntu-latest
+    steps:
+      - run: curl --fail --silent --show-error --max-time 90 --retry 3 "$SITE_URL/healthz"
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
