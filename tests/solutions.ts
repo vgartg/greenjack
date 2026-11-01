@@ -139,10 +139,14 @@ export const solutions: Record<string, (game: Game) => void> = {
     run(g, 'fuzz 000..999 curl -d "word=FUZZ" http://shift.zlatov.test/start');
     run(g, 'curl -d "signal=J25&phase=EW" http://shift.zlatov.test/phase');
   },
+  boards: (g) => {
+    run(g, `curl -d '{"text":"CLOSED"}' http://boards.zaton.test/api/boards/T1`);
+  },
 };
 
 /** What to do on the road when lights are not all there is. Found by trying, kept because it works from most moments. */
 export const plans: Record<string, { plan: Step[]; lead?: number }> = {
+  boards: { plan: [[-3, 'sign', 'T1']] },
 };
 
 /** A mission with several ways has a solution for each: `id/way`. */
