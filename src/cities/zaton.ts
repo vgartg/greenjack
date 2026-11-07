@@ -1,5 +1,6 @@
 import { CityMap } from '../city/map';
 import { ribbon, smooth } from '../city/shapes';
+import { blackout } from '../missions/zaton/d4-blackout';
 import { boards } from '../missions/zaton/d1-boards';
 import { crossing } from '../missions/zaton/d3-crossing';
 import { radio } from '../missions/zaton/d2-radio';
@@ -47,5 +48,5 @@ export const zaton: City = {
       { x: 41.5, y: 26.5, text: { en: 'ORCHARD', ru: 'САД' } }],
     seed: 23,
   },
-  missions: [boards, radio, crossing],
+  missions: [boards, radio, crossing, blackout],
 };

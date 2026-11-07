@@ -148,6 +148,9 @@ export const solutions: Record<string, (game: Game) => void> = {
   crossing: (g) => {
     run(g, 'curl -d "pass=ZT-0418" http://harbour.zaton.test/bridges/B2/raise');
   },
+  blackout: (g) => {
+    run(g, 'curl -d "kw=-900" http://grid.zaton.test/feeders/P1/reserve');
+  },
 };
 
 /** What to do on the road when lights are not all there is. Found by trying, kept because it works from most moments. */
@@ -155,6 +158,7 @@ export const plans: Record<string, { plan: Step[]; lead?: number }> = {
   boards: { plan: [[-3, 'sign', 'T1']] },
   dispatch: { plan: [[2, 'radio', 'J11'], [2.1, 'radio', 'J19']] },
   crossing: { plan: [[3.5, 'bridge', 'B1'], [3.75, 'bridge', 'B2'], [5, 'bridge', 'B3']] },
+  blackout: { plan: [[4.75, 'power', 'P1']] },
 };
 
 /** A mission with several ways has a solution for each: `id/way`. */
