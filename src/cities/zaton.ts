@@ -3,6 +3,7 @@ import { ribbon, smooth } from '../city/shapes';
 import { blackout } from '../missions/zaton/d4-blackout';
 import { boards } from '../missions/zaton/d1-boards';
 import { crossing } from '../missions/zaton/d3-crossing';
+import { doors } from '../missions/zaton/d6-doors';
 import { radio } from '../missions/zaton/d2-radio';
 import { rubbish } from '../missions/zaton/d5-rubbish';
 import type { City } from './types';
@@ -49,5 +50,5 @@ export const zaton: City = {
       { x: 41.5, y: 26.5, text: { en: 'ORCHARD', ru: 'САД' } }],
     seed: 23,
   },
-  missions: [boards, radio, crossing, blackout, rubbish],
+  missions: [boards, radio, crossing, blackout, rubbish, doors],
 };

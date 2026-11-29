@@ -154,6 +154,9 @@ export const solutions: Record<string, (game: Game) => void> = {
   rubbish: (g) => {
     run(g, `curl -d '{"query":"mutation { orderTruck(street: \\"J14-J15\\") }"}' http://waste.zaton.test/graphql`);
   },
+  doors: (g) => {
+    run(g, `curl -d '{"code":true}' http://doors.zaton.test/doors/G1/open`);
+  },
 };
 
 /** What to do on the road when lights are not all there is. Found by trying, kept because it works from most moments. */
@@ -163,6 +166,7 @@ export const plans: Record<string, { plan: Step[]; lead?: number }> = {
   crossing: { plan: [[3.5, 'bridge', 'B1'], [3.75, 'bridge', 'B2'], [5, 'bridge', 'B3']] },
   blackout: { plan: [[4.75, 'power', 'P1']] },
   rubbish: { plan: [[-6.5, 'truck', 'J04-J10'], [-5, 'truck', 'J22-J21']] },
+  doors: { plan: [[2.25, 'garage', 'G1']] },
 };
 
 /** A mission with several ways has a solution for each: `id/way`. */
