@@ -7,6 +7,7 @@ import { doors } from '../missions/zaton/d6-doors';
 import { factory } from '../missions/zaton/d7-factory';
 import { radio } from '../missions/zaton/d2-radio';
 import { rubbish } from '../missions/zaton/d5-rubbish';
+import { shift } from '../missions/zaton/d8-shift';
 import type { City } from './types';
 
 export const zaton: City = {
@@ -51,5 +52,5 @@ export const zaton: City = {
       { x: 41.5, y: 26.5, text: { en: 'ORCHARD', ru: 'САД' } }],
     seed: 23,
   },
-  missions: [boards, radio, crossing, blackout, rubbish, doors, factory],
+  missions: [boards, radio, crossing, blackout, rubbish, doors, factory, shift],
 };
