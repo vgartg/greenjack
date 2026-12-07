@@ -157,6 +157,10 @@ export const solutions: Record<string, (game: Game) => void> = {
   doors: (g) => {
     run(g, `curl -d '{"code":true}' http://doors.zaton.test/doors/G1/open`);
   },
+  factory: (g) => {
+    run(g, 'curl -d "pin=31285" http://bridge-3.zaton.test/run');
+    run(g, 'curl -d "pin=67904" http://garage-1.zaton.test/run');
+  },
 };
 
 /** What to do on the road when lights are not all there is. Found by trying, kept because it works from most moments. */
@@ -167,6 +171,7 @@ export const plans: Record<string, { plan: Step[]; lead?: number }> = {
   blackout: { plan: [[4.75, 'power', 'P1']] },
   rubbish: { plan: [[-6.5, 'truck', 'J04-J10'], [-5, 'truck', 'J22-J21']] },
   doors: { plan: [[2.25, 'garage', 'G1']] },
+  factory: { plan: [[2.75, 'bridge', 'B3'], [4.5, 'garage', 'G1']] },
 };
 
 /** A mission with several ways has a solution for each: `id/way`. */
