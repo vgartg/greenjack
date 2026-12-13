@@ -166,6 +166,16 @@ export const solutions: Record<string, (game: Game) => void> = {
     run(g, 'curl -X POST -H "Authorization: Bearer $T" http://duty.zaton.test/radio/J05');
     run(g, 'curl -X POST -H "Authorization: Bearer $T" http://duty.zaton.test/trucks/J14-J15');
   },
+  'choices/lamps': (g) => {
+    run(g, `curl -X PUT -d '{"phase":"EW"}' http://lights.zaton.test/v1/signals/J08`);
+  },
+  'choices/river': (g) => {
+    run(g, 'curl -X POST -H "X-Original-URL: /raise" "http://river.zaton.test/?bridge=B1"');
+  },
+  'choices/waste': (g) => {
+    g.vars.K = /waste-\w+/.exec(run(g, 'curl "http://trucks.zaton.test/order?street=J14-J15&debug=1"'))![0];
+    run(g, 'curl -X POST -H "Authorization: Bearer $K" "http://trucks.zaton.test/order?street=J14-J15"');
+  },
 };
 
 /** What to do on the road when lights are not all there is. Found by trying, kept because it works from most moments. */
@@ -178,6 +188,9 @@ export const plans: Record<string, { plan: Step[]; lead?: number }> = {
   doors: { plan: [[2.25, 'garage', 'G1']] },
   factory: { plan: [[2.75, 'bridge', 'B3'], [4.5, 'garage', 'G1']] },
   shift: { plan: [[-4.75, 'truck', 'J22-J23'], [1.5, 'radio', 'J04']] },
+  'choices/lamps': { plan: [], lead: 7 },
+  'choices/river': { plan: [[3.75, 'bridge', 'B1'], [5.25, 'bridge', 'B2']] },
+  'choices/waste': { plan: [[-4.25, 'truck', 'J13-J14'], [4, 'truck', 'J11-J10']] },
 };
 
 /** A mission with several ways has a solution for each: `id/way`. */
