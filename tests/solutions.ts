@@ -176,6 +176,20 @@ export const solutions: Record<string, (game: Game) => void> = {
     g.vars.K = /waste-\w+/.exec(run(g, 'curl "http://trucks.zaton.test/order?street=J14-J15&debug=1"'))![0];
     run(g, 'curl -X POST -H "Authorization: Bearer $K" "http://trucks.zaton.test/order?street=J14-J15"');
   },
+  'everything/air': (g) => {
+    run(g, 'fuzz @words curl -d "pass=FUZZ&at=J05" http://hub.zaton.test/radio');
+    run(g, 'curl -d "pass=dragon&at=J05" http://hub.zaton.test/radio');
+    run(g, 'curl -d "code=4826" http://hub.zaton.test/doors/G1');
+  },
+  'everything/water': (g) => {
+    g.vars.C = /KR-77-\w+/.exec(run(g, 'curl http://hub.zaton.test/passes/30'))![0];
+    run(g, 'curl -d "code=$C" http://hub.zaton.test/bridges/B2');
+    run(g, `curl -d '{"street":"J14-J15","paid":true}' http://hub.zaton.test/trucks`);
+  },
+  'everything/dark': (g) => {
+    run(g, 'curl -H "X-Forwarded-For: 10.0.0.5" -d "phase=NS" http://hub.zaton.test/lights/J10');
+    run(g, `curl -d "feeder=P1' OR id='P1" http://hub.zaton.test/grid/off`);
+  },
 };
 
 /** What to do on the road when lights are not all there is. Found by trying, kept because it works from most moments. */
@@ -191,6 +205,9 @@ export const plans: Record<string, { plan: Step[]; lead?: number }> = {
   'choices/lamps': { plan: [], lead: 7 },
   'choices/river': { plan: [[3.75, 'bridge', 'B1'], [5.25, 'bridge', 'B2']] },
   'choices/waste': { plan: [[-4.25, 'truck', 'J13-J14'], [4, 'truck', 'J11-J10']] },
+  'everything/air': { plan: [[2.5, 'radio', 'J10'], [4.25, 'garage', 'G1']] },
+  'everything/water': { plan: [[0.75, 'truck', 'J14-J08'], [4.75, 'bridge', 'B2']] },
+  'everything/dark': { plan: [[2.75, 'power', 'P1']], lead: 7 },
 };
 
 /** A mission with several ways has a solution for each: `id/way`. */
