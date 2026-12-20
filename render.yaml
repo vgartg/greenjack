@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: green-wave
+    name: greenjack
     runtime: node
     plan: free
     buildCommand: npm ci --include=dev && npm run build

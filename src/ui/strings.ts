@@ -3,7 +3,7 @@ import type { Text } from './i18n';
 const s = <T extends Record<string, Text>>(x: T) => x;
 
 export const S = s({
-  title: { en: 'Green Wave', ru: 'Зелёная волна' },
+  title: { en: 'Greenjack', ru: 'Greenjack' },
   subtitle: { en: 'Traffic control, training board', ru: 'Дорожный центр, учебный щит' },
   mission: { en: 'Mission', ru: 'Миссия' },
   task: { en: 'Task', ru: 'Задание' },
