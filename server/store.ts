@@ -1,17 +1,32 @@
 import pg from 'pg';
 import { merge, type Marks } from '../src/marks';
 
+export interface Github {
+  id: string;
+  login: string;
+}
+
 export interface User {
   id: string;
   name: string;
+  /** Empty for a player who only ever came through GitHub. The same goes for the recovery code. */
   pass: string;
   recovery: string;
   marks: Marks;
+  /** GitHub's own number for the player, and the name it had when it was linked. */
+  githubId: string | null;
+  githubName: string | null;
+  created: Date;
 }
 
 export interface Store {
-  /** Null if the name is taken. */
-  create(name: string, key: string, pass: string, recovery: string, marks: Marks): Promise<User | null>;
+  /** Null if the name or the GitHub account is taken. */
+  create(name: string, key: string, pass: string, recovery: string, marks: Marks, github?: Github): Promise<User | null>;
+  byGithub(githubId: string): Promise<User | null>;
+  /** False if the name is taken. */
+  rename(id: string, name: string, key: string): Promise<boolean>;
+  /** False if somebody else has linked it. Null takes the link away. */
+  link(id: string, github: Github | null): Promise<boolean>;
   byKey(key: string): Promise<User | null>;
   setPassword(id: string, pass: string, recovery: string): Promise<void>;
   addMarks(id: string, marks: Marks): Promise<Marks>;
@@ -20,6 +35,9 @@ export interface Store {
   session(hash: string): Promise<{ user: User; daysLeft: number } | null>;
   closeSession(hash: string): Promise<void>;
   closeAll(id: string): Promise<void>;
+  /** Signs out every device but this one. */
+  closeOthers(id: string, hash: string): Promise<void>;
+  countSessions(id: string): Promise<number>;
 }
 
 const DAY = 86400000;
@@ -32,14 +50,29 @@ export class MemoryStore implements Store {
   private sessions = new Map<string, { id: string; expires: number }>();
   private last = 0;
 
-  async create(name: string, key: string, pass: string, recovery: string, marks: Marks) {
-    if (await this.byKey(key)) return null;
-    const user = { id: String(++this.last), name, key, pass, recovery, marks };
+  async create(name: string, key: string, pass: string, recovery: string, marks: Marks, github?: Github) {
+    if ((await this.byKey(key)) || (github && (await this.byGithub(github.id)))) return null;
+    const user = { id: String(++this.last), name, key, pass, recovery, marks, githubId: github?.id ?? null, githubName: github?.login ?? null, created: new Date() };
     this.users.set(user.id, user);
     return user;
   }
   async byKey(key: string) {
     return [...this.users.values()].find((u) => u.key === key) ?? null;
+  }
+  async byGithub(githubId: string) {
+    return [...this.users.values()].find((u) => u.githubId === githubId) ?? null;
+  }
+  async rename(id: string, name: string, key: string) {
+    const other = await this.byKey(key);
+    if (other && other.id !== id) return false;
+    Object.assign(this.users.get(id)!, { name, key });
+    return true;
+  }
+  async link(id: string, github: Github | null) {
+    const other = github && (await this.byGithub(github.id));
+    if (other && other.id !== id) return false;
+    Object.assign(this.users.get(id)!, { githubId: github?.id ?? null, githubName: github?.login ?? null });
+    return true;
   }
   async setPassword(id: string, pass: string, recovery: string) {
     Object.assign(this.users.get(id)!, { pass, recovery });
@@ -70,6 +103,12 @@ export class MemoryStore implements Store {
   async closeAll(id: string) {
     for (const [hash, s] of this.sessions) if (s.id === id) this.sessions.delete(hash);
   }
+  async closeOthers(id: string, keep: string) {
+    for (const [hash, s] of this.sessions) if (s.id === id && hash !== keep) this.sessions.delete(hash);
+  }
+  async countSessions(id: string) {
+    return [...this.sessions.values()].filter((s) => s.id === id && s.expires > Date.now()).length;
+  }
 }
 
 const SCHEMA = `
@@ -87,10 +126,14 @@ const SCHEMA = `
     user_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
     expires timestamptz NOT NULL
   );
+  ALTER TABLE users ADD COLUMN IF NOT EXISTS github_id text UNIQUE;
+  ALTER TABLE users ADD COLUMN IF NOT EXISTS github_name text;
   CREATE INDEX IF NOT EXISTS sessions_user ON sessions (user_id);
 `;
 
-const COLUMNS = 'users.id::text, name, pass, recovery, marks';
+const COLUMNS = 'users.id::text, name, pass, recovery, marks, github_id AS "githubId", github_name AS "githubName", created';
+/** Postgres refuses a second row with the same name or GitHub account. */
+const isTaken = (e: unknown) => (e as { code?: string }).code === '23505';
 
 /** Over the internet the database must prove who it is, whatever the address says about encryption. */
 export function secured(url: string): string {
@@ -126,17 +169,37 @@ export class PgStore implements Store {
     return this.pool.query<T>(sql, args);
   }
 
-  async create(name: string, key: string, pass: string, recovery: string, marks: Marks) {
+  async create(name: string, key: string, pass: string, recovery: string, marks: Marks, github?: Github) {
     const { rows } = await this.query<User>(
-      `INSERT INTO users (name, key, pass, recovery, marks) VALUES ($1, $2, $3, $4, $5)
-       ON CONFLICT (key) DO NOTHING RETURNING ${COLUMNS}`,
-      [name, key, pass, recovery, JSON.stringify(marks)],
+      `INSERT INTO users (name, key, pass, recovery, marks, github_id, github_name) VALUES ($1, $2, $3, $4, $5, $6, $7)
+       ON CONFLICT DO NOTHING RETURNING ${COLUMNS}`,
+      [name, key, pass, recovery, JSON.stringify(marks), github?.id ?? null, github?.login ?? null],
     );
     return rows[0] ?? null;
   }
   async byKey(key: string) {
     const { rows } = await this.query<User>(`SELECT ${COLUMNS} FROM users WHERE key = $1`, [key]);
     return rows[0] ?? null;
+  }
+  async byGithub(githubId: string) {
+    const { rows } = await this.query<User>(`SELECT ${COLUMNS} FROM users WHERE github_id = $1`, [githubId]);
+    return rows[0] ?? null;
+  }
+  /** An update that a unique column may refuse. */
+  private async claim(sql: string, args: unknown[]) {
+    try {
+      await this.query(sql, args);
+      return true;
+    } catch (e) {
+      if (isTaken(e)) return false;
+      throw e;
+    }
+  }
+  rename(id: string, name: string, key: string) {
+    return this.claim('UPDATE users SET name = $2, key = $3 WHERE id = $1', [id, name, key]);
+  }
+  link(id: string, github: Github | null) {
+    return this.claim('UPDATE users SET github_id = $2, github_name = $3 WHERE id = $1', [id, github?.id ?? null, github?.login ?? null]);
   }
   async setPassword(id: string, pass: string, recovery: string) {
     await this.query('UPDATE users SET pass = $2, recovery = $3 WHERE id = $1', [id, pass, recovery]);
@@ -190,6 +253,13 @@ export class PgStore implements Store {
   }
   async closeAll(id: string) {
     await this.query('DELETE FROM sessions WHERE user_id = $1', [id]);
+  }
+  async closeOthers(id: string, hash: string) {
+    await this.query('DELETE FROM sessions WHERE user_id = $1 AND hash <> $2', [id, hash]);
+  }
+  async countSessions(id: string) {
+    const { rows } = await this.query<{ n: number }>('SELECT count(*)::int AS n FROM sessions WHERE user_id = $1 AND expires > now()', [id]);
+    return rows[0].n;
   }
   close() {
     return this.pool.end();

@@ -1,8 +1,9 @@
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { createApp, household } from '../server/app';
+import type { GithubApp } from '../server/github';
 import { Limit } from '../server/limits';
-import { isObvious } from '../server/passwords';
+import { isObvious } from '../src/passwords';
 import { MAX_SESSIONS, MemoryStore, PgStore, secured, type Store } from '../server/store';
 import { missions } from '../src/cities';
 import { clean, merge, rankOf, type Mark } from '../src/marks';
@@ -70,27 +71,32 @@ describe.each(stores)('accounts in %s', (_, makeStore) => {
 
   /** A browser: keeps the cookie. */
   function browser() {
-    let cookie = '';
+    const jar = new Map<string, string>();
     return async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
       const res = await fetch(base + path, {
         method,
-        headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...(cookie ? { cookie } : {}), ...headers },
+        redirect: 'manual',
+        headers: { ...(body ? { 'content-type': 'application/json' } : {}), cookie: [...jar].map((c) => c.join('=')).join('; '), ...headers },
         body: body ? JSON.stringify(body) : undefined,
       });
-      const set = res.headers.get('set-cookie');
-      if (set) cookie = set.split(';')[0];
-      return { status: res.status, set, data: await res.json() };
+      for (const c of res.headers.getSetCookie()) {
+        const [, k, v] = /^([^=]+)=([^;]*)/.exec(c)!;
+        if (/Max-Age=0/.test(c)) jar.delete(k);
+        else jar.set(k, v);
+      }
+      const text = await res.text();
+      return { status: res.status, set: res.headers.get('set-cookie'), to: res.headers.get('location'), data: text ? JSON.parse(text) : null };
     };
   }
   /** Limits live in the server, so a fresh one starts with none used. */
-  async function restart() {
+  async function restart(github?: GithubApp) {
     app.close();
-    app = createApp({ store, production: false });
+    app = createApp({ store, production: false, github });
     await new Promise<void>((ok) => app.listen(0, '127.0.0.1', ok));
     base = `http://127.0.0.1:${(app.address() as AddressInfo).port}`;
   }
 
-  beforeAll(restart);
+  beforeAll(() => restart());
   afterAll(async () => {
     app.close();
     if (store instanceof PgStore) await store.close();
@@ -151,6 +157,192 @@ describe.each(stores)('accounts in %s', (_, makeStore) => {
     expect((await b('POST', '/api/delete', { password: 'long enough' })).status).toBe(200);
     expect((await b('GET', '/api/me')).data.user).toBeNull();
     expect((await b('POST', '/api/login', { name, password: 'long enough' })).status).toBe(401);
+  });
+
+  test('the page of the account: rename, new password, new code, other devices', async () => {
+    await restart();
+    const name = `${unique}_acc`;
+    const [one, two] = [browser(), browser()];
+    const first = (await one('POST', '/api/register', { name, password: 'first password' })).data;
+    expect(first.user).toEqual({ name, since: expect.stringMatching(/^20\d\d-.*Z$/), password: true, github: null, sessions: 1 });
+    await two('POST', '/api/login', { name, password: 'first password' });
+    expect((await one('GET', '/api/me')).data.user.sessions).toBe(2);
+
+    // Names: nobody else's, and a different case of one's own is fine.
+    await browser()('POST', '/api/register', { name: `${unique}_oth`, password: 'long enough' });
+    expect((await one('POST', '/api/rename', { name: `${unique}_OTH` })).data.error).toBe('taken');
+    expect((await one('POST', '/api/rename', { name: 'a b' })).data.error).toBe('name');
+    expect((await one('POST', '/api/rename', { name: name.toUpperCase() })).data.user.name).toBe(name.toUpperCase());
+    expect((await one('POST', '/api/rename', { name: `${name}2` })).status).toBe(200);
+    expect((await browser()('POST', '/api/login', { name, password: 'first password' })).status).toBe(401);
+    expect((await browser()('POST', '/api/rename', { name: 'nobody' })).status).toBe(401);
+
+    // The password: the old one is needed, the others are signed out, the old code is dead.
+    expect((await one('POST', '/api/password', { password: 'second password' })).data.error).toBe('wrong');
+    expect((await one('POST', '/api/password', { old: 'first password', password: 'short' })).data.error).toBe('password');
+    const changed = await one('POST', '/api/password', { old: 'first password', password: 'second password' });
+    expect(changed.data.user.sessions).toBe(1);
+    expect((await two('GET', '/api/me')).data.user).toBeNull();
+    expect((await two('POST', '/api/recover', { name: `${name}2`, code: first.recovery, password: 'third password' })).data.error).toBe('code');
+
+    expect((await one('POST', '/api/code', { password: 'nope nope' })).data.error).toBe('wrong');
+    const { recovery } = (await one('POST', '/api/code', { password: 'second password' })).data;
+    expect((await two('POST', '/api/recover', { name: `${name}2`, code: changed.data.recovery, password: 'third password' })).status).toBe(401);
+    expect((await two('POST', '/api/recover', { name: `${name}2`, code: recovery, password: 'third password' })).status).toBe(200);
+
+    await one('POST', '/api/login', { name: `${name}2`, password: 'third password' });
+    expect((await one('POST', '/api/others', {})).data.user.sessions).toBe(1);
+    expect((await two('GET', '/api/me')).data.user).toBeNull();
+    expect((await one('GET', '/api/me')).data.user).not.toBeNull();
+    // Nothing secret leaves the server.
+    expect(JSON.stringify((await one('GET', '/api/me')).data)).not.toMatch(/scrypt|recovery|githubId/);
+  });
+
+  describe('GitHub', () => {
+    const num = Date.now();
+    /** GitHub as the server sees it. A code is the number and the name of whoever has agreed. */
+    const asked: { url: string; init: RequestInit }[] = [];
+    let broken = false;
+    const github: GithubApp = {
+      id: 'app-id',
+      secret: 'app-secret',
+      fetch: (async (url: string, init: RequestInit) => {
+        asked.push({ url, init });
+        if (broken) throw new Error('no route');
+        if (url.includes('access_token')) {
+          const code = new URLSearchParams(String(init.body)).get('code')!;
+          return Response.json(code === 'old' ? { error: 'bad_verification_code' } : { access_token: `tok:${code}` });
+        }
+        const [id, login] = new Headers(init.headers).get('authorization')!.slice('Bearer tok:'.length).split('/');
+        return Response.json({ id: Number(id), login });
+      }) as typeof fetch,
+    };
+    type Browser = ReturnType<typeof browser>;
+    async function go(b: Browser, code: string, link = false) {
+      const { data } = await b('POST', '/api/github/start', { link });
+      const state = new URL(data.url).searchParams.get('state')!;
+      return b('GET', `/api/github/callback?code=${encodeURIComponent(code)}&state=${state}`, undefined, { 'sec-fetch-site': 'cross-site' });
+    }
+
+    test('is offered only if the server has an app', async () => {
+      await restart();
+      expect((await browser()('GET', '/api/me')).data).toEqual({ user: null });
+      expect((await browser()('POST', '/api/github/start', {})).status).toBe(404);
+      expect((await browser()('GET', '/api/github/callback?code=x&state=y')).to).toBe('/?github=failed');
+      await restart(github);
+      expect((await browser()('GET', '/api/me')).data).toEqual({ user: null, github: true });
+    });
+
+    test('makes an account, finds it again and asks for nothing more', async () => {
+      const one = browser();
+      const start = await one('POST', '/api/github/start', {});
+      const url = new URL(start.data.url);
+      expect(url.origin + url.pathname).toBe('https://github.com/login/oauth/authorize');
+      expect([...url.searchParams.keys()].sort()).toEqual(['client_id', 'code_challenge', 'code_challenge_method', 'state']);
+      expect(start.set).toMatch(/^oauth=.*HttpOnly; SameSite=Lax; Max-Age=600/);
+      expect(start.data.url).not.toContain('app-secret');
+
+      const back = await go(one, `${num}/${unique}-cat`);
+      expect([back.status, back.to]).toEqual([303, '/?github=ok']);
+      const { user } = (await one('GET', '/api/me')).data;
+      expect(user).toMatchObject({ name: `${unique}-cat`, password: false, github: `${unique}-cat` });
+      const token = asked.find((a) => a.url.includes('access_token'))!;
+      const sent = new URLSearchParams(String(token.init.body));
+      expect(sent.get('code_verifier')!.length).toBeGreaterThanOrEqual(43);
+
+      // The same person with a new name on GitHub.
+      const two = browser();
+      await go(two, `${num}/${unique}-dog`);
+      expect((await two('GET', '/api/me')).data.user).toMatchObject({ name: `${unique}-cat`, sessions: 2 });
+    });
+
+    test('a name that is taken opens nobody else’s account', async () => {
+      const name = `${unique}-own`;
+      await browser()('POST', '/api/register', { name, password: 'long enough', marks: { cabinet: mark({ solved: true }) } });
+      const stranger = browser();
+      expect((await go(stranger, `${num + 1}/${name}`)).to).toBe('/?github=ok');
+      const { user, marks } = (await stranger('GET', '/api/me')).data;
+      expect(user.name).toBe(`${name}-2`);
+      expect(marks).toEqual({});
+    });
+
+    test('only the browser that has started may finish, and only once', async () => {
+      const [mine, other] = [browser(), browser()];
+      const { data } = await mine('POST', '/api/github/start', {});
+      const path = `/api/github/callback?code=${num + 2}/x&state=${new URL(data.url).searchParams.get('state')}`;
+      expect((await other('GET', path)).to).toBe('/?github=failed');
+      expect((await mine('GET', `/api/github/callback?code=${num + 2}/x&state=`)).to).toBe('/?github=failed');
+      // The attempt above has used the state up.
+      expect((await mine('GET', path)).to).toBe('/?github=failed');
+      expect((await mine('GET', '/api/me')).data.user).toBeNull();
+    });
+
+    test('a refusal or a failure ends on the page, not in an error', async () => {
+      await restart(github);
+      const b = browser();
+      const { data } = await b('POST', '/api/github/start', {});
+      expect((await b('GET', `/api/github/callback?error=access_denied&state=${new URL(data.url).searchParams.get('state')}`)).to).toBe('/?github=denied');
+      expect((await go(b, 'old')).to).toBe('/?github=failed');
+      expect((await go(b, 'NaN/x')).to).toBe('/?github=failed');
+      broken = true;
+      expect((await go(b, `${num}/x`)).to).toBe('/?github=failed');
+      broken = false;
+      expect((await b('GET', '/api/me')).data.user).toBeNull();
+    });
+
+    test('can be linked to an account and taken away again', async () => {
+      await restart(github);
+      const b = browser();
+      const name = `${unique}_lnk`;
+      await b('POST', '/api/register', { name, password: 'long enough' });
+      expect((await browser()('POST', '/api/github/start', { link: true })).status).toBe(401);
+      // This one belongs to the cat from above.
+      expect((await go(b, `${num}/cat`, true)).to).toBe('/?github=taken');
+      expect((await go(b, `${num + 3}/fox`, true)).to).toBe('/?github=linked');
+      expect((await b('GET', '/api/me')).data.user).toMatchObject({ name, github: 'fox', password: true });
+      const fresh = browser();
+      await go(fresh, `${num + 3}/fox`);
+      expect((await fresh('GET', '/api/me')).data.user.name).toBe(name);
+
+      expect((await b('POST', '/api/github/unlink', { password: 'not this' })).data.error).toBe('wrong');
+      expect((await b('POST', '/api/github/unlink', { password: 'long enough' })).data.user.github).toBeNull();
+    });
+
+    test('a link started in one session does not reach another', async () => {
+      await restart(github);
+      const b = browser();
+      await b('POST', '/api/register', { name: `${unique}_s1`, password: 'long enough' });
+      const { data } = await b('POST', '/api/github/start', { link: true });
+      await b('POST', '/api/register', { name: `${unique}_s2`, password: 'long enough' });
+      expect((await b('GET', `/api/github/callback?code=${num + 4}/owl&state=${new URL(data.url).searchParams.get('state')}`)).to).toBe('/?github=failed');
+      expect((await b('GET', '/api/me')).data.user.github).toBeNull();
+    });
+
+    test('without a password: no other way in, a first password, and the name to delete it', async () => {
+      await restart(github);
+      const b = browser();
+      const name = `${unique}-elk`;
+      await go(b, `${num + 5}/${name}`);
+      for (const password of ['', 'anything at all']) expect((await browser()('POST', '/api/login', { name, password })).status).toBe(401);
+      for (const code of ['', 'AAAA']) expect((await browser()('POST', '/api/recover', { name, code, password: 'long enough' })).status).toBe(401);
+      expect((await b('POST', '/api/github/unlink', { password: '' })).data.error).toBe('only');
+      expect((await b('POST', '/api/code', { password: '' })).data.error).toBe('wrong');
+      expect((await b('POST', '/api/delete', {})).data.error).toBe('mismatch');
+
+      const set = await b('POST', '/api/password', { password: 'long enough' });
+      expect(set.data.user).toMatchObject({ password: true, sessions: 1 });
+      expect((await browser()('POST', '/api/login', { name, password: 'long enough' })).status).toBe(200);
+      // From now on the name is not enough.
+      expect((await b('POST', '/api/delete', { name })).status).toBe(403);
+      expect((await b('POST', '/api/github/unlink', { password: 'long enough' })).status).toBe(200);
+
+      const other = browser();
+      await go(other, `${num + 5}/${name}`);
+      const made = (await other('GET', '/api/me')).data.user.name;
+      expect(made).toBe(`${name}-2`);
+      expect((await other('POST', '/api/delete', { name: made.toUpperCase() })).status).toBe(200);
+      expect((await other('GET', '/api/me')).data.user).toBeNull();
+    });
   });
 
   test('bad input is refused with a code', async () => {

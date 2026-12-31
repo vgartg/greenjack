@@ -3,7 +3,7 @@ import { createApp } from './app';
 import { serveFiles } from './files';
 import { MemoryStore, PgStore } from './store';
 
-const { DATABASE_URL, PORT = '8787', NODE_ENV, RENDER_EXTERNAL_URL, KEEP_AWAKE } = process.env;
+const { DATABASE_URL, PORT = '8787', NODE_ENV, RENDER_EXTERNAL_URL, KEEP_AWAKE, GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET } = process.env;
 const production = NODE_ENV === 'production';
 
 if (production && !DATABASE_URL) {
@@ -15,6 +15,7 @@ if (!DATABASE_URL) console.warn('no DATABASE_URL: accounts live in memory until 
 const app = createApp({
   store: DATABASE_URL ? new PgStore(DATABASE_URL) : new MemoryStore(),
   production,
+  github: GITHUB_CLIENT_ID && GITHUB_CLIENT_SECRET ? { id: GITHUB_CLIENT_ID.trim(), secret: GITHUB_CLIENT_SECRET.trim() } : undefined,
   files: existsSync('dist') ? serveFiles('dist') : undefined,
 });
 app.listen(Number(PORT), () => console.log(`listening on ${PORT}`));

@@ -2,15 +2,18 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { isIPv6 } from 'node:net';
 import { missions } from '../src/cities';
 import { clean } from '../src/marks';
+import { authorizeUrl, whoIs, type GithubApp, type GithubUser } from './github';
 import { Limit } from './limits';
-import { isObvious } from './passwords';
-import { Busy, checkPassword, hashPassword, hashRecovery, newRecoveryCode, newToken, sha256 } from './secrets';
+import { isObvious } from '../src/passwords';
+import { Busy, checkPassword, hashPassword, hashRecovery, newRecoveryCode, newToken, same, sha256 } from './secrets';
 import type { Store, User } from './store';
 
 export interface Options {
   store: Store;
   /** Behind HTTPS and Render's proxy. */
   production: boolean;
+  /** Without it there is no way in through GitHub, and the page does not offer one. */
+  github?: GithubApp;
   files?: (req: IncomingMessage, res: ServerResponse, path: string) => boolean;
 }
 
@@ -39,6 +42,9 @@ const HEADERS = {
   'cross-origin-resource-policy': 'same-origin',
   'permissions-policy': 'camera=(), microphone=(), geolocation=()',
 };
+
+/** The answer has been sent already. */
+const SENT = Symbol('sent');
 
 const nameKey = (name: string) => name.normalize('NFKC').toLowerCase();
 const NAME = /^[\p{L}\p{N}_.-]{3,24}$/u;
@@ -91,14 +97,16 @@ async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> 
   throw new Refuse(400, 'json');
 }
 
-export function createApp({ store, production, files }: Options): Server {
+export function createApp({ store, production, github, files }: Options): Server {
   const cookieName = production ? '__Host-session' : 'session';
+  const oauthName = production ? '__Host-oauth' : 'oauth';
   const limits = {
     api: new Limit(240, 60),
     join: new Limit(5, 3600),
     login: new Limit(20, 600),
     /** Per name and address, so that a stranger cannot lock somebody out. */
     account: new Limit(8, 600),
+    rename: new Limit(5, 3600),
   };
   const allow = (limit: Limit, key: string) => {
     const wait = limit.hit(key);
@@ -108,20 +116,37 @@ export function createApp({ store, production, files }: Options): Server {
   const address = (req: IncomingMessage) =>
     household((production && String(req.headers['cf-connecting-ip'] ?? '')) || req.socket.remoteAddress || '');
 
-  const cookie = (value: string, days: number) =>
-    `${cookieName}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${days * 86400}${production ? '; Secure' : ''}`;
+  const setCookie = (name: string, value: string, seconds: number) =>
+    `${name}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${seconds}${production ? '; Secure' : ''}`;
+  const cookie = (value: string, days: number) => setCookie(cookieName, value, days * 86400);
 
-  const tokenOf = (req: IncomingMessage) =>
+  const readCookie = (req: IncomingMessage, name: string) =>
     (req.headers.cookie ?? '')
       .split(';')
       .map((c) => c.trim())
-      .find((c) => c.startsWith(`${cookieName}=`))
-      ?.slice(cookieName.length + 1) ?? '';
+      .find((c) => c.startsWith(`${name}=`))
+      ?.slice(name.length + 1) ?? '';
+  const tokenOf = (req: IncomingMessage) => readCookie(req, cookieName);
 
   async function enter(res: ServerResponse, user: User) {
     const token = newToken();
     await store.openSession(sha256(token), user.id, DAYS);
-    res.setHeader('set-cookie', cookie(token, DAYS));
+    res.appendHeader('set-cookie', cookie(token, DAYS));
+  }
+
+  /** What the account page shows. Hashes and GitHub's number stay here. */
+  const profile = async (user: User) => ({
+    name: user.name,
+    since: user.created.toISOString(),
+    password: !!user.pass,
+    github: user.githubName,
+    sessions: await store.countSessions(user.id),
+  });
+
+  /** The player proves once more who is at the keyboard. */
+  async function confirm(req: IncomingMessage, user: User, password: unknown) {
+    allow(limits.account, `${nameKey(user.name)} ${address(req)}`);
+    if (!(await checkPassword(String(password ?? '').slice(0, 200), user.pass))) throw new Refuse(403, 'wrong');
   }
 
   async function need(req: IncomingMessage, res: ServerResponse): Promise<User> {
@@ -139,12 +164,13 @@ export function createApp({ store, production, files }: Options): Server {
   const routes: Record<string, Handler> = {
     'GET /api/me': async (req, res) => {
       // "Nobody" is a normal answer here, not an error.
-      if (!tokenOf(req)) return { user: null };
+      const extra = github ? { github: true } : {};
+      if (!tokenOf(req)) return { user: null, ...extra };
       try {
         const user = await need(req, res);
-        return { user: { name: user.name }, marks: marksFrom(user.marks) };
+        return { user: await profile(user), marks: marksFrom(user.marks), ...extra };
       } catch (e) {
-        if (e instanceof Refuse && e.code === 'session') return { user: null };
+        if (e instanceof Refuse && e.code === 'session') return { user: null, ...extra };
         throw e;
       }
     },
@@ -157,7 +183,7 @@ export function createApp({ store, production, files }: Options): Server {
       const user = await store.create(name, nameKey(name), await hashPassword(password), hashRecovery(code), marksFrom(body.marks));
       if (!user) throw new Refuse(409, 'taken');
       await enter(res, user);
-      return { user: { name: user.name }, marks: marksFrom(user.marks), recovery: code };
+      return { user: await profile(user), marks: marksFrom(user.marks), recovery: code };
     },
     'POST /api/login': async (req, res) => {
       const body = await readJson(req);
@@ -171,7 +197,7 @@ export function createApp({ store, production, files }: Options): Server {
       limits.account.forget(who);
       const marks = await store.addMarks(user.id, marksFrom(body.marks));
       await enter(res, user);
-      return { user: { name: user.name }, marks: marksFrom(marks) };
+      return { user: await profile(user), marks: marksFrom(marks) };
     },
     'POST /api/recover': async (req, res) => {
       const body = await readJson(req);
@@ -186,7 +212,7 @@ export function createApp({ store, production, files }: Options): Server {
       await store.closeAll(user.id);
       const marks = await store.addMarks(user.id, marksFrom(body.marks));
       await enter(res, user);
-      return { user: { name: user.name }, marks: marksFrom(marks), recovery: code };
+      return { user: await profile({ ...user, pass: 'new' }), marks: marksFrom(marks), recovery: code };
     },
     'POST /api/logout': async (req, res) => {
       const token = tokenOf(req);
@@ -202,13 +228,119 @@ export function createApp({ store, production, files }: Options): Server {
     'POST /api/delete': async (req, res) => {
       const user = await need(req, res);
       const body = await readJson(req);
-      allow(limits.account, `${nameKey(user.name)} ${address(req)}`);
-      if (!(await checkPassword(String(body.password ?? '').slice(0, 200), user.pass))) throw new Refuse(403, 'login');
+      if (user.pass) await confirm(req, user, body.password);
+      // Without a password there is nothing to ask for, but nobody types their name by accident.
+      else if (readKey(body.name) !== nameKey(user.name)) throw new Refuse(403, 'mismatch');
       await store.remove(user.id);
       res.setHeader('set-cookie', cookie('', 0));
       return {};
     },
+    'POST /api/rename': async (req, res) => {
+      const user = await need(req, res);
+      const body = await readJson(req);
+      const name = readName(body.name);
+      allow(limits.rename, user.id);
+      if (!(await store.rename(user.id, name, nameKey(name)))) throw new Refuse(409, 'taken');
+      return { user: await profile({ ...user, name }) };
+    },
+    /** A new password, or the first one after GitHub. Whoever else is signed in is not any more. */
+    'POST /api/password': async (req, res) => {
+      const user = await need(req, res);
+      const body = await readJson(req);
+      const password = readPassword(body.password, user.name);
+      if (user.pass) await confirm(req, user, body.old);
+      const code = newRecoveryCode();
+      await store.setPassword(user.id, await hashPassword(password), hashRecovery(code));
+      await store.closeOthers(user.id, sha256(tokenOf(req)));
+      return { user: await profile({ ...user, pass: 'new' }), recovery: code };
+    },
+    'POST /api/code': async (req, res) => {
+      const user = await need(req, res);
+      const body = await readJson(req);
+      await confirm(req, user, body.password);
+      const code = newRecoveryCode();
+      await store.setPassword(user.id, user.pass, hashRecovery(code));
+      return { user: await profile(user), recovery: code };
+    },
+    'POST /api/others': async (req, res) => {
+      const user = await need(req, res);
+      await store.closeOthers(user.id, sha256(tokenOf(req)));
+      return { user: await profile(user) };
+    },
+    'POST /api/github/start': async (req, res) => {
+      if (!github) throw new Refuse(404, 'route');
+      const body = await readJson(req);
+      let mode = '';
+      if (body.link === true) {
+        await need(req, res);
+        mode = sha256(tokenOf(req));
+      }
+      const [state, verifier] = [newToken(), newToken()];
+      res.appendHeader('set-cookie', setCookie(oauthName, `${state}.${verifier}.${mode}`, 600));
+      return { url: authorizeUrl(github, state, verifier) };
+    },
+    'GET /api/github/callback': async (req, res) => {
+      let result = 'failed';
+      try {
+        result = await fromGithub(req, res);
+      } catch (e) {
+        if (!(e instanceof Refuse)) throw e;
+        result = e.code === 'wait' ? 'wait' : 'failed';
+      }
+      res.writeHead(303, { location: `/?github=${result}`, 'cache-control': 'no-store' });
+      res.end();
+      return SENT;
+    },
+    'POST /api/github/unlink': async (req, res) => {
+      const user = await need(req, res);
+      const body = await readJson(req);
+      // Otherwise there would be no way back in.
+      if (!user.pass) throw new Refuse(409, 'only');
+      await confirm(req, user, body.password);
+      await store.link(user.id, null);
+      return { user: await profile({ ...user, githubName: null }) };
+    },
   };
+
+  /** Comes back from GitHub: a visitor with an account, a new player, or a player who links the two. */
+  async function fromGithub(req: IncomingMessage, res: ServerResponse): Promise<string> {
+    const query = new URL(req.url ?? '/', 'http://x').searchParams;
+    const [state = '', verifier = '', mode = ''] = readCookie(req, oauthName).split('.');
+    res.appendHeader('set-cookie', setCookie(oauthName, '', 0));
+    // Only the browser that has started this may finish it.
+    if (!github || !state || !same(state, query.get('state') ?? '')) return 'failed';
+    if (query.get('error')) return query.get('error') === 'access_denied' ? 'denied' : 'failed';
+    allow(limits.login, address(req));
+    let who: GithubUser | null = null;
+    try {
+      who = await whoIs(github, (query.get('code') ?? '').slice(0, 200), verifier);
+    } catch (e) {
+      console.warn('github does not answer:', e instanceof Error ? e.message : e);
+    }
+    if (!who) return 'failed';
+    if (mode) {
+      // Linking counts for the session that has asked for it and for no other.
+      const token = tokenOf(req);
+      const found = token && same(mode, sha256(token)) ? await store.session(sha256(token)) : null;
+      if (!found) return 'failed';
+      return (await store.link(found.user.id, who)) ? 'linked' : 'taken';
+    }
+    const user = (await store.byGithub(who.id)) ?? (await joinFromGithub(req, who));
+    await enter(res, user);
+    return 'ok';
+  }
+
+  /** A name that is taken belongs to somebody else, whoever that is on GitHub: the newcomer gets a number. */
+  async function joinFromGithub(req: IncomingMessage, who: GithubUser): Promise<User> {
+    allow(limits.join, address(req));
+    const base = (who.login.length < 3 ? `${who.login}-gh` : who.login).slice(0, 19);
+    for (const tail of ['', '-2', '-3', `-${who.id.slice(-4)}`, ...Array.from({ length: 5 }, () => `-${1000 + Math.floor(Math.random() * 9000)}`)]) {
+      const name = base + tail;
+      const user = (await store.create(name, nameKey(name), '', '', {}, who)) ?? (await store.byGithub(who.id));
+      if (user) return user;
+    }
+    throw new Refuse(409, 'taken');
+  }
 
   /** A form on a foreign page must not act for the player. */
   function ownPage(req: IncomingMessage): boolean {
@@ -239,7 +371,8 @@ export function createApp({ store, production, files }: Options): Server {
         const key = `${req.method} ${path}`;
         if (!Object.hasOwn(routes, key)) throw new Refuse(404, 'route');
         if (req.method !== 'GET' && !ownPage(req)) throw new Refuse(403, 'origin');
-        return answer(200, await routes[key](req, res));
+        const data = await routes[key](req, res);
+        return data === SENT ? undefined : answer(200, data);
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') throw new Refuse(405, 'method');
       if (files?.(req, res, path)) return;

@@ -14,6 +14,11 @@ services:
       # A Postgres address, for example a free Neon database.
       - key: DATABASE_URL
         sync: false
+      # Sign-in through GitHub, from an OAuth app with the callback https://<host>/api/github/callback
+      - key: GITHUB_CLIENT_ID
+        sync: false
+      - key: GITHUB_CLIENT_SECRET
+        sync: false
       # 1: the server calls itself every 10 minutes and does not fall asleep.
       # That takes all 750 free hours of the workspace, so give it a workspace of its own.
       - key: KEEP_AWAKE

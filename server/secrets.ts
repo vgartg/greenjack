@@ -40,6 +40,12 @@ export async function checkPassword(password: string, stored: string | undefined
   return wanted.length === got.length && timingSafeEqual(got, wanted);
 }
 
+/** Compares without telling by the time how much was right. */
+export const same = (a: string, b: string) => {
+  const [x, y] = [a, b].map((s) => createHash('sha256').update(s).digest());
+  return timingSafeEqual(x, y);
+};
+
 export const newToken = () => randomBytes(32).toString('base64url');
 
 export const sha256 = (s: string) => createHash('sha256').update(s).digest('base64url');
