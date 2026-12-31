@@ -13,6 +13,7 @@ jobs:
     if: vars.SITE_URL != ''
     runs-on: ubuntu-latest
     steps:
-      - run: curl --fail --silent --show-error --max-time 90 --retry 3 "$SITE_URL/healthz"
+      # A warning, not a failure: otherwise GitHub sends a letter every half an hour.
+      - run: curl --fail --silent --show-error --max-time 90 --retry 3 "$SITE_URL/healthz" || echo "::warning::the server does not answer"
         env:
           SITE_URL: ${{ vars.SITE_URL }}
