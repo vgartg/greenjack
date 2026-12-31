@@ -1,7 +1,7 @@
 import type { Site } from '../cities/types';
 import { HEIGHT, ROAD_HALF, turn, WIDTH, type Lane } from '../city/map';
 import { HOLD } from '../city/signal';
-import { driveway, freeLabels, type Placed } from '../city/places';
+import { driveway, freeLabels, PLATE, type Placed } from '../city/places';
 import { CAR, Traffic } from '../city/traffic';
 import { BOARDING, COUNTDOWN, LEAVING } from '../city/world';
 import type { Game } from '../game';
@@ -10,6 +10,8 @@ import { paintAerial, type Ctx } from './aerial';
 import { drawAim, drawDevices, drawGround, spots, type Hit } from './devices';
 import type { Aimed } from './gearbar';
 import { getLang, t } from './i18n';
+import { LABEL_HEIGHT, placeLabels } from './labels';
+import { Fleet } from './ships';
 
 const C = {
   ink: '#39423d',
@@ -18,6 +20,7 @@ const C = {
   red: '#ff4a36',
   yellow: '#ffc531',
   green: '#3df08b',
+  own: '#6fd8ff',
   dark: '#4a5254',
 } as const;
 
@@ -29,9 +32,17 @@ const FONT = "'Sofia Sans Extra Condensed Variable', 'Arial Narrow', sans-serif"
 export class Board {
   readonly el: HTMLCanvasElement;
   private ctx: Ctx;
+  /** Everything that does not move, and the same with the lights of the moment. */
   private base = h('canvas', { width: 1, height: 1 });
+  private stage = h('canvas', { width: 1, height: 1 });
+  private lit = new Map<string, string>();
+  private lanesInto = new Map<string, Lane[]>();
   private unit = 0;
   private hover: Hit | null = null;
+  /** Named in the text under the mouse: a junction, a street or a device. */
+  mark = '';
+  private lamps!: Record<Shown, HTMLCanvasElement>;
+  private fleet: Fleet | null = null;
   /** What a click between the devices means. */
   aim: Aimed = 'light';
   private pings: { id: string; t: number }[] = [];
@@ -94,8 +105,10 @@ export class Board {
   }
 
   private sharpen() {
-    this.base.width = this.el.width;
-    this.base.height = this.el.height;
+    for (const c of [this.base, this.stage]) {
+      c.width = this.el.width;
+      c.height = this.el.height;
+    }
     this.paintBase();
   }
 
@@ -108,6 +121,15 @@ export class Board {
     const extra = [world.gear.power?.plot, world.gear.garage?.plot].filter((p) => !!p);
     paintAerial(g, this.site, [...places, ...extra]);
     paintLabels(g, freeLabels(this.site, [...places, ...extra]), this.site);
+    for (const j of this.game.map.junctions) this.drawPlate(g, j);
+    const copy = this.stage.getContext('2d')!;
+    copy.setTransform(1, 0, 0, 1, 0, 0);
+    copy.clearRect(0, 0, this.stage.width, this.stage.height);
+    copy.drawImage(this.base, 0, 0);
+    this.lit.clear();
+    this.lanesInto = new Map(this.game.map.junctions.map((j) => [j.id, [...this.game.map.lanes.values()].filter((l) => l.to === j.id)]));
+    this.lamps = paintLamps(this.unit);
+    this.fleet = new Fleet(this.site, this.unit);
   }
 
   private hit(e: MouseEvent): Hit | null {
@@ -118,7 +140,7 @@ export class Board {
     if (spot) return { tool: spot.tool, id: spot.id, axis: 'NS' };
     if (this.aim === 'truck') {
       const lane = this.laneAt(x, y);
-      return lane && { tool: 'truck', id: `${lane.from}-${lane.to}`, axis: lane.axis };
+      return lane && { tool: 'truck', id: `${lane.from}:${lane.to}`, axis: lane.axis };
     }
     let best: Hit | null = null;
     let near = 2.6;
@@ -139,7 +161,7 @@ export class Board {
     let best: Lane | null = null;
     let near = 0.9;
     for (const l of this.game.map.lanes.values()) {
-      if (l.from[0] !== 'J' || l.to[0] !== 'J') continue;
+      if (l.from[0] !== 'M' || l.to[0] !== 'M') continue;
       const along = (x - l.x0) * l.dx + (y - l.y0) * l.dy;
       const off = Math.abs((x - l.x0) * l.dy - (y - l.y0) * l.dx);
       if (along < 0 || along > l.len || off >= near) continue;
@@ -150,16 +172,20 @@ export class Board {
   }
 
   draw(dt: number, time: number) {
-    if (!this.unit) return;
+    if (!this.unit || !this.fleet) return;
     const g = this.ctx;
     const { world } = this.game;
     const night = this.site.look.light !== 'day';
     g.setTransform(1, 0, 0, 1, 0, 0);
-    g.drawImage(this.base, 0, 0, this.el.width, this.el.height);
+    this.updateLights();
+    g.drawImage(this.stage, 0, 0, this.el.width, this.el.height);
     g.setTransform(this.unit, 0, 0, this.unit, 0, 0);
+    this.fleet.draw(g, this.calm ? 0 : time);
     drawGround(g, world, this.site, this.calm ? 0 : time);
-    if (this.hover && this.game.owns(this.hover.tool)) this.drawHover(g, this.hover);
+    if (this.hover && this.game.obeys(this.hover.tool, this.hover.id)) this.drawHover(g, this.hover);
     this.drawRoute(g, this.calm ? 0 : time);
+    // Under the numbers, so the one that is looked for can be read.
+    if (this.mark) this.drawMark(g, this.calm ? 0.5 : (time * 1.1) % 1);
     this.drawSignals(g);
     for (const car of world.traffic.cars) if (car !== world.car && !car.kind) drawCar(g, Traffic.pose(car), PAINTS[car.paint], night);
     const pose = this.heroPose(dt);
@@ -211,8 +237,30 @@ export class Board {
     return driveway(places[0], 0, false);
   }
 
+  private drawMark(g: Ctx, pulse: number) {
+    const lane = this.game.map.lanes.get(this.mark.replace(':', '>'));
+    if (lane) drawAim(g, lane);
+    const at = lane
+      ? { x: (lane.x0 + lane.x1) / 2, y: (lane.y0 + lane.y1) / 2 }
+      : (this.game.map.nodes.get(this.mark) ?? spots(this.game.world).find((s) => s.id === this.mark));
+    if (!at) return;
+    // Dark under light, so the ring is seen on snow and at night.
+    for (const [colour, width] of [['rgba(16, 20, 20, .8)', 0.62], ['#fff', 0.3]] as const) {
+      g.strokeStyle = colour;
+      g.lineWidth = width;
+      circle(g, at.x, at.y, 2.3);
+      g.stroke();
+    }
+    g.strokeStyle = `rgba(255, 255, 255, ${0.9 - pulse * 0.9})`;
+    g.lineWidth = 0.2;
+    circle(g, at.x, at.y, 2.3 + pulse * 2.4);
+    g.stroke();
+    // The number that is looked for stays readable.
+    if (this.game.world.signals.has(this.mark)) this.drawPlate(g, { id: this.mark, x: at.x, y: at.y });
+  }
+
   private drawHover(g: Ctx, { tool, id, axis }: Hit) {
-    if (tool === 'truck') return drawAim(g, this.game.map.lanes.get(id.replace('-', '>'))!);
+    if (tool === 'truck') return drawAim(g, this.game.map.lanes.get(id.replace(':', '>'))!);
     const n = this.game.map.nodes.get(id);
     if (tool !== 'light') {
       const s = n ?? spots(this.game.world).find((p) => p.id === id)!;
@@ -266,53 +314,68 @@ export class Board {
     g.setLineDash([]);
   }
 
+  /** The lights into the picture below everything else, but only at junctions where one has changed. */
+  private updateLights() {
+    // The window is being resized: a sharp picture follows in a moment.
+    if (this.stage.width !== this.el.width) return;
+    const { signals, traffic } = this.game.world;
+    const g = this.stage.getContext('2d')!;
+    for (const j of this.game.map.junctions) {
+      const s = signals.get(j.id)!;
+      const dark = traffic.dark.has(j.id);
+      const state = dark ? 'dark' : `${s.light('NS')} ${s.light('EW')}`;
+      if (this.lit.get(j.id) === state) continue;
+      this.lit.set(j.id, state);
+      // Whole pixels, or a seam would show.
+      const side = Math.ceil(AROUND * 2 * this.unit);
+      const [x, y] = [j.x, j.y].map((v) => Math.round((v - AROUND) * this.unit));
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(x, y, side, side);
+      g.drawImage(this.base, x, y, side, side, x, y, side, side);
+      g.setTransform(this.unit, 0, 0, this.unit, 0, 0);
+      for (const lane of this.lanesInto.get(j.id)!) this.drawLamp(g, lane, dark ? 'dark' : s.light(lane.axis));
+    }
+  }
+
+  private drawLamp(g: Ctx, lane: Lane, light: Shown) {
+    g.save();
+    g.translate(lane.x1, lane.y1);
+    g.rotate(Math.atan2(lane.dy, lane.dx));
+    g.drawImage(this.lamps[light], -GLOW, -GLOW, GLOW * 2, GLOW * 2);
+    g.restore();
+  }
+
+  /** On top of the route: its own lamps, and how long a forced light still holds. */
   private drawSignals(g: Ctx) {
     const { signals, traffic } = this.game.world;
-    const onRoute = new Set(this.game.mission.route);
-    for (const lane of this.game.map.lanes.values()) {
+    for (const lane of this.game.map.routeLanes(this.game.mission.route)) {
       const s = signals.get(lane.to);
-      if (!s) continue;
-      const light = traffic.dark.has(lane.to) ? 'dark' : s.light(lane.axis);
-      g.save();
-      g.translate(lane.x1, lane.y1);
-      g.rotate(Math.atan2(lane.dy, lane.dx));
-      g.fillStyle = '#161b19';
-      g.fillRect(-0.24, -0.4, 0.4, 0.8);
-      g.fillStyle = C[light];
-      g.shadowColor = C[light];
-      g.shadowBlur = light === 'dark' ? 0 : this.unit * 0.55;
-      if (light === 'green') {
-        // An arrow, so the state does not depend on colour alone.
-        g.beginPath();
-        g.moveTo(-0.14, -0.34);
-        g.lineTo(0.5, 0);
-        g.lineTo(-0.14, 0.34);
-        g.fill();
-      } else g.fillRect(-0.14, -0.33, 0.2, 0.66);
-      g.restore();
+      if (s) this.drawLamp(g, lane, traffic.dark.has(lane.to) ? 'dark' : s.light(lane.axis));
     }
     for (const j of this.game.map.junctions) {
       const s = signals.get(j.id)!;
-      if (s.forced) {
-        g.lineWidth = 0.2;
-        g.strokeStyle = 'rgba(255, 255, 255, .25)';
-        circle(g, j.x, j.y, 0.55);
-        g.stroke();
-        g.strokeStyle = '#fff';
-        g.beginPath();
-        g.arc(j.x, j.y, 0.55, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * Math.max(0, s.hold)) / HOLD);
-        g.stroke();
-      }
-      const route = onRoute.has(j.id);
-      const w = 1.45;
-      g.fillStyle = route ? C.route : C.plate;
-      g.fillRect(j.x - 1.15 - w, j.y - 1.95, w, 0.85);
-      g.fillStyle = route ? '#1d1206' : C.ink;
-      g.font = `700 0.86px ${FONT}`;
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.fillText(j.id, j.x - 1.15 - w / 2, j.y - 1.5);
+      if (!s.forced) continue;
+      g.lineWidth = 0.2;
+      g.strokeStyle = 'rgba(255, 255, 255, .25)';
+      circle(g, j.x, j.y, 0.55);
+      g.stroke();
+      g.strokeStyle = '#fff';
+      g.beginPath();
+      g.arc(j.x, j.y, 0.55, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * Math.max(0, s.hold)) / HOLD);
+      g.stroke();
     }
+  }
+
+  private drawPlate(g: Ctx, j: { id: string; x: number; y: number }) {
+    const route = this.game.mission.route.includes(j.id);
+    const own = this.game.isOwn(j.id);
+    g.fillStyle = own ? C.own : route ? C.route : C.plate;
+    g.fillRect(j.x - 1.15 - PLATE, j.y - 1.95, PLATE, 0.85);
+    g.fillStyle = route || own ? '#1d1206' : C.ink;
+    g.font = `700 0.86px ${FONT}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(j.id, j.x - 1.15 - PLATE / 2, j.y - 1.5);
   }
 }
 
@@ -398,31 +461,52 @@ function drawCar(g: Ctx, [x, y, a]: [number, number, number], paint: string, nig
   g.restore();
 }
 
-function paintLabels(g: Ctx, labels: Site['look']['labels'], { map }: Site) {
+function paintLabels(g: Ctx, labels: Site['look']['labels'], site: Site) {
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.font = `700 1.05px ${FONT}`;
-  // Signs must not hide a street or the number of a junction.
-  const busy: [number, number, number, number][] = [
-    ...map.junctions.map((j): [number, number, number, number] => [j.x - 2.7, j.y - 2.05, j.x - 1, j.y - 1]),
-    ...map.streets.map(([a, b]): [number, number, number, number] => [a.x - 1, a.y - 1, b.x + 1, b.y + 1]),
-  ];
-  for (const label of labels) {
-    const text = label.text[getLang()];
-    const w = g.measureText(text).width + 0.8;
-    const h = 1.2;
-    const clear = ([dx, dy]: number[]) => {
-      const [x, y] = [label.x + dx, label.y + dy];
-      return !busy.some((r) => x - w / 2 < r[2] && x + w / 2 > r[0] && y - h / 2 < r[3] && y + h / 2 > r[1]);
-    };
-    const moves = [0, -0.4, 0.4, -0.8, 0.8, -1.2, 1.2, -1.8, 1.8].flatMap((dy) => [0, -0.5, 0.5, -1, 1, -1.5, 1.5].map((dx) => [dx, dy]));
-    const [dx, dy] = moves.sort((p, q) => Math.hypot(p[0], p[1]) - Math.hypot(q[0], q[1])).find(clear) ?? [0, 0];
-    const d = { x: label.x + dx, y: label.y + dy };
+  const names = labels.map(({ x, y, text }) => ({ x, y, text: text[getLang()] }));
+  for (const { text, x, y, w, scale } of placeLabels(names, site, (s) => g.measureText(s).width)) {
+    const h = LABEL_HEIGHT * scale;
+    const top = y - h / 2;
+    g.font = `700 ${1.05 * scale}px ${FONT}`;
     g.fillStyle = 'rgba(30, 38, 34, .45)';
-    g.fillRect(d.x - w / 2 + 0.07, d.y - h / 2 + 0.09, w, h);
+    g.fillRect(x - w / 2 + 0.07, top + 0.09, w, h);
     g.fillStyle = C.plate;
-    g.fillRect(d.x - w / 2, d.y - h / 2, w, h);
+    g.fillRect(x - w / 2, top, w, h);
     g.fillStyle = C.ink;
-    g.fillText(text, d.x, d.y + 0.05);
+    g.fillText(text, x, y + 0.05);
   }
+}
+
+type Shown = 'red' | 'yellow' | 'green' | 'dark';
+/** Half a side of the square around a junction that holds its four lamps, in tiles. */
+const AROUND = 2.45;
+/** Half a side of a lamp picture, in tiles: the glow needs room. */
+const GLOW = 1.4;
+
+/** The four lamps with their glow, painted once. A blur for every lamp in every frame is what makes a canvas slow. */
+function paintLamps(unit: number): Record<Shown, HTMLCanvasElement> {
+  const one = (light: Shown) => {
+    const c = document.createElement('canvas');
+    c.width = c.height = Math.ceil(GLOW * 2 * unit);
+    const g = c.getContext('2d')!;
+    g.scale(unit, unit);
+    g.translate(GLOW, GLOW);
+    g.fillStyle = '#161b19';
+    g.fillRect(-0.24, -0.4, 0.4, 0.8);
+    g.fillStyle = C[light];
+    g.shadowColor = C[light];
+    g.shadowBlur = light === 'dark' ? 0 : unit * 0.55;
+    if (light === 'green') {
+      // An arrow, so the state does not depend on colour alone.
+      g.beginPath();
+      g.moveTo(-0.14, -0.34);
+      g.lineTo(0.5, 0);
+      g.lineTo(-0.14, 0.34);
+      g.fill();
+    } else g.fillRect(-0.14, -0.33, 0.2, 0.66);
+    return c;
+  };
+  return { red: one('red'), yellow: one('yellow'), green: one('green'), dark: one('dark') };
 }

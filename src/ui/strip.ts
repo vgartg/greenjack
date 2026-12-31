@@ -21,7 +21,7 @@ export class Strip {
     this.game = game;
     this.shown = [];
     this.stops = game.needs.map(({ id, axis }) => {
-      const b = h('button', { type: 'button', onclick: () => this.onPick({ tool: 'light', id, axis }) }, h('i', {}), h('span', {}, id));
+      const b = h('button', { type: 'button', 'data-ref': id, onclick: () => this.onPick({ tool: 'light', id, axis }) }, h('i', {}), h('span', {}, id));
       return b;
     });
     this.el.setAttribute('aria-label', t(S.route));

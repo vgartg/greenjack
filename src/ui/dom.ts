@@ -24,13 +24,35 @@ export const RUNNABLE = /^(http:|sniff$|[A-Z]=|(curl|jwt|bus|crc|fuzz|b64|xor) .
 /** A marker ends at `}}`, unless the braces belong to JSON inside the command. */
 export const CODE = /\{\{(.+?)\}\}(?![}'])/;
 
-/** Text with {{code}} in it. Code that can be run goes to the console on click. */
-export function rich(text: string, use: (code: string) => void): (Node | string)[] {
+const PLACE = /(M-\d\d(?::M-\d\d)?|\b[TBPG]\d\b)/;
+/** The whole text is the name of something on the map. */
+export const REF = new RegExp(`^${PLACE.source}$`);
+
+/** Names of junctions, streets and devices light up on the map while the mouse is over them. */
+export const refs = (text: string): (Node | string)[] =>
+  text.split(PLACE).map((part, i) => (i % 2 ? h('span', { class: 'ref', 'data-ref': part }, part) : part));
+
+export interface Uses {
+  /** A command goes to the console. */
+  run(code: string): void;
+  /** Anything else is copied. */
+  copy(text: string, el: HTMLElement): void;
+  titles: { run: string; copy: string };
+}
+
+/** Text with {{code}} in it. Code that can be run goes to the console on click, the rest is copied. */
+export function rich(text: string, use: Uses): (Node | string)[] {
   // Splitting by a group puts every code on an odd place.
-  return text.split(CODE).map((code, i) => {
-    if (i % 2 === 0) return code;
-    if (!RUNNABLE.test(code)) return h('code', {}, code);
+  return text.split(CODE).flatMap((code, i) => {
+    if (i % 2 === 0) return refs(code);
+    const place = /M-\d\d(?!.*M-\d\d)/s.exec(code)?.[0];
+    // The name of a field or a file is no use in the clipboard.
+    if (/^[a-z.-]+$/i.test(code) && !RUNNABLE.test(code)) return h('code', {}, code);
+    if (!RUNNABLE.test(code)) {
+      const b: HTMLElement = h('button', { class: 'copy', type: 'button', title: use.titles.copy, 'data-ref': place, onclick: () => use.copy(code, b) }, code);
+      return b;
+    }
     const line = code.startsWith('http:') ? `curl "${code}"` : code;
-    return h('button', { class: 'code', type: 'button', onclick: () => use(line) }, code);
+    return h('button', { class: 'code', type: 'button', title: use.titles.run, 'data-ref': place, onclick: () => use.run(line) }, code);
   });
 }

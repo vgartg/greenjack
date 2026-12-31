@@ -1,11 +1,11 @@
 import type { Game } from '../game';
 import type { Req } from '../net/http';
-import { common, complete } from '../shell/complete';
+import { common, complete, SLASH } from '../shell/complete';
 import { parseCurl } from '../shell/curl';
-import { run } from '../shell/shell';
+import { latinM, run } from '../shell/shell';
 import { commands, words } from '../shell/words';
 import { answerBody, copyButton } from './answer';
-import { h } from './dom';
+import { h, refs } from './dom';
 import { Field, paint } from './field';
 import { t } from './i18n';
 import { S } from './strings';
@@ -29,7 +29,7 @@ export class Console {
   constructor(private toForm: (req: Req) => void) {
     const { input } = this.field;
     input.addEventListener('keydown', (e) => this.onKey(e));
-    input.addEventListener('input', () => this.choices.replaceChildren());
+    input.addEventListener('input', () => this.offerSlash());
     this.el = h(
       'form',
       {
@@ -67,7 +67,32 @@ export class Console {
   }
 
   print(text: string, kind: 'answer' | 'bad' | 'note' | 'good' | 'echo') {
-    this.add(h('pre', { class: kind }, text));
+    this.add(h('pre', { class: kind }, ...(kind === 'good' ? refs(text) : [text])));
+  }
+
+  /** A slash alone opens the list of commands, more letters narrow it down. */
+  private offerSlash() {
+    const { value } = this.field;
+    const about = { '/help': S.slashHelp, '/route': S.slashRoute, '/cookies': S.slashCookies, '/vars': S.slashVars, '/clear': S.slashClear } as const;
+    const fit = /^\/\w*$/.test(value) ? SLASH.filter((x) => x.startsWith(value)) : [];
+    this.choices.replaceChildren(
+      ...fit.map((x) =>
+        h(
+          'button',
+          {
+            type: 'button',
+            class: 'slash',
+            onclick: () => {
+              this.field.value = x;
+              this.submit();
+              this.field.input.focus();
+            },
+          },
+          h('b', {}, x),
+          h('span', {}, t(about[x as keyof typeof about])),
+        ),
+      ),
+    );
   }
 
   /** Puts a command on the prompt without running it. */
@@ -102,7 +127,7 @@ export class Console {
   }
 
   private exec(line: string) {
-    if (line === 'clear') {
+    if (/^\/?clear$/.test(line)) {
       this.out.replaceChildren();
       return;
     }
@@ -128,7 +153,7 @@ export class Console {
   private requestOf(line: string): Req | null {
     if (!/^curl\s/.test(line) || line.includes('$(')) return null;
     try {
-      return parseCurl(words(line, this.game.vars).slice(1)).req;
+      return parseCurl(words(latinM(line), this.game.vars).slice(1)).req;
     } catch {
       return null;
     }

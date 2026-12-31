@@ -1,6 +1,7 @@
 import type { Game, Sent } from '../game';
 import { makeReq, reason, type Req, type Res } from '../net/http';
 import { parseCurl, toCurl } from '../shell/curl';
+import { latinM } from '../shell/shell';
 import { words } from '../shell/words';
 import { answerBody, copyButton } from './answer';
 import { h } from './dom';
@@ -137,7 +138,7 @@ export class RequestForm {
 
   /** $NAME from the console works in every field. An unknown name stays as it is. */
   private expand = (s: string) =>
-    s.replace(/\$(?:\{(\w+)\}|([A-Za-z_]\w*))/g, (all, a, b) => (Object.hasOwn(this.game.vars, a ?? b) ? this.game.vars[a ?? b] : all));
+    latinM(s).replace(/\$(?:\{(\w+)\}|([A-Za-z_]\w*))/g, (all, a, b) => (Object.hasOwn(this.game.vars, a ?? b) ? this.game.vars[a ?? b] : all));
 
   private submit() {
     this.error = '';

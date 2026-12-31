@@ -14,8 +14,21 @@ export class ApiError extends Error {
   }
 }
 
+/** What the server tells a player about their own account. */
+export interface Profile {
+  name: string;
+  since: string;
+  /** Is there one? A player from GitHub starts without. */
+  password: boolean;
+  github: string | null;
+  sessions: number;
+}
+
 interface Reply {
-  user?: { name: string } | null;
+  user?: Profile | null;
+  /** Is there a way in through GitHub? */
+  github?: boolean;
+  url?: string;
   marks?: Marks;
   recovery?: string;
 }
@@ -50,13 +63,16 @@ const RETRY = 15000;
 export class Account {
   state: State = import.meta.env.VITE_STATIC ? 'none' : 'guest';
   sync: Sync = 'saved';
-  name = '';
+  me: Profile | null = null;
+  github = false;
   private timer = 0;
   private dirty = false;
 
   constructor(
     private progress: Progress,
     private onChange: () => void,
+    /** Back from GitHub: what has come of it. */
+    private onReturn: (result: string) => void,
   ) {
     if (this.state === 'none') return;
     progress.onEarn = () => {
@@ -67,23 +83,31 @@ export class Account {
     addEventListener('pagehide', () => {
       if (this.state === 'in' && this.dirty) void api('PUT', 'marks', { marks: progress.marks }, true).catch(() => {});
     });
-    void this.greet();
+    const back = new URLSearchParams(location.search).get('github');
+    if (back) history.replaceState(null, '', location.pathname);
+    void this.greet(back);
   }
 
-  private async greet() {
+  get name() {
+    return this.me?.name ?? '';
+  }
+
+  private async greet(back: string | null = null) {
     try {
-      const { user, marks } = await api('GET', 'me');
-      if (user) this.enter(user.name, marks);
-      else if (this.progress.owner) this.onChange();
+      const { user, marks, github } = await api('GET', 'me');
+      this.github = !!github;
+      if (user) this.enter(user, marks);
+      else if (this.progress.owner || back) this.onChange();
+      if (back && back !== 'ok') this.onReturn(back);
     } catch {
-      setTimeout(() => void (this.state === 'guest' && this.greet()), RETRY);
+      setTimeout(() => void (this.state === 'guest' && this.greet(back)), RETRY);
     }
   }
 
-  private enter(name: string, raw: unknown) {
+  private enter(me: Profile, raw: unknown) {
     const before = JSON.stringify(cleanMarks(raw));
-    this.progress.adopt(name, cleanMarks(raw));
-    this.name = name;
+    this.progress.adopt(me.name, cleanMarks(raw));
+    this.me = me;
     this.state = 'in';
     if (JSON.stringify(this.progress.marks) !== before) this.later(0);
     this.onChange();
@@ -101,19 +125,19 @@ export class Account {
 
   async login(name: string, password: string) {
     const r = await api('POST', 'login', { name, password, marks: this.carry(name) });
-    this.enter(r.user!.name, r.marks);
+    this.enter(r.user!, r.marks);
   }
 
   /** Returns the recovery code. The server keeps only its hash, so this is the one chance to show it. */
   async register(name: string, password: string): Promise<string> {
     const r = await api('POST', 'register', { name, password, marks: this.carry(name) });
-    this.enter(r.user!.name, r.marks);
+    this.enter(r.user!, r.marks);
     return r.recovery!;
   }
 
   async recover(name: string, code: string, password: string): Promise<string> {
     const r = await api('POST', 'recover', { name, code, password, marks: this.carry(name) });
-    this.enter(r.user!.name, r.marks);
+    this.enter(r.user!, r.marks);
     return r.recovery!;
   }
 
@@ -126,8 +150,47 @@ export class Account {
     this.leave(false);
   }
 
-  async remove(password: string) {
-    await api('POST', 'delete', { password });
+  /** Leaves the page for GitHub. Nothing earned here is lost: it waits in this browser. */
+  async toGithub(link: boolean) {
+    const { url } = await api('POST', 'github/start', { link });
+    // The answer comes from our own server, but the way out leads to one place only.
+    if (!url?.startsWith('https://github.com/login/oauth/authorize?')) throw new ApiError('server');
+    location.assign(url);
+  }
+
+  private learn(me: Profile) {
+    this.me = me;
+    this.onChange();
+  }
+
+  async rename(name: string) {
+    const { user } = await api('POST', 'rename', { name });
+    this.progress.renameOwner(user!.name);
+    this.learn(user!);
+  }
+
+  /** Returns the new recovery code: the old one belonged to the old password. */
+  async setPassword(password: string, old?: string): Promise<string> {
+    const { user, recovery } = await api('POST', 'password', { password, old });
+    this.learn(user!);
+    return recovery!;
+  }
+
+  async newCode(password: string): Promise<string> {
+    return (await api('POST', 'code', { password })).recovery!;
+  }
+
+  async unlink(password: string) {
+    this.learn((await api('POST', 'github/unlink', { password })).user!);
+  }
+
+  async closeOthers() {
+    this.learn((await api('POST', 'others', {})).user!);
+  }
+
+  /** The password, or the name if there is no password. */
+  async remove(proof: { password: string } | { name: string }) {
+    await api('POST', 'delete', proof);
     this.leave(true);
   }
 
@@ -137,7 +200,7 @@ export class Account {
     this.state = 'guest';
     this.sync = 'saved';
     this.dirty = false;
-    this.name = '';
+    this.me = null;
     this.onChange();
   }
 
@@ -163,7 +226,7 @@ export class Account {
       if (e instanceof ApiError && e.code === 'session') {
         // Signed out elsewhere: the marks stay here and wait for the same player.
         this.state = 'guest';
-        this.name = '';
+        this.me = null;
       } else {
         this.sync = 'waiting';
         clearTimeout(this.timer);
