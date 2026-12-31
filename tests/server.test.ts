@@ -1,8 +1,9 @@
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import { createApp } from '../server/app';
+import { createApp, household } from '../server/app';
 import { Limit } from '../server/limits';
-import { MemoryStore, PgStore, type Store } from '../server/store';
+import { isObvious } from '../server/passwords';
+import { MAX_SESSIONS, MemoryStore, PgStore, secured, type Store } from '../server/store';
 import { missions } from '../src/cities';
 import { clean, merge, rankOf, type Mark } from '../src/marks';
 
@@ -35,6 +36,26 @@ test('limit: a sliding window', () => {
   expect([l.hit('a'), l.hit('a'), l.hit('a'), l.hit('b')]).toEqual([0, 0, 10, 0]);
   now = 10001;
   expect(l.hit('a')).toBe(0);
+});
+
+test('limit: IPv6 neighbours count as one household', () => {
+  expect(household('2001:db8:1:2:aaaa::1')).toBe(household('2001:0db8:1:2::ffff'));
+  expect(household('2001:db8:1:2::1')).not.toBe(household('2001:db8:1:3::1'));
+  expect(household('::1')).toBe('0:0:0:0::/64');
+  expect([household('::ffff:10.0.0.1'), household('10.0.0.1'), household('')]).toEqual(['10.0.0.1', '10.0.0.1', '']);
+});
+
+test('passwords: the first ones to be guessed are refused', () => {
+  for (const p of ['password', 'Password123', '12345678', '87654321', '11111111', 'abababab', 'ivan.petrov', 'Ivan.Petrov2024!'])
+    expect(isObvious(p, 'ivan.petrov'), p).toBe(true);
+  for (const p of ['long-enough-1', 'green tram 42 river', 'ivan.petrov likes trams']) expect(isObvious(p, 'ivan.petrov'), p).toBe(false);
+});
+
+test('database: the certificate is always checked outside this computer', () => {
+  expect(secured('postgres://u:p%40@db.example/x?sslmode=no-verify&channel_binding=require')).toBe(
+    'postgres://u:p%40@db.example/x?sslmode=verify-full&channel_binding=require',
+  );
+  expect(secured('postgres://u:p@localhost:5432/x')).toBe('postgres://u:p@localhost:5432/x');
 });
 
 const stores: [string, () => Store][] = [['memory', () => new MemoryStore()]];
@@ -148,6 +169,20 @@ describe.each(stores)('accounts in %s', (_, makeStore) => {
     const form = await fetch(`${base}/api/logout`, { method: 'POST', body: 'a=b', headers: { 'content-type': 'text/plain' } });
     expect(form.status).toBe(200);
     expect((await fetch(`${base}/api/login`, { method: 'POST', body: '{}', headers: { 'content-type': 'text/plain' } })).status).toBe(415);
+  });
+
+  test('strange names are nobody, not an error', async () => {
+    for (const name of ['ab\u0000cd', "x' OR 1=1 --", { $ne: 1 }, null, 'x'.repeat(5000), '__proto__'])
+      expect((await browser()('POST', '/api/login', { name, password: 'long-enough-1' })).status).toBe(401);
+  });
+
+  test('old sessions give way to new ones', async () => {
+    const user = (await store.create('many', `many-${unique}`, 'x', 'y', {}))!;
+    for (let i = 0; i <= MAX_SESSIONS; i++) await store.openSession(`${unique}-${i}`, user.id, 1 + i / 1000);
+    expect(await store.session(`${unique}-0`)).toBe(null);
+    expect(await store.session(`${unique}-${MAX_SESSIONS}`)).not.toBe(null);
+    await store.remove(user.id);
+    expect(await store.session(`${unique}-${MAX_SESSIONS}`)).toBe(null);
   });
 
   test('a foreign page cannot act for the player', async () => {

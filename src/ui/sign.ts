@@ -10,6 +10,7 @@ type Page = 'login' | 'register' | 'recover' | 'delete';
 const ERRORS: Record<string, keyof typeof S> = {
   name: 'errName',
   password: 'errPassword',
+  obvious: 'errObvious',
   taken: 'errTaken',
   login: 'errLogin',
   code: 'errCode',

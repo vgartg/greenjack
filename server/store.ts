@@ -23,6 +23,8 @@ export interface Store {
 }
 
 const DAY = 86400000;
+/** Devices signed in at once. The oldest one gives way. */
+export const MAX_SESSIONS = 20;
 
 /** For development and tests: forgets everything on exit. */
 export class MemoryStore implements Store {
@@ -51,7 +53,10 @@ export class MemoryStore implements Store {
     await this.closeAll(id);
   }
   async openSession(hash: string, id: string, days: number) {
+    this.sessions.delete(hash);
     this.sessions.set(hash, { id, expires: Date.now() + days * DAY });
+    const own = [...this.sessions].filter(([, s]) => s.id === id);
+    for (const [old] of own.slice(0, -MAX_SESSIONS)) this.sessions.delete(old);
   }
   async session(hash: string) {
     const s = this.sessions.get(hash);
@@ -87,13 +92,27 @@ const SCHEMA = `
 
 const COLUMNS = 'users.id::text, name, pass, recovery, marks';
 
+/** Over the internet the database must prove who it is, whatever the address says about encryption. */
+export function secured(url: string): string {
+  const u = new URL(url);
+  if (['localhost', '127.0.0.1', '[::1]'].includes(u.hostname)) return url;
+  u.searchParams.set('sslmode', 'verify-full');
+  return u.href;
+}
+
 export class PgStore implements Store {
   private pool: pg.Pool;
   private ready: Promise<unknown> | null = null;
 
   constructor(url: string) {
     // Idle connections close soon, so a free database can fall asleep.
-    this.pool = new pg.Pool({ connectionString: url, max: 5, idleTimeoutMillis: 20000, connectionTimeoutMillis: 10000 });
+    this.pool = new pg.Pool({
+      connectionString: secured(url),
+      max: 5,
+      idleTimeoutMillis: 20000,
+      connectionTimeoutMillis: 10000,
+      query_timeout: 15000,
+    });
     this.pool.on('error', (e) => console.error('database connection lost:', e.message));
   }
 
@@ -149,6 +168,11 @@ export class PgStore implements Store {
       `INSERT INTO sessions (hash, user_id, expires) VALUES ($1, $2, now() + $3 * interval '1 day')
        ON CONFLICT (hash) DO UPDATE SET expires = excluded.expires`,
       [hash, id, days],
+    );
+    await this.query(
+      `DELETE FROM sessions WHERE user_id = $1 AND hash NOT IN
+       (SELECT hash FROM sessions WHERE user_id = $1 ORDER BY expires DESC LIMIT ${MAX_SESSIONS})`,
+      [id],
     );
   }
   async session(hash: string) {

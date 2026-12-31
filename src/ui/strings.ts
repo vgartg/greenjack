@@ -303,6 +303,7 @@ export const S = s({
   waking: { en: 'The server is waking up, this may take a minute...', ru: 'Сервер просыпается, это может занять минуту...' },
   errName: { en: 'The name needs 3 to 24 letters, digits, dots, dashes or underscores.', ru: 'Имя: от 3 до 24 букв, цифр, точек, дефисов или подчёркиваний.' },
   errPassword: { en: 'The password needs at least 8 characters.', ru: 'Пароль должен быть не короче 8 символов.' },
+  errObvious: { en: 'This password is among the first to be guessed. Pick another one.', ru: 'Этот пароль подбирают одним из первых. Придумай другой.' },
   errTaken: { en: 'This name is taken.', ru: 'Это имя уже занято.' },
   errLogin: { en: 'Wrong name or password.', ru: 'Неверное имя или пароль.' },
   errCode: { en: 'The name and the code do not match.', ru: 'Имя и код не подходят друг к другу.' },

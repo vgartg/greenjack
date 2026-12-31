@@ -1,7 +1,9 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { isIPv6 } from 'node:net';
 import { missions } from '../src/cities';
 import { clean } from '../src/marks';
 import { Limit } from './limits';
+import { isObvious } from './passwords';
 import { Busy, checkPassword, hashPassword, hashRecovery, newRecoveryCode, newToken, sha256 } from './secrets';
 import type { Store, User } from './store';
 
@@ -30,24 +32,45 @@ class Refuse extends Error {
 
 const HEADERS = {
   'content-security-policy':
-    "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self' data:; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self' data:; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types 'none'",
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'no-referrer',
   'cross-origin-opener-policy': 'same-origin',
+  'cross-origin-resource-policy': 'same-origin',
   'permissions-policy': 'camera=(), microphone=(), geolocation=()',
 };
 
 const nameKey = (name: string) => name.normalize('NFKC').toLowerCase();
+const NAME = /^[\p{L}\p{N}_.-]{3,24}$/u;
 
 function readName(v: unknown): string {
   const name = typeof v === 'string' ? v.trim().normalize('NFC') : '';
-  if (!/^[\p{L}\p{N}_.-]{3,24}$/u.test(name)) throw new Refuse(400, 'name');
+  if (!NAME.test(name)) throw new Refuse(400, 'name');
   return name;
 }
 
-function readPassword(v: unknown): string {
+/** The key of an existing name, or '' for a text that cannot be one. Nobody has an empty key. */
+function readKey(v: unknown): string {
+  const name = typeof v === 'string' ? v.trim().normalize('NFC') : '';
+  return NAME.test(name) ? nameKey(name) : '';
+}
+
+function readPassword(v: unknown, name: string): string {
   if (typeof v !== 'string' || v.length < 8 || v.length > 200) throw new Refuse(400, 'password');
+  if (isObvious(v, name)) throw new Refuse(400, 'obvious');
   return v;
+}
+
+/** One home has one IPv4 address, but a whole /64 of IPv6 ones: count those as one. */
+export function household(ip: string): string {
+  const mapped = /^::ffff:([\d.]+)$/i.exec(ip);
+  if (mapped) return mapped[1];
+  if (!isIPv6(ip)) return ip;
+  const [head, tail] = ip.split('%')[0].split('::');
+  const left = head ? head.split(':') : [];
+  const right = tail ? tail.split(':') : [];
+  const all = tail === undefined ? left : [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right];
+  return all.slice(0, 4).map((x) => parseInt(x, 16).toString(16)).join(':') + '::/64';
 }
 
 async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
@@ -83,7 +106,7 @@ export function createApp({ store, production, files }: Options): Server {
   };
   // Cloudflare in front of Render always writes this header itself.
   const address = (req: IncomingMessage) =>
-    (production && String(req.headers['cf-connecting-ip'] ?? '')) || req.socket.remoteAddress || '';
+    household((production && String(req.headers['cf-connecting-ip'] ?? '')) || req.socket.remoteAddress || '');
 
   const cookie = (value: string, days: number) =>
     `${cookieName}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${days * 86400}${production ? '; Secure' : ''}`;
@@ -128,7 +151,7 @@ export function createApp({ store, production, files }: Options): Server {
     'POST /api/register': async (req, res) => {
       const body = await readJson(req);
       const name = readName(body.name);
-      const password = readPassword(body.password);
+      const password = readPassword(body.password, name);
       allow(limits.join, address(req));
       const code = newRecoveryCode();
       const user = await store.create(name, nameKey(name), await hashPassword(password), hashRecovery(code), marksFrom(body.marks));
@@ -138,7 +161,7 @@ export function createApp({ store, production, files }: Options): Server {
     },
     'POST /api/login': async (req, res) => {
       const body = await readJson(req);
-      const key = nameKey(String(body.name ?? '').trim()).slice(0, 100);
+      const key = readKey(body.name);
       const password = String(body.password ?? '').slice(0, 200);
       const who = `${key} ${address(req)}`;
       allow(limits.login, address(req));
@@ -152,8 +175,8 @@ export function createApp({ store, production, files }: Options): Server {
     },
     'POST /api/recover': async (req, res) => {
       const body = await readJson(req);
-      const key = nameKey(String(body.name ?? '').trim()).slice(0, 100);
-      const password = readPassword(body.password);
+      const key = readKey(body.name);
+      const password = readPassword(body.password, key);
       allow(limits.login, address(req));
       allow(limits.account, `${key} ${address(req)}`);
       const user = await store.byKey(key);
@@ -233,5 +256,6 @@ export function createApp({ store, production, files }: Options): Server {
     }
   }
 
-  return createServer((req, res) => void handle(req, res));
+  // Requests are small, so a slow one is broken or hostile.
+  return createServer({ requestTimeout: 20000, headersTimeout: 10000, maxHeaderSize: 16 * 1024 }, (req, res) => void handle(req, res));
 }
