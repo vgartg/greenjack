@@ -12,7 +12,7 @@ const HELP: Text = {
   en: `Requests
   curl [-X METHOD] [-H 'Name: value'] [-d BODY] [-b COOKIE] URL
        -i headers of the answer   -L follow redirects   -u user:pass
-       cookies are kept between requests, see: cookies
+       cookies are kept between requests, see: /cookies
   fuzz 0000..9999 COMMAND        repeat with every number in place of FUZZ
   fuzz a,b,c|@paths|@words COMMAND       the same with words
 
@@ -29,17 +29,19 @@ Radio
   xor "HEX" "HEX"
 
 Shell
-  NAME=value, then $NAME         vars shows all of them
+  NAME=value, then $NAME         /vars shows all of them
   $(command)                     puts the output in place
-  route                          junctions ahead and the green they need
-  clear
+
+This console
+  /route                         junctions ahead and the green they need
+  /cookies   /vars   /clear   /help
 
 Shift+Enter starts a new line, Tab completes, arrows walk the history.
 Everything runs inside this page. Nothing is sent anywhere.`,
   ru: `Запросы
   curl [-X МЕТОД] [-H 'Имя: значение'] [-d ТЕЛО] [-b COOKIE] URL
        -i заголовки ответа   -L идти по редиректам   -u имя:пароль
-       cookie сохраняются между запросами, посмотреть: cookies
+       cookie сохраняются между запросами, посмотреть: /cookies
   fuzz 0000..9999 КОМАНДА        повторить с каждым числом вместо FUZZ
   fuzz a,b,c|@paths|@words КОМАНДА       то же со словами
 
@@ -56,10 +58,12 @@ Everything runs inside this page. Nothing is sent anywhere.`,
   xor "HEX" "HEX"
 
 Шелл
-  ИМЯ=значение, дальше $ИМЯ      vars покажет все
+  ИМЯ=значение, дальше $ИМЯ      /vars покажет все
   $(команда)                     подставить вывод команды
-  route                          перекрёстки на пути и нужный зелёный
-  clear
+
+Сама консоль
+  /route                         перекрёстки на пути и нужный зелёный
+  /cookies   /vars   /clear   /help
 
 Shift+Enter — новая строка, Tab дополняет, стрелки листают историю.
 Всё работает внутри этой страницы. Наружу ничего не уходит.`,
@@ -176,7 +180,18 @@ function bytes(args: string[]): number[] {
 }
 
 /** Runs one line and returns what to print. Throws Error with a readable message. */
+/** A Russian keyboard has a letter that looks just like the M in M-16. */
+export const latinM = (s: string) => s.replace(/\u041c(?=-\d\d)/g, 'M');
+
 export function run(game: Game, line: string, nested = false): string {
+  // Commands of the console itself may start with a slash, as in a chat.
+  const plain = latinM(line).replace(/^\s*\/(?=[a-z])/, '');
+  const out = exec(game, plain, nested);
+  if (!game.quiet) game.note({ sent: plain.trim(), got: out });
+  return out;
+}
+
+function exec(game: Game, line: string, nested: boolean): string {
   if (/^\s*fuzz\b/.test(line)) return fuzz(game, line);
   const sub = (inner: string) => run(game, inner, true).trim();
   const assign = /^\s*([A-Za-z_]\w*)=([\s\S]*)$/.exec(line);
@@ -230,6 +245,6 @@ export function run(game: Game, line: string, nested = false): string {
       if (args[0] !== 'send') throw new Error('usage: bus send HEX');
       return game.sendFrame(bytes(args.slice(1))) ?? t(NO_BUS);
     default:
-      throw new Error(`${cmd}: unknown command, try help`);
+      throw new Error(`${cmd}: unknown command, try /help`);
   }
 }

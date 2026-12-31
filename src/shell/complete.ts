@@ -10,7 +10,9 @@ export interface Completion {
   options: string[];
 }
 
-const COMMANDS = ['curl', 'fuzz', 'jwt', 'b64', 'url', 'crc', 'xor', 'sniff', 'bus send', 'route', 'cookies', 'vars', 'echo', 'help', 'clear'];
+const COMMANDS = ['curl', 'fuzz', 'jwt', 'b64', 'url', 'crc', 'xor', 'sniff', 'bus send', 'echo'];
+/** Commands about the console itself. They work without the slash as well. */
+export const SLASH = ['/help', '/route', '/cookies', '/vars', '/clear'];
 const SECOND: Record<string, string[]> = {
   jwt: ['decode', 'sign', 'crack'],
   b64: ['encode', 'decode'],
@@ -39,6 +41,8 @@ export function complete(text: string, caret: number, known: Known): Completion 
   if (header) return offer(header[1], HEADERS);
   const method = /-X\s+(\w*)$/.exec(line);
   if (method) return offer(method[1], METHODS);
+  const slash = /^\s*(\/\w*)$/.exec(line);
+  if (slash) return offer(slash[1], SLASH);
   const url = /(?:^|[\s"'])(https?:[^\s"']*)$/.exec(line);
   if (url) return offer(url[1], known.urls);
   if (/^\s*curl\s(.*\s)?["']?$/.test(line)) return offer('', known.urls);
