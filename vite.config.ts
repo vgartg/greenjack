@@ -1,8 +1,26 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
+
+/** GitHub Pages cannot send headers, so the static copy carries its policy inside the page. */
+const policy: Plugin = {
+  name: 'policy',
+  apply: 'build',
+  transformIndexHtml: () => [
+    {
+      tag: 'meta',
+      attrs: {
+        'http-equiv': 'content-security-policy',
+        content:
+          "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self' data:; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'",
+      },
+      injectTo: 'head-prepend',
+    },
+  ],
+};
 
 export default defineConfig(({ isSsrBuild }) => ({
   // Relative base, so the build works under /greenjack/ on GitHub Pages too.
   base: './',
+  plugins: [policy],
   build: isSsrBuild ? { outDir: 'build', target: 'node22' } : {},
   server: { proxy: { '/api': 'http://localhost:8787' } },
 }));
