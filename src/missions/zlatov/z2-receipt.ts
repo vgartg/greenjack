@@ -1,3 +1,4 @@
+import { got } from '../steps';
 import { badJson, setPhase } from '../common';
 import { json, notFound, readBody, text } from '../../net/http';
 import { hs256 } from '../../net/jwt';
@@ -32,19 +33,20 @@ export const receipt: Mission = {
     {
       en: 'Where does a program put its log? Walk through the common names with {{fuzz @paths curl http://clock.zlatov.test/FUZZ}}',
       ru: 'Куда программа кладёт журнал? Пройдись по частым именам: {{fuzz @paths curl http://clock.zlatov.test/FUZZ}}',
+      done: got(/x-signature: /),
     },
     {
       en: '{{http://clock.zlatov.test/app.log}} keeps a whole order with its signature. The key is not there, but what exactly was signed? Change the body and see whether anybody notices.',
       ru: '{{http://clock.zlatov.test/app.log}} хранит целый приказ вместе с подписью. Ключа там нет, но что именно подписано? Поменяй тело и посмотри, заметит ли кто-нибудь.',
     },
     {
-      en: `{{curl -H "X-Stamp: ${STAMP}" -H "X-Signature: ${sign(STAMP)}" -d '{"signal":"J01","phase":"NS"}' http://clock.zlatov.test/orders}}`,
-      ru: `{{curl -H "X-Stamp: ${STAMP}" -H "X-Signature: ${sign(STAMP)}" -d '{"signal":"J01","phase":"NS"}' http://clock.zlatov.test/orders}}`,
+      en: `{{curl -H "X-Stamp: ${STAMP}" -H "X-Signature: ${sign(STAMP)}" -d '{"signal":"M-01","phase":"NS"}' http://clock.zlatov.test/orders}}`,
+      ru: `{{curl -H "X-Stamp: ${STAMP}" -H "X-Signature: ${sign(STAMP)}" -d '{"signal":"M-01","phase":"NS"}' http://clock.zlatov.test/orders}}`,
     },
   ],
-  route: ['N0', 'J01', 'J07', 'J08', 'J09', 'J10', 'J11', 'J17', 'J23', 'J29', 'S4'],
+  route: ['N0', 'M-01', 'M-07', 'M-08', 'M-09', 'M-10', 'M-11', 'M-17', 'M-23', 'M-29', 'S4'],
   from: { kind: 'bank', name: { en: 'Trust Bank', ru: 'Траст-банк' } },
-  via: [{ after: 'J10', place: { kind: 'hotel', name: { en: 'The driver', ru: 'Водитель' } } }],
+  via: [{ after: 'M-10', place: { kind: 'hotel', name: { en: 'The driver', ru: 'Водитель' } } }],
   to: { kind: 'scrapyard', name: { en: 'Scrapyard', ru: 'Автосвалка' } },
   seed: 5,
   chase: {
@@ -97,13 +99,13 @@ export const receipt: Mission = {
 21:04 -> POST /orders
       x-stamp: ${STAMP}
       x-signature: ${sign(STAMP)}
-      {"signal":"J30","phase":"EW"}
+      {"signal":"M-30","phase":"EW"}
 21:04 <- 200
 21:05 bell rung`,
           );
         }
         if (req.path !== '/orders') return notFound();
-        if (req.method !== 'POST') return json(405, { error: 'use POST {"signal": "J01", "phase": "NS" | "EW"}' });
+        if (req.method !== 'POST') return json(405, { error: 'use POST {"signal": "M-01", "phase": "NS" | "EW"}' });
         const { 'x-stamp': stamp, 'x-signature': signature } = req.headers;
         if (!stamp || !signature) return json(401, { error: 'need X-Stamp and X-Signature' });
         if (signature !== sign(stamp)) return json(401, { error: 'signature does not fit the stamp' });

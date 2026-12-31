@@ -1,3 +1,4 @@
+import { got } from '../steps';
 import { bearer, badJson, order, setPhase } from '../common';
 import { json, notFound, readBody, text } from '../../net/http';
 import type { Mission } from '../types';
@@ -13,9 +14,9 @@ export const threeWays: Mission = {
     ru: 'Плавучее казино недосчиталось миллиона. Сегодня тебе могут помочь три городские службы, и у каждой своя дыра. Хватит и одной. Потом вернись и попробуй остальные: каждый найденный путь отмечается.',
   },
   known: [
-    { en: 'Lights: {{http://lights.zaton.test/v2/signals/J08}}', ru: 'Светофоры: {{http://lights.zaton.test/v2/signals/J08}}' },
+    { en: 'Lights: {{http://lights.zaton.test/v2/signals/M-08}}', ru: 'Светофоры: {{http://lights.zaton.test/v2/signals/M-08}}' },
     { en: 'Bridges: {{http://river.zaton.test/}}', ru: 'Мосты: {{http://river.zaton.test/}}' },
-    { en: 'Rubbish: {{http://trucks.zaton.test/order?street=J14-J15}}', ru: 'Мусор: {{http://trucks.zaton.test/order?street=J14-J15}}' },
+    { en: 'Rubbish: {{http://trucks.zaton.test/order?street=M-14:M-15}}', ru: 'Мусор: {{http://trucks.zaton.test/order?street=M-14:M-15}}' },
   ],
   hints: [],
   ways: [
@@ -25,14 +26,14 @@ export const threeWays: Mission = {
       tools: ['light'],
       weakness: { name: { en: 'Old API version left running', ru: 'Забытая старая версия API' }, cwe: 1059 },
       hints: [
-        { en: 'The address says v2. What was there before?', ru: 'В адресе написано v2. А что было до неё?' },
+        { en: 'The address says v2. What was there before?', ru: 'В адресе написано v2. А что было до неё?', done: got(/"api": "v1"/) },
         {
-          en: '{{http://lights.zaton.test/v1/signals/J08}} still answers, and it was written before anybody thought of keys.',
-          ru: '{{http://lights.zaton.test/v1/signals/J08}} всё ещё отвечает, а писали её, когда о ключах никто не думал.',
+          en: '{{http://lights.zaton.test/v1/signals/M-08}} still answers, and it was written before anybody thought of keys.',
+          ru: '{{http://lights.zaton.test/v1/signals/M-08}} всё ещё отвечает, а писали её, когда о ключах никто не думал.',
         },
         {
-          en: `{{curl -X PUT -d '{"phase":"EW"}' http://lights.zaton.test/v1/signals/J08}}`,
-          ru: `{{curl -X PUT -d '{"phase":"EW"}' http://lights.zaton.test/v1/signals/J08}}`,
+          en: `{{curl -X PUT -d '{"phase":"EW"}' http://lights.zaton.test/v1/signals/M-08}}`,
+          ru: `{{curl -X PUT -d '{"phase":"EW"}' http://lights.zaton.test/v1/signals/M-08}}`,
         },
       ],
     },
@@ -45,6 +46,7 @@ export const threeWays: Mission = {
         {
           en: 'The proxy closes one path and lets the rest through. The server behind it writes something about itself on the front page.',
           ru: 'Прокси закрывает один путь, а остальные пропускает. Сервер за ним кое-что пишет о себе на первой странице.',
+          done: got(/X-Original-URL honoured/),
         },
         {
           en: 'The server takes the real path from the header {{X-Original-URL}} if there is one. The proxy never looks at it.',
@@ -69,20 +71,21 @@ export const threeWays: Mission = {
         {
           en: 'Add {{&debug=1}} to the address and read the whole answer.',
           ru: 'Допиши к адресу {{&debug=1}} и прочитай ответ целиком.',
+          done: got(new RegExp(KEY)),
         },
         {
-          en: `{{curl -X POST -H "Authorization: Bearer ${KEY}" "http://trucks.zaton.test/order?street=J14-J15"}}`,
-          ru: `{{curl -X POST -H "Authorization: Bearer ${KEY}" "http://trucks.zaton.test/order?street=J14-J15"}}`,
+          en: `{{curl -X POST -H "Authorization: Bearer ${KEY}" "http://trucks.zaton.test/order?street=M-14:M-15"}}`,
+          ru: `{{curl -X POST -H "Authorization: Bearer ${KEY}" "http://trucks.zaton.test/order?street=M-14:M-15"}}`,
         },
       ],
     },
   ],
-  route: ['N0', 'J01', 'J07', 'J08', 'J14', 'J15', 'J16', 'J22', 'J23', 'J29', 'S4'],
+  route: ['N0', 'M-01', 'M-07', 'M-08', 'M-14', 'M-15', 'M-16', 'M-22', 'M-23', 'M-29', 'S4'],
   from: { kind: 'hotel', name: { en: 'Casino', ru: 'Казино' } },
   to: { kind: 'garage', name: { en: 'Garage', ru: 'Гараж' } },
   seed: 26,
   chase: { patrols: [{ gate: 'N5', after: 2 }, { gate: 'W3', after: 5 }] },
-  gear: { bridges: [{ id: 'B1', street: 'J08-J14' }, { id: 'B2', street: 'J10-J16' }], trucks: 3 },
+  gear: { bridges: [{ id: 'B1', street: 'M-08:M-14' }, { id: 'B2', street: 'M-10:M-16' }], trucks: 3 },
   lesson: {
     en: 'A city, like a company, is as strong as its most forgotten service. Before you dig deep in one place, walk round the whole building: old versions, debug switches and odd headers cost a minute each.',
     ru: 'Город, как и любая компания, защищён настолько, насколько защищена самая забытая из его служб. Прежде чем копать в одном месте, обойди всё здание: старые версии, отладка и странные заголовки — это по минуте на каждую.',
@@ -115,7 +118,7 @@ block if request contains "debug" or "X-Original-URL"`,
   create: () => ({
     hosts: {
       'lights.zaton.test': (req, ctx) => {
-        const m = /^\/v([12])\/signals\/(J\d\d)$/.exec(req.path);
+        const m = /^\/v([12])\/signals\/(M-\d\d)$/.exec(req.path);
         if (!m) return notFound();
         if (m[1] === '2') return json(401, { error: 'X-Api-Key is missing', api: 'v2, since March' });
         if (!ctx.has(m[2])) return json(404, { error: `no signal ${m[2]}` });
@@ -132,7 +135,7 @@ block if request contains "debug" or "X-Original-URL"`,
         return order(ctx, 'bridge', req.query.bridge ?? '');
       },
       'trucks.zaton.test': (req, ctx) => {
-        if (req.path === '/') return text(200, 'Rubbish trucks.\nPOST /order?street=J14-J15');
+        if (req.path === '/') return text(200, 'Rubbish trucks.\nPOST /order?street=M-14:M-15');
         if (req.path !== '/order') return notFound();
         if (bearer(req.headers.authorization) !== KEY) {
           if (!('debug' in req.query)) return json(401, { error: 'no valid key' });

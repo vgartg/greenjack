@@ -55,6 +55,22 @@ export class Traffic {
     this.index();
   }
 
+  /** The same cars with the same future, for looking ahead. Only for cars that are not steered from outside. */
+  copy(signals: Map<string, Signal>): Traffic {
+    const twin = new Map(this.cars.map((c) => [c, { ...c, plan: c.plan && [...c.plan] }]));
+    const copy: Traffic = Object.assign(Object.create(Traffic.prototype), this);
+    copy.cars = [...twin.values()];
+    copy.signals = signals;
+    copy.rnd = this.rnd.fork();
+    copy.avoided = new Set(this.avoided);
+    copy.flooded = new Set(this.flooded);
+    copy.barriers = new Map(this.barriers);
+    copy.dark = new Set(this.dark);
+    copy.turns = new Map([...this.turns].flatMap(([id, c]) => (twin.has(c) ? [[id, twin.get(c)!]] : [])));
+    copy.onLane = new Map();
+    return copy;
+  }
+
   addPlanned(route: Lane[], s = 0): Car {
     const car: Car = {
       lane: route[0],

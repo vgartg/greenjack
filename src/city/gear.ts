@@ -77,8 +77,8 @@ export function toolsOf({ gear, ways }: { gear?: Gear; ways?: { tools: Tool[] }[
   return out;
 }
 
-/** Splits `J04-J05`. */
-export const ends = (street: string): [string, string] => street.split('-') as [string, string];
+/** Splits `M-04:M-05`. */
+export const ends = (street: string): [string, string] => street.split(':') as [string, string];
 
 export function findLane({ map }: Site, street: string): Lane {
   const [a, b] = ends(street);
@@ -91,7 +91,7 @@ export function findLane({ map }: Site, street: string): Lane {
 export function placeBridge(site: Site, { id, street }: { id: string; street: string }): Bridge {
   const [a, b] = ends(street);
   const lane = findLane(site, street);
-  const back = findLane(site, `${b}-${a}`);
+  const back = findLane(site, `${b}:${a}`);
   const wet = site.look.areas.filter((z) => z.kind === 'water');
   const over: number[] = [];
   for (let s = 0; s <= lane.len; s += 0.1) {

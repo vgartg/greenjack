@@ -1,8 +1,9 @@
 import type { Site } from './cities/types';
 import type { Axis, CityMap } from './city/map';
-import { findLane, placeBridge, placeSign, type Tool } from './city/gear';
+import { findLane, placeBridge, placeSign, toolsOf, type Tool } from './city/gear';
 import { plots, type Placed } from './city/places';
 import { World, type Devices, type Run } from './city/world';
+import { Steps, type Act } from './missions/steps';
 import type { Backend, Ctx, Mission } from './missions/types';
 import type { Req, Res } from './net/http';
 
@@ -14,6 +15,8 @@ type Template =
 export interface Events {
   /** The player has made something obey for the first time. */
   access(tool: Tool, id: string): void;
+  /** The player has switched a junction that is theirs anyway. */
+  own(id: string): void;
   runEnd(run: Run): void;
   /** A click on the map was repeated as a request. */
   replay(what: string, answer: string): void;
@@ -40,6 +43,10 @@ export class Game {
   /** While a tool sends thousands of requests, the history stays readable. */
   quiet = false;
   private templates: Partial<Record<Tool, Template>> = {};
+  /** The same for junctions the player controls by right. It opens nothing else. */
+  private mine: Template | null = null;
+  /** What is already behind the player, per way or under '' if there is only one. */
+  private steps: Map<string, Steps>;
   private backend: Backend;
   private forced: { tool: Tool; id: string } | null = null;
   private ctx: Ctx;
@@ -67,6 +74,9 @@ export class Game {
     this.world.onRunEnd = (run) => this.events.runEnd?.(run);
     this.needs = map.routeNeeds(mission.route);
     this.backend = mission.create();
+    this.steps = new Map(
+      mission.ways?.map((w) => [w.id, new Steps(w.hints, w.tools)]) ?? [['', new Steps(mission.hints, toolsOf(mission))]],
+    );
     this.ctx = {
       force: (id, axis) => {
         if (!this.world.force(id, axis)) return false;
@@ -86,8 +96,9 @@ export class Game {
   request(req: Req): Res | null {
     const res = this.send(req);
     if (!this.quiet) this.history = [{ req, status: res?.status ?? 0 }, ...this.history].slice(0, HISTORY);
+    this.note({ sent: written(req), got: res ? `HTTP ${res.status}\n${lines(res.headers)}\n\n${res.body}` : '', unseen: this.quiet });
     const hit = this.takeForced();
-    if (hit && this.counts(hit.id)) this.gain({ kind: 'http', req, id: hit.id }, hit);
+    if (hit) this.gain({ kind: 'http', req, id: hit.id }, hit);
     return res;
   }
 
@@ -100,8 +111,18 @@ export class Game {
     if (!bus) return null;
     const answer = bus.send(frame, this.ctx);
     const hit = this.takeForced();
-    if (hit && this.counts(hit.id)) this.gain({ kind: 'bus', frame }, hit);
+    if (hit) this.gain({ kind: 'bus', frame }, hit);
     return answer;
+  }
+
+  /** Everything the player does comes past here, whether it was typed or sent from the form. */
+  note(act: Act) {
+    for (const s of this.steps.values()) s.note(act);
+  }
+
+  /** For each hint: does the player know this already? */
+  passed(way = ''): boolean[] {
+    return this.steps.get(way)?.passed(this.owns) ?? [];
   }
 
   /** Anything at all under control? */
@@ -109,14 +130,24 @@ export class Game {
     return Object.keys(this.templates).length > 0;
   }
 
+  /** Did the player bring the car home, or was it luck? */
+  get earned() {
+    return this.access && this.world.used.size > 0;
+  }
+
   owns = (tool: Tool) => !!this.templates[tool];
+
+  /** Would a click on this very thing do something? */
+  obeys = (tool: Tool, id: string) => this.owns(tool) || (!!this.mine && tool === 'light' && this.isOwn(id));
+
+  isOwn = (id: string) => !!this.mission.own?.includes(id);
 
   /** Repeats the working command for another junction. False if there is none yet. */
   aim = (id: string, axis: Axis): boolean => this.fire('light', id, axis) !== 'locked';
 
   /** The same for any device. The axis only matters to lights. */
   fire(tool: Tool, id: string, axis: Axis = 'NS'): 'locked' | 'busy' | 'done' {
-    const tpl = this.templates[tool];
+    const tpl = this.templates[tool] ?? (this.obeys(tool, id) ? this.mine : null);
     if (!tpl) return 'locked';
     if (tpl.kind === 'bus') {
       const bus = this.backend.bus!;
@@ -147,16 +178,21 @@ export class Game {
     return hit;
   }
 
-  private counts(id: string) {
-    return !this.mission.own?.includes(id);
-  }
-
   private gain(template: Template, { tool, id }: { tool: Tool; id: string }) {
+    if (tool === 'light' && this.isOwn(id)) {
+      const first = !this.mine && !this.owns('light');
+      this.mine = template;
+      if (first) this.events.own?.(id);
+      return;
+    }
     const first = !this.templates[tool];
     this.templates[tool] = template;
     if (first) this.events.access?.(tool, id);
   }
 }
+
+const lines = (headers: Record<string, string>) => Object.entries(headers).map(([k, v]) => `${k}: ${v}`).join('\n');
+const written = ({ method, host, target, headers, body }: Req) => `${method} ${host}${target}\n${lines(headers)}\n\n${body}`;
 
 function retarget(req: Req, from: string, to: string, axis: Axis | null): Req {
   // Headers stay as they are: a token may well contain the letters NS.

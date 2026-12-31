@@ -92,16 +92,16 @@ describe('devices', () => {
   test('truck: stands on its side of the street, leaves, and may be ordered again', () => {
     const g = play(byId('rubbish'));
     const { world } = g;
-    expect(world.act('truck', 'J14-J20')).toBe('done');
-    expect(world.act('truck', 'J14-J20')).toBe('busy');
-    expect(world.act('truck', 'J14-J99')).toBe('none');
+    expect(world.act('truck', 'M-14:M-20')).toBe('done');
+    expect(world.act('truck', 'M-14:M-20')).toBe('busy');
+    expect(world.act('truck', 'M-14:M-99')).toBe('none');
     expect(world.act('truck', 'constructor')).toBe('none');
     let stood = 0;
     wait(g, 110, () => {
       const [t] = world.trucks;
       if (t?.left) {
         stood += DT;
-        expect(t.car.lane.key).toBe('J14>J20');
+        expect(t.car.lane.key).toBe('M-14>M-20');
       }
     });
     expect(stood).toBeGreaterThan(LASTS.truck - 1);
@@ -110,7 +110,7 @@ describe('devices', () => {
 
   test('board: the street empties', () => {
     const g = play(byId('boards'));
-    const count = () => g.world.traffic.cars.filter((c) => c.lane.key === 'J14>J15' && !c.inTurn).length;
+    const count = () => g.world.traffic.cars.filter((c) => c.lane.key === 'M-14>M-15' && !c.inTurn).length;
     let before = 0;
     wait(g, 30, () => (before += count()));
     g.world.act('sign', 'T1');
@@ -132,10 +132,10 @@ describe('devices', () => {
     const { world } = g;
     world.launch();
     wait(g, 9);
-    expect(world.act('radio', 'J30')).toBe('done');
-    expect(world.act('radio', 'J01')).toBe('busy');
+    expect(world.act('radio', 'M-30')).toBe('done');
+    expect(world.act('radio', 'M-01')).toBe('busy');
     wait(g, LASTS.radio + 1);
-    expect(world.act('radio', 'J01')).toBe('busy');
+    expect(world.act('radio', 'M-01')).toBe('busy');
   });
 
   test('garage: a patrol close behind sees where the car goes', () => {
@@ -176,8 +176,8 @@ describe('zaton: the front door stays shut', () => {
   };
   test.each([
     ['boards', `curl -d '{"text":"HELLO"}' http://boards.zaton.test/api/boards/T1`, 'drive on'],
-    ['dispatch', 'curl -d "unit=car-12&at=J05" http://radio.zaton.test/report', '403'],
-    ['dispatch', 'curl -d "unit=citizen&at=J05" http://radio.zaton.test/report', 'archive'],
+    ['dispatch', 'curl -d "unit=car-12&at=M-05" http://radio.zaton.test/report', '403'],
+    ['dispatch', 'curl -d "unit=citizen&at=M-05" http://radio.zaton.test/report', 'archive'],
     ['crossing', 'curl -d "pass=ZT-0417" http://harbour.zaton.test/bridges/B2/raise', 'fits under'],
     ['crossing', 'curl -d "pass=ZT-0415" http://harbour.zaton.test/bridges/B2/raise', 'left the harbour'],
     ['crossing', 'curl -d "pass=ZT-0999" http://harbour.zaton.test/bridges/B2/raise', 'no such pass'],
@@ -189,13 +189,13 @@ describe('zaton: the front door stays shut', () => {
     ['doors', `curl -d '{"code":"true"}' http://doors.zaton.test/doors/G1/open`, 'wrong code'],
     ['doors', `curl -d '{"code":1}' http://doors.zaton.test/doors/G1/open`, 'wrong code'],
     ['factory', 'curl -d "pin=58213" http://bridge-3.zaton.test/run', 'wrong PIN'],
-    ['shift', 'curl -X POST http://duty.zaton.test/radio/J05', '401'],
+    ['shift', 'curl -X POST http://duty.zaton.test/radio/M-05', '401'],
     ['choices', 'curl -X POST http://river.zaton.test/raise?bridge=B1', '403'],
-    ['choices', 'curl -X POST "http://trucks.zaton.test/order?street=J14-J15"', 'no valid key'],
-    ['choices', `curl -X PUT -d '{"phase":"EW"}' http://lights.zaton.test/v2/signals/J08`, '401'],
+    ['choices', 'curl -X POST "http://trucks.zaton.test/order?street=M-14:M-15"', 'no valid key'],
+    ['choices', `curl -X PUT -d '{"phase":"EW"}' http://lights.zaton.test/v2/signals/M-08`, '401'],
     ['everything', 'curl -d "feeder=P9" http://hub.zaton.test/grid/off', 'a stall'],
-    ['everything', 'curl -d "phase=NS" http://hub.zaton.test/lights/J10', 'not the control room'],
-    ['everything', `curl -d '{"street":"J14-J15"}' http://hub.zaton.test/trucks`, 'pay'],
+    ['everything', 'curl -d "phase=NS" http://hub.zaton.test/lights/M-10', 'not the control room'],
+    ['everything', `curl -d '{"street":"M-14:M-15"}' http://hub.zaton.test/trucks`, 'pay'],
     ['everything', 'curl -d "code=48" http://hub.zaton.test/doors/G1', '"right_from_the_left": 2'],
   ])('%s: %s', (id, line, expected) => {
     const [out, access] = ask(id, line);

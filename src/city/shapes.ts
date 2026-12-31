@@ -20,6 +20,15 @@ export function smooth(points: Point[], steps = 8): Point[] {
   return out;
 }
 
+/** The same line further to its left (or right, if negative). */
+export const beside = (line: Point[], off: number): Point[] =>
+  line.map(([x, y], i) => {
+    const [ax, ay] = line[Math.max(0, i - 1)];
+    const [bx, by] = line[Math.min(line.length - 1, i + 1)];
+    const len = Math.hypot(bx - ax, by - ay) || 1;
+    return [x + ((by - ay) / len) * off, y - ((bx - ax) / len) * off];
+  });
+
 /** A band of even width along a line: a river or a canal. */
 export function ribbon(line: Point[], width: number): Point[] {
   const left: Point[] = [];

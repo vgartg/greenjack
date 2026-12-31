@@ -1,3 +1,4 @@
+import { got } from '../steps';
 import { bearer, setPhase } from '../common';
 import { cookies, json, notFound, readBody, text } from '../../net/http';
 import type { Mission } from '../types';
@@ -36,17 +37,29 @@ export const reset: Mission = {
     {
       en: 'Tickets are numbered. Somebody who runs the lights has surely complained about something too: {{119}}, {{117}}, {{116}}...',
       ru: 'Заявки пронумерованы. Тот, кто управляет светофорами, наверняка тоже на что-нибудь жаловался: {{119}}, {{117}}, {{116}}...',
+      done: got(/"signals, operator"/),
     },
     {
       en: 'Ask for a code for yourself twice and compare the two messages. Then ask for one for the operator. You will not see it, but do you need to?',
       ru: 'Запроси код для себя дважды и сравни два сообщения. Потом запроси код для оператора. Ты его не увидишь, но нужно ли?',
+      done: got(/Your code: \d+[^]*Your code: \d+/),
     },
     {
-      en: `Each code is ${STEP} more than the last. After your own code N: {{curl -d "login=l.flint" http://login.kremen.test/forgot}} , {{curl -d "login=l.flint&code=N+${STEP}&pass=new" http://login.kremen.test/reset}} , {{curl -d "login=l.flint&pass=new" http://login.kremen.test/login}} , {{curl -d "signal=J26&phase=NS" http://login.kremen.test/phase}}`,
-      ru: `Каждый код больше прошлого на ${STEP}. После своего кода N: {{curl -d "login=l.flint" http://login.kremen.test/forgot}} , {{curl -d "login=l.flint&code=N+${STEP}&pass=new" http://login.kremen.test/reset}} , {{curl -d "login=l.flint&pass=new" http://login.kremen.test/login}} , {{curl -d "signal=J26&phase=NS" http://login.kremen.test/phase}}`,
+      en: `Each code is ${STEP} more than the last. After your own code N: {{curl -d "login=l.flint" http://login.kremen.test/forgot}} , {{curl -d "login=l.flint&code=N+${STEP}&pass=new" http://login.kremen.test/reset}}`,
+      ru: `Каждый код больше прошлого на ${STEP}. После своего кода N: {{curl -d "login=l.flint" http://login.kremen.test/forgot}} , {{curl -d "login=l.flint&code=N+${STEP}&pass=new" http://login.kremen.test/reset}}`,
+      done: got(/Password changed/),
+    },
+    {
+      en: '{{curl -d "login=l.flint&pass=new" http://login.kremen.test/login}}',
+      ru: '{{curl -d "login=l.flint&pass=new" http://login.kremen.test/login}}',
+      done: got(/Your role: operator/),
+    },
+    {
+      en: '{{curl -d "signal=M-26&phase=NS" http://login.kremen.test/phase}}',
+      ru: '{{curl -d "signal=M-26&phase=NS" http://login.kremen.test/phase}}',
     },
   ],
-  route: ['S1', 'J26', 'J20', 'J14', 'J08', 'J02', 'J03', 'J04', 'J05', 'J06', 'E0'],
+  route: ['S1', 'M-26', 'M-20', 'M-14', 'M-08', 'M-02', 'M-03', 'M-04', 'M-05', 'M-06', 'E0'],
   from: { kind: 'garage', name: { en: 'Repair office', ru: 'Ремконтора' } },
   to: { kind: 'office', name: { en: 'Head office', ru: 'Контора' } },
   seed: 1,

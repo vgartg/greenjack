@@ -1,3 +1,4 @@
+import { got } from '../steps';
 import { order } from '../common';
 import { json, notFound, readBody, text } from '../../net/http';
 import type { Mission } from '../types';
@@ -22,6 +23,7 @@ export const blackout: Mission = {
     {
       en: 'A breaker trips when something is wrong with the load. You cannot take too much: large orders are refused. What other wrong amounts are there?',
       ru: 'Автомат выбивает, когда с нагрузкой что-то не так. Взять слишком много не дадут. А какие ещё бывают неправильные количества?',
+      done: got(/not more than 20/),
     },
     {
       en: 'The check says “not more than 20”. A number below zero is certainly not more than 20.',
@@ -32,12 +34,12 @@ export const blackout: Mission = {
       ru: '{{curl -d "kw=-900" http://grid.zaton.test/feeders/P1/reserve}}',
     },
   ],
-  route: ['N5', 'J06', 'J05', 'J04', 'J10', 'J16', 'J15', 'J21', 'J20', 'J26', 'S1'],
+  route: ['N5', 'M-06', 'M-05', 'M-04', 'M-10', 'M-16', 'M-15', 'M-21', 'M-20', 'M-26', 'S1'],
   from: { kind: 'museum', name: { en: 'Museum', ru: 'Музей' } },
   to: { kind: 'depot', name: { en: 'Removals', ru: 'Грузоперевозки' } },
   seed: 36,
   chase: { patrols: [{ gate: 'S1', after: 3 }, { gate: 'E2', after: 5 }, { gate: 'N0', after: 7 }] },
-  gear: { power: { id: 'P1', street: 'J11-J10', feeds: ['J04', 'J05', 'J06', 'J10', 'J11', 'J12'] } },
+  gear: { power: { id: 'P1', street: 'M-11:M-10', feeds: ['M-04', 'M-05', 'M-06', 'M-10', 'M-11', 'M-12'] } },
   lesson: {
     en: 'Everybody checks the upper limit and forgets the lower one. Put a minus in front of every amount you may enter: pieces in a basket, points, refunds, transfers. Zero, fractions and very large numbers are worth a try as well.',
     ru: 'Верхнюю границу проверяют все, про нижнюю забывают. Ставь минус перед каждым количеством, которое можно ввести: штуки в корзине, баллы, возвраты, переводы. Ноль, дроби и огромные числа тоже стоит попробовать.',

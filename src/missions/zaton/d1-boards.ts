@@ -1,3 +1,4 @@
+import { got } from '../steps';
 import { badJson, order } from '../common';
 import { html, json, notFound, readBody, text } from '../../net/http';
 import type { Mission } from '../types';
@@ -22,6 +23,7 @@ export const boards: Mission = {
     {
       en: 'The page has no button for you. How does the page know who you are? Look at the script it loads.',
       ru: 'Кнопки для тебя на странице нет. А откуда страница знает, кто ты? Посмотри на скрипт, который она загружает.',
+      done: got(/'\/api\/boards\/'/),
     },
     {
       en: '{{http://boards.zaton.test/static/boards.js}} hides the button and names the address behind it. Does the server ask who is calling?',
@@ -32,12 +34,12 @@ export const boards: Mission = {
       ru: `{{curl -d '{"text":"CLOSED"}' http://boards.zaton.test/api/boards/T1}}`,
     },
   ],
-  route: ['W1', 'J07', 'J08', 'J14', 'J15', 'J21', 'J27', 'S2'],
+  route: ['W1', 'M-07', 'M-08', 'M-14', 'M-15', 'M-21', 'M-27', 'S2'],
   from: { kind: 'warehouse', name: { en: 'Boat store', ru: 'Лодочный склад' } },
   to: { kind: 'market', name: { en: 'Market', ru: 'Рынок' } },
   seed: 11,
   limit: 60,
-  gear: { signs: [{ id: 'T1', street: 'J14-J15' }], flood: 'J14-J15' },
+  gear: { signs: [{ id: 'T1', street: 'M-14:M-15' }], flood: 'M-14:M-15' },
   lesson: {
     en: 'A hidden button is not a lock. Everything a page can do is written in its scripts, and anybody can read them. Collect the addresses from the JavaScript and try each one without the page.',
     ru: 'Спрятанная кнопка — не замок. Всё, что умеет страница, написано в её скриптах, и прочитать их может каждый. Собери адреса из JavaScript и попробуй каждый без страницы.',
@@ -81,7 +83,7 @@ terser boards.js --mangle --toplevel`,
           return html(
             200,
             `<h1>Road boards of Zaton</h1>
-<p>T1, J14 to J15: ALL TRAFFIC THIS WAY</p>
+<p>T1, M-14 to M-15: ALL TRAFFIC THIS WAY</p>
 <p id="edit">You are a visitor. Editors see a button here.</p>
 <script src="/static/boards.js"></script>`,
           );

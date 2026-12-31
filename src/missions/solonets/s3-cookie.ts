@@ -1,3 +1,4 @@
+import { got } from '../steps';
 import { setPhase } from '../common';
 import { b64decode, b64encode } from '../../net/b64';
 import { cookies, json, notFound, readBody, text } from '../../net/http';
@@ -13,23 +14,24 @@ export const cookie: Mission = {
   },
   known: [
     { en: 'Terminal: {{curl -i http://terminal.solonets.test/}}', ru: 'Терминал: {{curl -i http://terminal.solonets.test/}}' },
-    { en: 'Switching: POST /phase, body signal=J07&phase=NS', ru: 'Переключение: POST /phase, тело signal=J07&phase=NS' },
+    { en: 'Switching: POST /phase, body signal=M-07&phase=NS', ru: 'Переключение: POST /phase, тело signal=M-07&phase=NS' },
   ],
   hints: [
     {
       en: 'Look at the answer headers: {{set-cookie}}. A long string of letters and digits is not always a cipher. Try {{b64 decode}}',
       ru: 'Посмотри на заголовки ответа: {{set-cookie}}. Длинная строка букв и цифр — ещё не шифр. Попробуй {{b64 decode}}',
+      done: got(/"level":\s*1/),
     },
     {
       en: 'The note says level 1, the refusal asks for 5. Write yourself a new note and send it with {{-b seat=...}}',
       ru: 'В записке уровень 1, а в отказе просят 5. Напиши себе новую записку и отправь её через {{-b seat=...}}',
     },
     {
-      en: `{{curl -b "seat=$(b64 encode '{"name":"guest","level":5}')" -d "signal=J07&phase=EW" http://terminal.solonets.test/phase}}`,
-      ru: `{{curl -b "seat=$(b64 encode '{"name":"guest","level":5}')" -d "signal=J07&phase=EW" http://terminal.solonets.test/phase}}`,
+      en: `{{curl -b "seat=$(b64 encode '{"name":"guest","level":5}')" -d "signal=M-07&phase=EW" http://terminal.solonets.test/phase}}`,
+      ru: `{{curl -b "seat=$(b64 encode '{"name":"guest","level":5}')" -d "signal=M-07&phase=EW" http://terminal.solonets.test/phase}}`,
     },
   ],
-  route: ['E0', 'J07', 'J14', 'J13', 'J12', 'J11', 'J18', 'J25', 'J24', 'J23', 'J22', 'W3'],
+  route: ['E0', 'M-07', 'M-14', 'M-13', 'M-12', 'M-11', 'M-18', 'M-25', 'M-24', 'M-23', 'M-22', 'W3'],
   from: { kind: 'villa', name: { en: 'Guest house', ru: 'Гостевой дом' } },
   to: { kind: 'market', name: { en: 'Bazaar', ru: 'Базар' } },
   seed: 1,

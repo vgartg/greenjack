@@ -1,5 +1,6 @@
 import { badJson, setPhase } from '../common';
 import { json, notFound, readBody } from '../../net/http';
+import { got, sent } from '../steps';
 import type { Mission } from '../types';
 
 const KEY = 'day-shift';
@@ -23,17 +24,19 @@ export const dayShift: Mission = {
     {
       en: 'Start by reading: {{curl -H "X-Api-Key: day-shift" http://signals.veresk.test/api/signals}}',
       ru: 'Сначала прочитай список: {{curl -H "X-Api-Key: day-shift" http://signals.veresk.test/api/signals}}',
+      done: got(/"switch"/),
     },
     {
-      en: 'The list says how to switch a signal: POST to /api/signals/J15 with a JSON body.',
-      ru: 'В ответе написано, как переключать: POST на /api/signals/J15 с телом в JSON.',
+      en: 'The list says how to switch a signal: POST to /api/signals/M-15 with a JSON body.',
+      ru: 'В ответе написано, как переключать: POST на /api/signals/M-15 с телом в JSON.',
+      done: sent(/^POST signals\.veresk\.test/),
     },
     {
-      en: `{{curl -H "X-Api-Key: day-shift" -d '{"phase":"EW"}' http://signals.veresk.test/api/signals/J15}}`,
-      ru: `{{curl -H "X-Api-Key: day-shift" -d '{"phase":"EW"}' http://signals.veresk.test/api/signals/J15}}`,
+      en: `{{curl -H "X-Api-Key: day-shift" -d '{"phase":"EW"}' http://signals.veresk.test/api/signals/M-15}}`,
+      ru: `{{curl -H "X-Api-Key: day-shift" -d '{"phase":"EW"}' http://signals.veresk.test/api/signals/M-15}}`,
     },
   ],
-  route: ['W2', 'J15', 'J16', 'J17', 'J18', 'J25', 'J32', 'S3'],
+  route: ['W2', 'M-15', 'M-16', 'M-17', 'M-18', 'M-25', 'M-32', 'S3'],
   from: { kind: 'depot', name: { en: 'Bus depot', ru: 'Автопарк' } },
   to: { kind: 'garage', name: { en: 'Workshop', ru: 'Мастерская' } },
   seed: 11,
@@ -47,11 +50,11 @@ export const dayShift: Mission = {
         if (req.headers['x-api-key'] !== KEY) return json(401, { error: 'send your key in X-Api-Key' });
         if (req.path === '/api/signals') {
           return json(200, {
-            signals: 'J01 to J35, see the map',
+            signals: 'M-01 to M-35, see the map',
             switch: 'POST /api/signals/{id} {"phase": "NS" | "EW"}',
           });
         }
-        const m = /^\/api\/signals\/(J\d\d)$/.exec(req.path);
+        const m = /^\/api\/signals\/(M-\d\d)$/.exec(req.path);
         if (!m) return notFound();
         if (req.method !== 'POST') return json(405, { error: 'use POST' });
         const body = readBody(req);

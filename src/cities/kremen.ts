@@ -20,8 +20,8 @@ export const kremen: City = {
   map: new CityMap({
     cols: [6, 14, 21, 30, 37, 45],
     rows: [4, 9, 15, 21, 28],
-    gone: ['J09', 'J15'],
-    missing: ['J08-J10', 'J14-J16', 'J03-J21', 'J19-J25', 'J23-J29'],
+    gone: ['M-09', 'M-15'],
+    missing: ['M-08:M-10', 'M-14:M-16', 'M-03:M-21', 'M-19:M-25', 'M-23:M-29'],
   }),
   look: {
     light: 'night',

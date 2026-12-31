@@ -1,3 +1,4 @@
+import { got } from '../steps';
 import { order } from '../common';
 import { json, notFound, parseForm, text } from '../../net/http';
 import type { Mission } from '../types';
@@ -12,7 +13,7 @@ export const radio: Mission = {
   },
   known: [
     { en: 'Reports: {{http://radio.zaton.test/}}', ru: 'Рапорты: {{http://radio.zaton.test/}}' },
-    { en: 'Yours: {{curl -d "unit=citizen&at=J05" http://radio.zaton.test/report}}', ru: 'Твой: {{curl -d "unit=citizen&at=J05" http://radio.zaton.test/report}}' },
+    { en: 'Yours: {{curl -d "unit=citizen&at=M-05" http://radio.zaton.test/report}}', ru: 'Твой: {{curl -d "unit=citizen&at=M-05" http://radio.zaton.test/report}}' },
     {
       en: 'Patrols believe a report for 14 seconds and then need 10 before they fall for the next. Send them far from the road ahead of you.',
       ru: 'Рапорту патрули верят 14 секунд, а на следующий поведутся не раньше чем через 10. Отправляй их подальше от дороги впереди.',
@@ -22,17 +23,18 @@ export const radio: Mission = {
     {
       en: 'Two programs read your report: the gate decides whether you may use that name, the radio room writes it down. Try the name of a real unit first and see who refuses.',
       ru: 'Твой рапорт читают две программы: проходная решает, можно ли тебе так называться, а радиорубка записывает. Попробуй назваться настоящим экипажем и посмотри, кто откажет.',
+      done: got(/you may not report as/),
     },
     {
       en: 'What if there are two names in one report? The gate looks at the first {{unit}}, but which one does the radio room keep?',
       ru: 'А если в одном рапорте два имени? Проходная смотрит на первый {{unit}}, а какой оставит себе радиорубка?',
     },
     {
-      en: '{{curl -d "unit=citizen&unit=car-12&at=J05" http://radio.zaton.test/report}}',
-      ru: '{{curl -d "unit=citizen&unit=car-12&at=J05" http://radio.zaton.test/report}}',
+      en: '{{curl -d "unit=citizen&unit=car-12&at=M-05" http://radio.zaton.test/report}}',
+      ru: '{{curl -d "unit=citizen&unit=car-12&at=M-05" http://radio.zaton.test/report}}',
     },
   ],
-  route: ['N0', 'J01', 'J02', 'J08', 'J14', 'J20', 'J21', 'J27', 'J28', 'S3'],
+  route: ['N0', 'M-01', 'M-02', 'M-08', 'M-14', 'M-20', 'M-21', 'M-27', 'M-28', 'S3'],
   from: { kind: 'market', name: { en: 'Jeweller', ru: 'Ювелирный' } },
   to: { kind: 'garage', name: { en: 'Tyre shop', ru: 'Шиномонтаж' } },
   seed: 33,
@@ -78,7 +80,7 @@ const unit = getAll(body, 'unit')[0]`,
           return text(200, 'Radio room of Zaton.\nOn air tonight: car-07, car-12.\nPOST /report   unit, at\nReports from "citizen" go to the archive.');
         }
         if (req.path !== '/report') return notFound();
-        if (req.method !== 'POST') return json(405, { error: 'use POST unit=...&at=J05' });
+        if (req.method !== 'POST') return json(405, { error: 'use POST unit=...&at=M-05' });
         // The gate stops at the first match.
         const first = /(?:^|&)unit=([^&]*)/.exec(req.body)?.[1] ?? '';
         if (first !== 'citizen') return json(403, { gate: `you may not report as "${first}", only as citizen` });

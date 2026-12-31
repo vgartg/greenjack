@@ -1,3 +1,4 @@
+import { got } from '../steps';
 import type { Axis } from '../../city/map';
 import { toHex, xor } from '../../net/crc';
 import { resolve } from '../../net/files';
@@ -10,10 +11,10 @@ const PAD = [0x6b, 0xe2, 0x19, 0xc4, 0x8d, 0x37];
 
 // Junctions the snow ploughs of this mission use. None is on the player's route.
 const HEARD: [string, Axis][] = [
-  ['J02', 'EW'],
-  ['J29', 'NS'],
-  ['J10', 'NS'],
-  ['J04', 'EW'],
+  ['M-02', 'EW'],
+  ['M-29', 'NS'],
+  ['M-10', 'NS'],
+  ['M-04', 'EW'],
 ];
 
 export const keystream: Mission = {
@@ -41,18 +42,24 @@ export const keystream: Mission = {
     {
       en: 'The proxy closes {{/journal}}, compared as text. The app behind it tidies the path up first. How else can the same path be written?',
       ru: 'Прокси закрывает {{/journal}}, сравнивая как текст. А приложение за ним сначала приводит путь в порядок. Как ещё можно записать тот же путь?',
+      done: got(/frame +a5 02 10 02/),
     },
     {
       en: '{{http://plough.kremen.test/./journal}} shows a frame before encryption. Put it over the same frame from the air with {{xor}}: what remains is the key stream, and it is the same for every frame.',
       ru: '{{http://plough.kremen.test/./journal}} показывает кадр до шифрования. Наложи его на тот же кадр из эфира через {{xor}}: останется ключевой поток, а он один на все кадры.',
     },
     {
-      en: '{{K=$(xor "a5 02 10 02 ea 4a" "ce e0 09 c6 67 7d")}} , count the checksum with {{crc a5 0c 10 02}} and send: {{bus send $(xor "$K" "a5 0c 10 02 $(crc a5 0c 10 02)")}}',
-      ru: '{{K=$(xor "a5 02 10 02 ea 4a" "ce e0 09 c6 67 7d")}} , посчитай сумму через {{crc a5 0c 10 02}} и отправь: {{bus send $(xor "$K" "a5 0c 10 02 $(crc a5 0c 10 02)")}}',
+      en: '{{K=$(xor "a5 02 10 02 ea 4a" "ce e0 09 c6 67 7d")}} keeps the stream.',
+      ru: '{{K=$(xor "a5 02 10 02 ea 4a" "ce e0 09 c6 67 7d")}} сохранит поток.',
+      done: got(/^6b e2 19 c4 8d 37$/m),
+    },
+    {
+      en: 'With the stream you can encrypt a frame of your own. M-12 is 0c, count its checksum with {{crc a5 0c 10 02}} and send: {{bus send $(xor "$K" "a5 0c 10 02 $(crc a5 0c 10 02)")}}',
+      ru: 'С потоком можно зашифровать свой кадр. M-12 — это 0c, сумму посчитай через {{crc a5 0c 10 02}} и отправь: {{bus send $(xor "$K" "a5 0c 10 02 $(crc a5 0c 10 02)")}}',
     },
   ],
   site: pass,
-  route: ['E1', 'J12', 'J18', 'J17', 'J23', 'J22', 'J21', 'J20', 'J19', 'J13', 'W2'],
+  route: ['E1', 'M-12', 'M-18', 'M-17', 'M-23', 'M-22', 'M-21', 'M-20', 'M-19', 'M-13', 'W2'],
   from: { kind: 'depot', name: { en: 'Snow ploughs', ru: 'Снегоуборка' } },
   to: { kind: 'villa', name: { en: 'Ski lodge', ru: 'Лыжная база' } },
   seed: 1,

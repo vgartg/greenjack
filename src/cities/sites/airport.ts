@@ -9,8 +9,8 @@ export const airport: Site = {
   map: new CityMap({
     cols: [6, 14, 22, 30, 38, 46],
     rows: [4, 10, 16, 23, 30],
-    gone: ['J10', 'J22', 'J23'],
-    missing: ['J21-J24', 'J16-J28', 'J17-J29', 'J04-J16'],
+    gone: ['M-10', 'M-22', 'M-23'],
+    missing: ['M-21:M-24', 'M-16:M-28', 'M-17:M-29', 'M-04:M-16'],
   }),
   look: {
     light: 'night',

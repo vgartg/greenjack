@@ -1,5 +1,5 @@
 import { CityMap } from '../city/map';
-import { ribbon, smooth } from '../city/shapes';
+import { beside, type Point, ribbon, smooth } from '../city/shapes';
 import { ambulance } from '../missions/veresk/m6-ambulance';
 import { badge } from '../missions/veresk/m5-badge';
 import { cabinet } from '../missions/veresk/m1-cabinet';
@@ -10,6 +10,8 @@ import { neighbour } from '../missions/veresk/m2-neighbour';
 import { night } from '../missions/veresk/m8-night';
 import { promotion } from '../missions/veresk/m3-promotion';
 import type { City } from './types';
+
+const RIVER: Point[] = [[28.6, -3], [29.2, 3], [28.4, 9], [27.6, 14], [28.6, 19], [29.6, 24], [28.8, 30], [28.4, 36]];
 
 export const veresk: City = {
   id: 'veresk',
@@ -22,7 +24,7 @@ export const veresk: City = {
     cols: [5, 12, 18, 25, 33, 39, 46],
     rows: [4, 11, 16, 23, 29],
     // Two river crossings, the park, two dead ends.
-    missing: ['J11-J12', 'J25-J26', 'J23-J24', 'J27-J34', 'J03-J10'],
+    missing: ['M-11:M-12', 'M-25:M-26', 'M-23:M-24', 'M-27:M-34', 'M-03:M-10'],
   }),
   look: {
     light: 'day',
@@ -30,7 +32,7 @@ export const veresk: City = {
     areas: [
       {
         kind: 'water',
-        shape: smooth(ribbon([[28.6, -3], [29.2, 3], [28.4, 9], [27.6, 14], [28.6, 19], [29.6, 24], [28.8, 30], [28.4, 36]], 3.6)),
+        shape: smooth(ribbon(RIVER, 3.6)),
       },
       { kind: 'park', shape: smooth([[13.2, 17.4], [16.6, 17.2], [16.9, 22], [16.7, 27.6], [13.4, 27.7], [13.1, 22]]) },
       { kind: 'park', shape: smooth([[34.4, 24.4], [38, 24.3], [44.7, 24.6], [44.6, 27.6], [38, 27.7], [34.3, 27.5]]) },
@@ -49,9 +51,12 @@ export const veresk: City = {
       { kind: 'stadium', x: 21.5, y: 26 },
       { kind: 'fountain', x: 15, y: 20.5 },
       { kind: 'hospital', x: 36, y: 13.6 },
-      { kind: 'boat', x: 28, y: 13.6, turn: 1 },
-      { kind: 'boat', x: 29.4, y: 20.8, turn: 3, paint: '#b4432f' },
       { kind: 'ferris', x: 36.6, y: 26 },
+    ],
+    ships: [
+      { kind: 'boat', line: beside(RIVER, 0.8), start: 0.42 },
+      { kind: 'boat', paint: '#d8a93b', line: beside(RIVER, 0.8), start: 0.9 },
+      { kind: 'boat', paint: '#b4432f', line: beside(RIVER, -0.8).reverse(), start: 0.3 },
     ],
     labels: [
       { x: 21.5, y: 9.6, text: { en: 'NORTH GATE', ru: 'СЕВЕРНЫЕ ВОРОТА' } },

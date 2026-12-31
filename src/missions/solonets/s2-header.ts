@@ -1,3 +1,4 @@
+import { got, sent } from '../steps';
 import { setPhase } from '../common';
 import { json, notFound, readBody, text } from '../../net/http';
 import type { Mission } from '../types';
@@ -13,25 +14,27 @@ export const header: Mission = {
   known: [
     { en: 'Desk: {{http://office.solonets.test/}}', ru: 'Пульт: {{http://office.solonets.test/}}' },
     {
-      en: 'Switching: POST /phase, body signal=J01&phase=NS',
-      ru: 'Переключение: POST /phase, тело signal=J01&phase=NS',
+      en: 'Switching: POST /phase, body signal=M-01&phase=NS',
+      ru: 'Переключение: POST /phase, тело signal=M-01&phase=NS',
     },
   ],
   hints: [
     {
       en: 'Read the refusal to the end. Which address does the desk see, and how did it learn it?',
       ru: 'Дочитай отказ до конца. Какой адрес видит пульт и откуда он его узнал?',
+      done: got(/You came from/),
     },
     {
       en: 'A proxy passes the visitor’s address in the header {{X-Forwarded-For}}. Nobody stops you from sending that header yourself.',
       ru: 'Прокси передаёт адрес посетителя в заголовке {{X-Forwarded-For}}. Никто не мешает прислать этот заголовок самому.',
+      done: sent(/^x-forwarded-for: /m),
     },
     {
-      en: '{{curl -H "X-Forwarded-For: 10.20.0.5" -d "signal=J01&phase=NS" http://office.solonets.test/phase}}',
-      ru: '{{curl -H "X-Forwarded-For: 10.20.0.5" -d "signal=J01&phase=NS" http://office.solonets.test/phase}}',
+      en: '{{curl -H "X-Forwarded-For: 10.20.0.5" -d "signal=M-01&phase=NS" http://office.solonets.test/phase}}',
+      ru: '{{curl -H "X-Forwarded-For: 10.20.0.5" -d "signal=M-01&phase=NS" http://office.solonets.test/phase}}',
     },
   ],
-  route: ['N0', 'J01', 'J08', 'J15', 'J16', 'J17', 'J24', 'J23', 'J22', 'W3'],
+  route: ['N0', 'M-01', 'M-08', 'M-15', 'M-16', 'M-17', 'M-24', 'M-23', 'M-22', 'W3'],
   from: { kind: 'office', name: { en: 'Office', ru: 'Офис' } },
   to: { kind: 'petrol', name: { en: 'Petrol', ru: 'Заправка' } },
   seed: 1,
@@ -81,7 +84,7 @@ if (!OFFICE.contains(ip)) return forbidden()`,
         if (!/^10\.20\.\d{1,3}\.\d{1,3}$/.test(ip)) {
           return text(403, `Office network only (10.20.0.0/16).\nYou came from ${ip}, says the proxy (x-forwarded-for).`);
         }
-        if (req.path === '/') return text(200, `Good morning, ${ip}.\nPOST /phase signal=J01&phase=NS`);
+        if (req.path === '/') return text(200, `Good morning, ${ip}.\nPOST /phase signal=M-01&phase=NS`);
         if (req.path !== '/phase') return notFound();
         if (req.method !== 'POST') return json(405, { error: 'use POST' });
         const body = readBody(req) ?? {};

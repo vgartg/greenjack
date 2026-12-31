@@ -1,3 +1,4 @@
+import { got } from '../steps';
 import { order } from '../common';
 import { json, notFound, readBody, text } from '../../net/http';
 import type { Mission } from '../types';
@@ -25,6 +26,7 @@ export const crossing: Mission = {
     {
       en: 'The harbour lists ships in the order they came. When did the Sardine come, and who was next?',
       ru: 'Гавань записывает корабли в том порядке, в каком они пришли. Когда пришла «Сардина» и кто был следующим?',
+      done: got(/Volna/),
     },
     {
       en: 'Your number is 0417. Numbers are given out one after another, so the ship right after you has a number you can say aloud.',
@@ -35,12 +37,12 @@ export const crossing: Mission = {
       ru: '{{curl -d "pass=ZT-0418" http://harbour.zaton.test/bridges/B2/raise}}, как только машина переедет',
     },
   ],
-  route: ['N2', 'J03', 'J09', 'J10', 'J16', 'J22', 'J21', 'J20', 'J19', 'W3'],
+  route: ['N2', 'M-03', 'M-09', 'M-10', 'M-16', 'M-22', 'M-21', 'M-20', 'M-19', 'W3'],
   from: { kind: 'bank', name: { en: 'River Bank', ru: 'Речбанк' } },
   to: { kind: 'villa', name: { en: 'Summer house', ru: 'Дача' } },
   seed: 27,
   chase: { patrols: [{ gate: 'N0', after: 3 }, { gate: 'S4', after: 4 }] },
-  gear: { bridges: [{ id: 'B1', street: 'J08-J14' }, { id: 'B2', street: 'J10-J16' }, { id: 'B3', street: 'J12-J18' }] },
+  gear: { bridges: [{ id: 'B1', street: 'M-08:M-14' }, { id: 'B2', street: 'M-10:M-16' }, { id: 'B3', street: 'M-12:M-18' }] },
   lesson: {
     en: 'A number that is given out in order is a name, not a secret. When you get an order number, an invite or a reset link, get two in a row and compare. If you can guess the third, so can everybody.',
     ru: 'Номер, который выдают по порядку, — это имя, а не секрет. Получив номер заказа, приглашение или ссылку для сброса, возьми два подряд и сравни. Если можешь угадать третий, угадает кто угодно.',

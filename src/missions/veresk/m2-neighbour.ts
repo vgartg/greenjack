@@ -1,9 +1,10 @@
 import { badJson, bearer, setPhase } from '../common';
 import { json, notFound, readBody } from '../../net/http';
+import { got, sent } from '../steps';
 import type { Mission } from '../types';
 
 const TOKEN = 'roadworks-22';
-const MINE = 'J22';
+const MINE = 'M-22';
 
 export const neighbour: Mission = {
   id: 'neighbour',
@@ -13,30 +14,31 @@ export const neighbour: Mission = {
     cwe: 639,
   },
   brief: {
-    en: 'A road crew is digging at J22, so the city gave the contractor an account that controls that one light. You are the contractor. The car does not pass J22.',
-    ru: 'У J22 копают дорогу, и город выдал подрядчику учётку, которая управляет одним этим светофором. Подрядчик — это ты. Маршрут машины через J22 не проходит.',
+    en: 'A road crew is digging at M-22, so the city gave the contractor an account that controls that one light. You are the contractor. The car does not pass M-22.',
+    ru: 'У M-22 копают дорогу, и город выдал подрядчику учётку, которая управляет одним этим светофором. Подрядчик — это ты. Маршрут машины через M-22 не проходит.',
   },
   known: [
     { en: 'API: {{http://api.veresk.test/v1/me}}', ru: 'API: {{http://api.veresk.test/v1/me}}' },
     { en: `Your header: {{Authorization: Bearer ${TOKEN}}}`, ru: `Твой заголовок: {{Authorization: Bearer ${TOKEN}}}` },
-    { en: 'You may switch J22 only', ru: 'Тебе разрешён только J22' },
+    { en: 'You may switch M-22 only', ru: 'Тебе разрешён только M-22' },
   ],
   hints: [
     {
-      en: 'Switch your own J22 first and look at the request. Which part of it says whose light it is?',
-      ru: 'Сначала переключи свой J22 и посмотри на запрос. Какая его часть говорит, чей это светофор?',
+      en: 'Switch your own M-22 first and look at the request. Which part of it says whose light it is?',
+      ru: 'Сначала переключи свой M-22 и посмотри на запрос. Какая его часть говорит, чей это светофор?',
+      done: (a) => sent(/^PUT \S+M-22/)(a) && got(/^HTTP 200/)(a),
     },
     {
       en: 'Reading a foreign signal is refused. Do not stop there: reading and writing are often checked by different code.',
       ru: 'Читать чужой светофор не дают. Не останавливайся: чтение и запись часто проверяет разный код.',
     },
     {
-      en: `{{curl -X PUT -H "Authorization: Bearer ${TOKEN}" -d '{"phase":"NS"}' http://api.veresk.test/v1/signals/J29}}`,
-      ru: `{{curl -X PUT -H "Authorization: Bearer ${TOKEN}" -d '{"phase":"NS"}' http://api.veresk.test/v1/signals/J29}}`,
+      en: `{{curl -X PUT -H "Authorization: Bearer ${TOKEN}" -d '{"phase":"NS"}' http://api.veresk.test/v1/signals/M-29}}`,
+      ru: `{{curl -X PUT -H "Authorization: Bearer ${TOKEN}" -d '{"phase":"NS"}' http://api.veresk.test/v1/signals/M-29}}`,
     },
   ],
   own: [MINE],
-  route: ['W4', 'J29', 'J30', 'J31', 'J24', 'J17', 'J18', 'J19', 'J20', 'J13', 'J06', 'N5'],
+  route: ['W4', 'M-29', 'M-30', 'M-31', 'M-24', 'M-17', 'M-18', 'M-19', 'M-20', 'M-13', 'M-06', 'N5'],
   from: { kind: 'depot', name: { en: 'Road crew', ru: 'Дорожники' } },
   to: { kind: 'scrapyard', name: { en: 'Scrapyard', ru: 'Автосвалка' } },
   seed: 32,
@@ -88,7 +90,7 @@ export const neighbour: Mission = {
         if (req.path === '/v1/me') {
           return json(200, { name: 'Roadworks 22 Ltd', role: 'contractor', signals: [`/v1/signals/${MINE}`] });
         }
-        const m = /^\/v1\/signals\/(J\d\d)$/.exec(req.path);
+        const m = /^\/v1\/signals\/(M-\d\d)$/.exec(req.path);
         if (!m) return notFound();
         if (!ctx.has(m[1])) return json(404, { error: `no signal ${m[1]}` });
         if (req.method === 'GET') {

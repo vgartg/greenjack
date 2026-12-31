@@ -31,7 +31,7 @@ export interface Turn {
 export interface Plan {
   cols: number[];
   rows: number[];
-  /** Streets that do not exist, as pairs of neighbours: `J11-J12`. */
+  /** Streets that do not exist, as pairs of neighbours: `M-11:M-12`. */
   missing?: string[];
   /** Junctions that do not exist. The streets run on to the next one. */
   gone?: string[];
@@ -59,7 +59,7 @@ export class CityMap {
     const { cols, rows } = plan;
     const gone = new Set([...(plan.gone ?? []), ...(plan.closed ?? [])]);
     this.missing = new Set(plan.missing);
-    const id = (r: number, c: number) => 'J' + String(r * cols.length + c + 1).padStart(2, '0');
+    const id = (r: number, c: number) => 'M-' + String(r * cols.length + c + 1).padStart(2, '0');
     const add = (name: string, x: number, y: number, gate: boolean) => {
       if (gone.has(name)) return;
       this.nodes.set(name, { id: name, x, y, gate });
@@ -88,7 +88,7 @@ export class CityMap {
   }
 
   private addStreet(from: string, to: string) {
-    if (this.missing.has(`${from}-${to}`)) return;
+    if (this.missing.has(`${from}:${to}`)) return;
     const a = this.nodes.get(from)!;
     const b = this.nodes.get(to)!;
     this.streets.push([a, b]);

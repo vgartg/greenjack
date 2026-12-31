@@ -1,10 +1,12 @@
 import { CityMap } from '../city/map';
-import { box, ribbon, smooth } from '../city/shapes';
+import { beside, box, type Point, ribbon, smooth } from '../city/shapes';
 import { alarm } from '../missions/zlatov/z1-alarm';
 import { postcard } from '../missions/zlatov/z3-postcard';
 import { receipt } from '../missions/zlatov/z2-receipt';
 import { vault } from '../missions/zlatov/z4-vault';
 import type { City } from './types';
+
+const CANAL: Point[] = [[32.4, -3], [32.4, 5], [32, 11], [33, 17], [34.4, 23], [33.6, 29], [33.2, 36]];
 
 export const zlatov: City = {
   id: 'zlatov',
@@ -18,13 +20,13 @@ export const zlatov: City = {
     cols: [6, 15, 22, 27, 38, 45],
     rows: [4, 10, 17, 24, 29],
     // Three bridges over the canal and no more.
-    missing: ['J19-J25', 'J21-J27', 'J04-J05', 'J28-J29'],
+    missing: ['M-19:M-25', 'M-21:M-27', 'M-04:M-05', 'M-28:M-29'],
   }),
   look: {
     light: 'dusk',
     land: [48, 20, 58],
     areas: [
-      { kind: 'water', shape: smooth(ribbon([[32.4, -3], [32.4, 5], [32, 11], [33, 17], [34.4, 23], [33.6, 29], [33.2, 36]], 3)) },
+      { kind: 'water', shape: smooth(ribbon(CANAL, 3)) },
       { kind: 'park', shape: smooth([[7.5, 18.5], [13.6, 18.4], [13.8, 23.6], [7.4, 23.7]]) },
       { kind: 'paved', shape: box(23.3, 5.4, 25.7, 8.6) },
     ],
@@ -41,8 +43,11 @@ export const zlatov: City = {
       { kind: 'police', x: 41.5, y: 12.4 },
       { kind: 'station', x: 41.5, y: 20 },
       { kind: 'fountain', x: 24.5, y: 7 },
-      { kind: 'boat', x: 32.6, y: 13.8, turn: 1, paint: '#d8c069' },
       { kind: 'ferris', x: 10.5, y: 20.4 },
+    ],
+    ships: [
+      { kind: 'boat', paint: '#d8c069', line: beside(CANAL, 0.65), start: 0.35 },
+      { kind: 'boat', paint: '#8d5b73', line: beside(CANAL, -0.65).reverse(), start: 0.6 },
     ],
     labels: [
       { x: 10.5, y: 8.6, text: { en: 'EXCHANGE', ru: 'БИРЖА' } },

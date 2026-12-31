@@ -1,6 +1,7 @@
 import { badJson, bearer, setPhase } from '../common';
 import { json, notFound, readBody } from '../../net/http';
 import { decodeJwt, hs256, signJwt } from '../../net/jwt';
+import { got, sent } from '../steps';
 import type { Mission } from '../types';
 
 // Not guessable on purpose: the way in is the header, not the key.
@@ -18,25 +19,31 @@ export const badge: Mission = {
     { en: 'Get a visitor token: {{http://pass.veresk.test/visitor}}', ru: 'Токен посетителя: {{http://pass.veresk.test/visitor}}' },
     { en: 'Service status: {{http://pass.veresk.test/health}}', ru: 'Состояние сервиса: {{http://pass.veresk.test/health}}' },
     {
-      en: 'Signals: POST {{http://pass.veresk.test/signals/J08}} with {{Authorization: Bearer TOKEN}}',
-      ru: 'Светофоры: POST {{http://pass.veresk.test/signals/J08}} с заголовком {{Authorization: Bearer ТОКЕН}}',
+      en: 'Signals: POST {{http://pass.veresk.test/signals/M-08}} with {{Authorization: Bearer TOKEN}}',
+      ru: 'Светофоры: POST {{http://pass.veresk.test/signals/M-08}} с заголовком {{Authorization: Bearer ТОКЕН}}',
     },
   ],
   hints: [
     {
       en: 'Save the token as {{T=...}} and run {{jwt decode $T}}. The payload is readable by anyone. What stops you from changing it?',
       ru: 'Сохрани токен: {{T=...}} и выполни {{jwt decode $T}}. Содержимое может прочитать кто угодно. Что мешает его изменить?',
+      done: got(/^payload /m),
     },
     {
       en: 'The token itself says how it was signed, and {{/health}} lists what the server accepts. One of those needs no key at all.',
       ru: 'Токен сам сообщает, чем подписан, а {{/health}} перечисляет, что принимает сервер. Одному варианту ключ вообще не нужен.',
     },
     {
-      en: `{{jwt sign '{"alg":"none","typ":"JWT"}' '{"sub":"visitor","role":"operator"}'}} and use the result, with the dot at the end, as your Bearer token.`,
-      ru: `{{jwt sign '{"alg":"none","typ":"JWT"}' '{"sub":"visitor","role":"operator"}'}} Результат вместе с точкой на конце — твой Bearer-токен.`,
+      en: `{{T=$(jwt sign '{"alg":"none","typ":"JWT"}' '{"sub":"visitor","role":"operator"}')}} makes a badge without a signature. It ends with a dot, and that dot belongs to it.`,
+      ru: `{{T=$(jwt sign '{"alg":"none","typ":"JWT"}' '{"sub":"visitor","role":"operator"}')}} сделает пропуск без подписи. На конце у него точка, она нужна.`,
+      done: sent(/alg"\s*:\s*"none"|eyJhbGciOiJub25l/i),
+    },
+    {
+      en: `Show it to the lights: {{curl -H "Authorization: Bearer $T" -d '{"phase":"EW"}' http://pass.veresk.test/signals/M-08}}`,
+      ru: `Покажи его светофорам: {{curl -H "Authorization: Bearer $T" -d '{"phase":"EW"}' http://pass.veresk.test/signals/M-08}}`,
     },
   ],
-  route: ['W1', 'J08', 'J09', 'J16', 'J23', 'J30', 'J31', 'J32', 'J33', 'J34', 'J35', 'E4'],
+  route: ['W1', 'M-08', 'M-09', 'M-16', 'M-23', 'M-30', 'M-31', 'M-32', 'M-33', 'M-34', 'M-35', 'E4'],
   from: { kind: 'museum', name: { en: 'City hall', ru: 'Ратуша' } },
   to: { kind: 'garage', name: { en: 'Garage 12', ru: 'Гараж 12' } },
   seed: 65,
@@ -82,7 +89,7 @@ if (role !== 'operator') return forbidden()`,
         if (req.path === '/visitor') {
           return json(200, { token: signJwt({ alg: 'HS256', typ: 'JWT' }, { sub: 'visitor', role: 'viewer' }, SECRET) });
         }
-        const m = /^\/signals\/(J\d\d)$/.exec(req.path);
+        const m = /^\/signals\/(M-\d\d)$/.exec(req.path);
         if (!m) return notFound();
         if (req.method !== 'POST') return json(405, { error: 'use POST {"phase": "NS" | "EW"}' });
         const token = decodeJwt(bearer(req.headers.authorization));

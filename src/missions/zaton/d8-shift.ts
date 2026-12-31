@@ -1,3 +1,4 @@
+import { got, sent } from '../steps';
 import { badJson, bearer, order } from '../common';
 import { resolve } from '../../net/files';
 import { json, notFound, readBody, text } from '../../net/http';
@@ -20,24 +21,36 @@ export const shift: Mission = {
   },
   known: [
     { en: 'Visitor token: {{http://duty.zaton.test/token}}', ru: 'Токен посетителя: {{http://duty.zaton.test/token}}' },
-    { en: 'Patrols: POST {{http://duty.zaton.test/radio/J05}}', ru: 'Патрули: POST {{http://duty.zaton.test/radio/J05}}' },
-    { en: 'Trucks: POST {{http://duty.zaton.test/trucks/J14-J15}}', ru: 'Мусоровозы: POST {{http://duty.zaton.test/trucks/J14-J15}}' },
+    { en: 'Patrols: POST {{http://duty.zaton.test/radio/M-05}}', ru: 'Патрули: POST {{http://duty.zaton.test/radio/M-05}}' },
+    { en: 'Trucks: POST {{http://duty.zaton.test/trucks/M-14:M-15}}', ru: 'Мусоровозы: POST {{http://duty.zaton.test/trucks/M-14:M-15}}' },
   ],
   hints: [
     {
       en: 'Look inside the visitor token with {{jwt decode TOKEN}}. The header names the key the server should take. What does the server do with that name?',
       ru: 'Загляни в токен посетителя через {{jwt decode ТОКЕН}}. В заголовке названо, какой ключ взять серверу. Что сервер делает с этим именем?',
+      done: got(/"kid":"2026\.key"/),
     },
     {
       en: 'The name is a file. You do not know what is in the key files, but you know a file on every Linux machine that is always empty.',
       ru: 'Имя — это файл. Что внутри файлов с ключами, ты не знаешь, зато знаешь файл, который есть на любом Linux и всегда пуст.',
     },
     {
-      en: `{{T=$(jwt sign '{"alg":"HS256","kid":"../../dev/null"}' '{"role":"officer"}' '')}} and then {{curl -X POST -H "Authorization: Bearer $T" http://duty.zaton.test/radio/J05}}, {{curl -X POST -H "Authorization: Bearer $T" http://duty.zaton.test/trucks/J14-J15}}`,
-      ru: `{{T=$(jwt sign '{"alg":"HS256","kid":"../../dev/null"}' '{"role":"officer"}' '')}} затем {{curl -X POST -H "Authorization: Bearer $T" http://duty.zaton.test/radio/J05}}, {{curl -X POST -H "Authorization: Bearer $T" http://duty.zaton.test/trucks/J14-J15}}`,
+      en: `{{T=$(jwt sign '{"alg":"HS256","kid":"../../dev/null"}' '{"role":"officer"}' '')}} signs with an empty key.`,
+      ru: `{{T=$(jwt sign '{"alg":"HS256","kid":"../../dev/null"}' '{"role":"officer"}' '')}} подпишет пустым ключом.`,
+      done: sent(/^jwt sign [^]*dev\/null/),
+    },
+    {
+      en: '{{curl -X POST -H "Authorization: Bearer $T" http://duty.zaton.test/radio/M-05}}',
+      ru: '{{curl -X POST -H "Authorization: Bearer $T" http://duty.zaton.test/radio/M-05}}',
+      part: 'radio',
+    },
+    {
+      en: '{{curl -X POST -H "Authorization: Bearer $T" http://duty.zaton.test/trucks/M-14:M-15}}',
+      ru: '{{curl -X POST -H "Authorization: Bearer $T" http://duty.zaton.test/trucks/M-14:M-15}}',
+      part: 'truck',
     },
   ],
-  route: ['W0', 'J01', 'J07', 'J08', 'J14', 'J15', 'J21', 'J22', 'J28', 'J29', 'J30', 'E4'],
+  route: ['W0', 'M-01', 'M-07', 'M-08', 'M-14', 'M-15', 'M-21', 'M-22', 'M-28', 'M-29', 'M-30', 'E4'],
   from: { kind: 'hospital', name: { en: 'Pharmacy', ru: 'Аптека' } },
   to: { kind: 'garage', name: { en: 'Car wash', ru: 'Автомойка' } },
   seed: 40,
@@ -77,9 +90,9 @@ if (!key) return unauthorized()`,
   create: () => ({
     hosts: {
       'duty.zaton.test': (req, ctx) => {
-        if (req.path === '/') return text(200, 'Duty desk.\nGET  /token\nPOST /radio/J05\nPOST /trucks/J14-J15');
+        if (req.path === '/') return text(200, 'Duty desk.\nGET  /token\nPOST /radio/M-05\nPOST /trucks/M-14:M-15');
         if (req.path === '/token') return json(200, { token: signJwt({ alg: 'HS256', kid: '2026.key' }, { role: 'visitor' }, FILES['/srv/keys/2026.key']) });
-        const m = /^\/(radio|trucks)\/([\w-]+)$/.exec(req.path);
+        const m = /^\/(radio|trucks)\/([\w:-]+)$/.exec(req.path);
         if (!m) return notFound();
         if (req.method !== 'POST') return json(405, { error: 'use POST' });
         if (!readBody(req)) return badJson();

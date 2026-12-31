@@ -70,6 +70,15 @@ export interface Landmark {
   paint?: string;
 }
 
+/** Sails along a line from one edge of the board to the other, again and again. */
+export interface Ship {
+  kind: 'ship' | 'boat';
+  paint?: string;
+  line: Point[];
+  /** Where on the line it is at first, 0 to 1. */
+  start: number;
+}
+
 /** How a place looks from above. */
 export interface Look {
   light: 'day' | 'dusk' | 'night';
@@ -81,6 +90,7 @@ export interface Look {
   /** Quarters built differently from the rest: x0, y0, x1, y1. */
   zones?: { box: [number, number, number, number]; style: Style }[];
   landmarks: Landmark[];
+  ships?: Ship[];
   labels: { x: number; y: number; text: Text }[];
   /** Seed for the houses and trees. */
   seed: number;

@@ -6,7 +6,7 @@ import { Traffic } from '../src/city/traffic';
 import { World } from '../src/city/world';
 
 const DT = 1 / 30;
-const ROUTE = ['W2', 'J15', 'J16', 'J17', 'J18', 'J25', 'J32', 'S3'];
+const ROUTE = ['W2', 'M-15', 'M-16', 'M-17', 'M-18', 'M-25', 'M-32', 'S3'];
 
 const { junctions } = veresk.map;
 

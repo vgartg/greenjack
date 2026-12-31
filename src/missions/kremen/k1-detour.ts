@@ -1,3 +1,4 @@
+import { got } from '../steps';
 import { setPhase } from '../common';
 import { json, makeReq, notFound, text, type Res } from '../../net/http';
 import type { Host, Mission } from '../types';
@@ -20,23 +21,24 @@ export const detour: Mission = {
       ru: 'Превью: {{http://board.kremen.test/preview?url=http://timetable.kremen.test/}}',
     },
     { en: 'Timetable: {{http://timetable.kremen.test/}}', ru: 'Расписание: {{http://timetable.kremen.test/}}' },
-    { en: 'From an old report: {{http://ctrl.lan/set?node=J07&phase=NS}}, inside only', ru: 'Из старого отчёта: {{http://ctrl.lan/set?node=J07&phase=NS}}, только изнутри' },
+    { en: 'From an old report: {{http://ctrl.lan/set?node=M-07&phase=NS}}, inside only', ru: 'Из старого отчёта: {{http://ctrl.lan/set?node=M-07&phase=NS}}, только изнутри' },
   ],
   hints: [
     {
       en: 'The check looks at the address you give. What if the allowed host itself sends the server somewhere else? Read the links on the timetable.',
       ru: 'Проверяют адрес, который дал ты. А если разрешённый узел сам отправит сервер дальше? Присмотрись к ссылкам в расписании.',
+      done: got(/\/go\?to=|Moving on to/),
     },
     {
       en: '{{http://timetable.kremen.test/go?to=http://example.test/}} goes anywhere. Now put one address into another. Each host unpacks one layer of encoding: the innermost & has to be {{%2526}}',
       ru: '{{http://timetable.kremen.test/go?to=http://example.test/}} ведёт куда угодно. Осталось вложить один адрес в другой. Каждый узел снимает один слой кодирования: самый внутренний & должен стать {{%2526}}',
     },
     {
-      en: '{{curl "http://board.kremen.test/preview?url=http://timetable.kremen.test/go?to=http://ctrl.lan/set?node=J07%2526phase=EW"}}',
-      ru: '{{curl "http://board.kremen.test/preview?url=http://timetable.kremen.test/go?to=http://ctrl.lan/set?node=J07%2526phase=EW"}}',
+      en: '{{curl "http://board.kremen.test/preview?url=http://timetable.kremen.test/go?to=http://ctrl.lan/set?node=M-07%2526phase=EW"}}',
+      ru: '{{curl "http://board.kremen.test/preview?url=http://timetable.kremen.test/go?to=http://ctrl.lan/set?node=M-07%2526phase=EW"}}',
     },
   ],
-  route: ['W1', 'J07', 'J08', 'J14', 'J20', 'J21', 'J22', 'J28', 'S3'],
+  route: ['W1', 'M-07', 'M-08', 'M-14', 'M-20', 'M-21', 'M-22', 'M-28', 'S3'],
   from: { kind: 'garage', name: { en: 'Mine garage', ru: 'Гараж шахты' } },
   to: { kind: 'depot', name: { en: 'Bus depot', ru: 'Автобаза' } },
   seed: 2,
@@ -84,7 +86,7 @@ return fetch(u, { redirect: 'error' })`,
       return to ? text(302, `Moving on to ${to}`, { location: to }) : json(400, { error: 'need ?to=' });
     };
     const ctrl: Host = (req, ctx) =>
-      req.path === '/set' ? setPhase(ctx, req.query.node ?? '', req.query.phase) : text(200, 'signal controller\nGET /set?node=J01&phase=NS');
+      req.path === '/set' ? setPhase(ctx, req.query.node ?? '', req.query.phase) : text(200, 'signal controller\nGET /set?node=M-01&phase=NS');
     const inside: Record<string, Host> = { 'timetable.kremen.test': timetable, 'ctrl.lan': ctrl };
     return {
       hosts: {

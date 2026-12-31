@@ -1,3 +1,4 @@
+import { got } from '../steps';
 import { badJson, setPhase } from '../common';
 import { json, notFound, readBody, text } from '../../net/http';
 import type { Mission } from '../types';
@@ -11,7 +12,7 @@ export const alarm: Mission = {
     ru: 'В Горбанке не хватает нескольких слитков, а у чёрного хода стоит оранжевая машина. У команды есть всё, кроме дороги. Ты сидишь в кафе с ноутбуком. Патрули в Златове стоят на красный, как все: мэр настоял.',
   },
   known: [
-    { en: 'Signals: {{http://lights.zlatov.test/signals/J07}}', ru: 'Светофоры: {{http://lights.zlatov.test/signals/J07}}' },
+    { en: 'Signals: {{http://lights.zlatov.test/signals/M-07}}', ru: 'Светофоры: {{http://lights.zlatov.test/signals/M-07}}' },
     { en: 'What the service can do: {{http://lights.zlatov.test/help}}', ru: 'Что умеет служба: {{http://lights.zlatov.test/help}}' },
     {
       en: 'Give the car green, then turn the same light across: a patrol behind it gets red, and so do the drivers in front of the patrol.',
@@ -22,17 +23,18 @@ export const alarm: Mission = {
     {
       en: 'Reading is open to all, writing is refused by the proxy. How does the proxy know that a request writes?',
       ru: 'Читать можно всем, писать не даёт прокси. А как прокси понимает, что запрос пишет?',
+      done: got(/X-HTTP-Method-Override is supported/),
     },
     {
       en: 'Old browsers knew only GET and POST, so many frameworks accept the real method in a header: {{X-HTTP-Method-Override}}. The help page mentions it.',
       ru: 'Старые браузеры знали только GET и POST, поэтому многие фреймворки принимают настоящий метод в заголовке: {{X-HTTP-Method-Override}}. На странице справки он упомянут.',
     },
     {
-      en: '{{curl -H "X-HTTP-Method-Override: PUT" "http://lights.zlatov.test/signals/J07?phase=EW"}}',
-      ru: '{{curl -H "X-HTTP-Method-Override: PUT" "http://lights.zlatov.test/signals/J07?phase=EW"}}',
+      en: '{{curl -H "X-HTTP-Method-Override: PUT" "http://lights.zlatov.test/signals/M-07?phase=EW"}}',
+      ru: '{{curl -H "X-HTTP-Method-Override: PUT" "http://lights.zlatov.test/signals/M-07?phase=EW"}}',
     },
   ],
-  route: ['W1', 'J07', 'J08', 'J14', 'J15', 'J21', 'J22', 'J23', 'J24', 'E3'],
+  route: ['W1', 'M-07', 'M-08', 'M-14', 'M-15', 'M-21', 'M-22', 'M-23', 'M-24', 'E3'],
   from: { kind: 'bank', name: { en: 'City Bank', ru: 'Горбанк' } },
   to: { kind: 'garage', name: { en: 'Garage', ru: 'Гараж' } },
   seed: 13,
@@ -83,10 +85,10 @@ limit_except GET POST { deny all; }`,
         if (req.path === '/help') {
           return text(
             200,
-            'GET  /signals/J01             state\nPUT  /signals/J01?phase=NS    switch, or a JSON body {"phase":"NS"}\n\nFor old terminals: X-HTTP-Method-Override is supported.',
+            'GET  /signals/M-01             state\nPUT  /signals/M-01?phase=NS    switch, or a JSON body {"phase":"NS"}\n\nFor old terminals: X-HTTP-Method-Override is supported.',
           );
         }
-        const m = /^\/signals\/(J\d\d)$/.exec(req.path);
+        const m = /^\/signals\/(M-\d\d)$/.exec(req.path);
         if (!m) return notFound();
         if (!ctx.has(m[1])) return json(404, { error: `no signal ${m[1]}` });
         const method = (req.headers['x-http-method-override'] ?? req.method).toUpperCase();

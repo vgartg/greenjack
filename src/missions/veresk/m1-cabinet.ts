@@ -1,5 +1,6 @@
 import { setPhase } from '../common';
 import { cookies, html, json, notFound, readBody, text } from '../../net/http';
+import { got } from '../steps';
 import type { Mission } from '../types';
 
 const SID = 'c4b1n3t';
@@ -12,22 +13,39 @@ export const cabinet: Mission = {
     en: 'A new controller was bolted into a street cabinet last week. The installer had four more to do that day. It answers on the network with a bare status page.',
     ru: 'На прошлой неделе в уличный шкаф поставили новый контроллер. У монтажника в тот день было ещё четыре таких. В сети контроллер отвечает скучной страницей состояния.',
   },
-  known: [{ en: 'Controller: {{http://cabinet.veresk.test/}}', ru: 'Контроллер: {{http://cabinet.veresk.test/}}' }],
+  known: [
+    { en: 'Controller: {{http://cabinet.veresk.test/}}', ru: 'Контроллер: {{http://cabinet.veresk.test/}}' },
+    {
+      en: 'Where to begin with an unknown site: comments in the page source, then {{/robots.txt}}, which says what search engines should stay out of, then manuals and error messages.',
+      ru: 'С чего начинают на незнакомом сайте: комментарии в исходнике страницы, потом {{/robots.txt}}, где написано, куда не пускать поисковики, потом инструкции и тексты ошибок.',
+    },
+  ],
   hints: [
     {
       en: 'Read the page source to the end. Sites also tell robots which places to stay out of.',
       ru: 'Дочитай исходник страницы до конца. А ещё сайты сами говорят роботам, куда не ходить.',
+      done: got(/setup\.txt|Disallow/),
     },
     {
-      en: 'GET {{/robots.txt}} gives the service page, GET {{/docs/setup.txt}} gives the factory login. Did anyone change it?',
-      ru: 'В {{/robots.txt}} есть адрес сервисной страницы, в {{/docs/setup.txt}} заводской логин. Менял ли его кто-нибудь?',
+      en: '{{/docs/setup.txt}} is the manual the page mentions. It gives the factory login. Did anyone change it?',
+      ru: '{{/docs/setup.txt}} — это инструкция, о которой говорит страница. Там заводской логин. Менял ли его кто-нибудь?',
+      done: got(/password "tl300"/),
     },
     {
-      en: '{{curl -d "user=service&pass=tl300" http://cabinet.veresk.test/service/login}} and then {{curl -d "signal=J02&phase=NS" http://cabinet.veresk.test/service/phase}}',
-      ru: '{{curl -d "user=service&pass=tl300" http://cabinet.veresk.test/service/login}} затем {{curl -d "signal=J02&phase=NS" http://cabinet.veresk.test/service/phase}}',
+      en: 'A form is not always sent to the page that shows it. The address is in {{action}}, the names of the fields are in {{input}}.',
+      ru: 'Форма не всегда отправляется на ту же страницу, где лежит. Адрес написан в {{action}}, имена полей в {{input}}.',
+    },
+    {
+      en: '{{curl -d "user=service&pass=tl300" http://cabinet.veresk.test/service/login}}',
+      ru: '{{curl -d "user=service&pass=tl300" http://cabinet.veresk.test/service/login}}',
+      done: got(/^HTTP 200[^]*Welcome, service/),
+    },
+    {
+      en: 'You are in. The service page has another form, and again the address is in {{action}}: {{curl -d "signal=M-02&phase=NS" http://cabinet.veresk.test/service/phase}}',
+      ru: 'Вход есть. На сервисной странице ещё одна форма, и адрес снова в {{action}}: {{curl -d "signal=M-02&phase=NS" http://cabinet.veresk.test/service/phase}}',
     },
   ],
-  route: ['N1', 'J02', 'J09', 'J16', 'J17', 'J18', 'J19', 'J26', 'J33', 'S4'],
+  route: ['N1', 'M-02', 'M-09', 'M-16', 'M-17', 'M-18', 'M-19', 'M-26', 'M-33', 'S4'],
   from: { kind: 'warehouse', name: { en: 'Tool store', ru: 'Склад' } },
   to: { kind: 'garage', name: { en: 'Assembly shop', ru: 'Цех' } },
   seed: 21,
@@ -91,8 +109,9 @@ User-agent: *
 3. Change the password before you close the cabinet.`,
             );
           case '/service':
+            if (post) return text(405, 'This page only shows the form. The form is sent to its action address.', { allow: 'GET' });
             return inside
-              ? html(200, '<h1>Service</h1>\n<form method="post" action="/service/phase">\n  <input name="signal"> <!-- J01..J35 -->\n  <input name="phase">  <!-- NS or EW -->\n</form>')
+              ? html(200, '<h1>Service</h1>\n<form method="post" action="/service/phase">\n  <input name="signal"> <!-- M-01..M-35 -->\n  <input name="phase">  <!-- NS or EW -->\n</form>')
               : html(401, '<form method="post" action="/service/login">\n  <input name="user">\n  <input name="pass" type="password">\n</form>');
           case '/service/login': {
             const b = readBody(req);

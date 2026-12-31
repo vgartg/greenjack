@@ -7,80 +7,80 @@ import { run } from '../src/shell/shell';
 /** Spoilers: one working way through every mission, as typed in the console. */
 export const solutions: Record<string, (game: Game) => void> = {
   'day-shift': (g) => {
-    run(g, `curl -H "X-Api-Key: day-shift" -d '{"phase":"EW"}' http://signals.veresk.test/api/signals/J15`);
+    run(g, `curl -H "X-Api-Key: day-shift" -d '{"phase":"EW"}' http://signals.veresk.test/api/signals/M-15`);
   },
   cabinet: (g) => {
     run(g, 'curl -d "user=service&pass=tl300" http://cabinet.veresk.test/service/login');
-    run(g, 'curl -d "signal=J02&phase=NS" http://cabinet.veresk.test/service/phase');
+    run(g, 'curl -d "signal=M-02&phase=NS" http://cabinet.veresk.test/service/phase');
   },
   neighbour: (g) => {
-    run(g, `curl -X PUT -H "Authorization: Bearer roadworks-22" -d '{"phase":"EW"}' http://api.veresk.test/v1/signals/J29`);
+    run(g, `curl -X PUT -H "Authorization: Bearer roadworks-22" -d '{"phase":"EW"}' http://api.veresk.test/v1/signals/M-29`);
   },
   promotion: (g) => {
     run(g, 'A="Authorization: Bearer intern-7"');
     run(g, `curl -X PATCH -H "$A" -d '{"role":"operator"}' http://office.veresk.test/api/profile`);
-    run(g, `curl -H "$A" -d '{"phase":"EW"}' http://office.veresk.test/api/signals/J07`);
+    run(g, `curl -H "$A" -d '{"phase":"EW"}' http://office.veresk.test/api/signals/M-07`);
   },
   login: (g) => {
     run(g, `curl -d "user=n.orlova' --&pass=x" http://desk.veresk.test/login`);
-    run(g, 'curl -d "signal=J35&phase=NS" http://desk.veresk.test/phase');
+    run(g, 'curl -d "signal=M-35&phase=NS" http://desk.veresk.test/phase');
   },
   badge: (g) => {
     g.vars.T = run(g, `jwt sign '{"alg":"none","typ":"JWT"}' '{"sub":"visitor","role":"operator"}'`);
-    run(g, `curl -H "Authorization: Bearer $T" -d '{"phase":"EW"}' http://pass.veresk.test/signals/J08`);
+    run(g, `curl -H "Authorization: Bearer $T" -d '{"phase":"EW"}' http://pass.veresk.test/signals/M-08`);
   },
   ambulance: (g) => {
     g.vars.C = run(g, 'crc a5 1f 10 01');
     run(g, 'bus send a5 1f 10 01 $C');
   },
   camera: (g) => {
-    run(g, 'curl "http://cams.veresk.test/snapshot?url=http://10.20.0.2/set?node=J07%26phase=NS"');
+    run(g, 'curl "http://cams.veresk.test/snapshot?url=http://10.20.0.2/set?node=M-07%26phase=NS"');
   },
   night: (g) => {
     const env = run(g, 'curl "http://night.veresk.test/files?name=....//config/app.env"');
     g.vars.K = /JWT_KEY=(\S+)/.exec(env)![1];
     g.vars.T = run(g, `jwt sign '{"alg":"HS256","typ":"JWT"}' '{"role":"operator","district":"*"}' $K`);
-    run(g, `curl -H "Authorization: Bearer $T" -d '{"phase":"EW"}' http://night.veresk.test/signals/J22`);
+    run(g, `curl -H "Authorization: Bearer $T" -d '{"phase":"EW"}' http://night.veresk.test/signals/M-22`);
   },
   backup: (g) => {
     g.vars.K = /'(sln-[^']+)'/.exec(run(g, 'curl http://lights.solonets.test/config.php.bak'))![1];
-    run(g, `curl -H "X-Api-Key: $K" -d '{"phase":"EW"}' http://lights.solonets.test/api/signals/J08`);
+    run(g, `curl -H "X-Api-Key: $K" -d '{"phase":"EW"}' http://lights.solonets.test/api/signals/M-08`);
   },
   header: (g) => {
-    run(g, 'curl -H "X-Forwarded-For: 10.20.0.5" -d "signal=J01&phase=NS" http://office.solonets.test/phase');
+    run(g, 'curl -H "X-Forwarded-For: 10.20.0.5" -d "signal=M-01&phase=NS" http://office.solonets.test/phase');
   },
   cookie: (g) => {
     run(g, `S=$(b64 encode '{"name":"guest","level":5}')`);
-    run(g, 'curl -b "seat=$S" -d "signal=J07&phase=EW" http://terminal.solonets.test/phase');
+    run(g, 'curl -b "seat=$S" -d "signal=M-07&phase=EW" http://terminal.solonets.test/phase');
   },
   pin: (g) => {
     run(g, 'fuzz 0000..9999 curl -d "pin=FUZZ" http://panel.solonets.test/unlock');
-    run(g, 'curl -d "signal=J21&phase=EW" http://panel.solonets.test/phase');
+    run(g, 'curl -d "signal=M-21&phase=EW" http://panel.solonets.test/phase');
   },
   operator: (g) => {
     run(g, `curl -d '{"name":"m.vale","pass":{"$ne":""}}' http://port.solonets.test/login`);
-    run(g, `curl -d '{"signal":"J22","phase":"EW"}' http://port.solonets.test/phase`);
+    run(g, `curl -d '{"signal":"M-22","phase":"EW"}' http://port.solonets.test/phase`);
   },
   ping: (g) => {
-    run(g, 'curl "http://tools.solonets.test/ping?host=x;signalctl set J19 EW"');
+    run(g, 'curl "http://tools.solonets.test/ping?host=x;signalctl set M-19 EW"');
   },
   letter: (g) => {
-    run(g, 'curl -d "text=Look&link=http://desk.solonets.test/desk/phase?signal=J26%26phase=NS" http://desk.solonets.test/report');
+    run(g, 'curl -d "text=Look&link=http://desk.solonets.test/desk/phase?signal=M-26%26phase=NS" http://desk.solonets.test/report');
   },
   'weak-key': (g) => {
     g.vars.V = JSON.parse(run(g, 'curl http://pass.solonets.test/visitor').split('\n\n')[1]).token;
     g.vars.K = run(g, 'jwt crack $V').replace('key found: ', '');
     run(g, `T=$(jwt sign '{"alg":"HS256","typ":"JWT"}' '{"role":"operator"}' $K)`);
-    run(g, `curl -H "Authorization: Bearer $T" -d '{"phase":"EW"}' http://pass.solonets.test/signals/J01`);
+    run(g, `curl -H "Authorization: Bearer $T" -d '{"phase":"EW"}' http://pass.solonets.test/signals/M-01`);
   },
   prototype: (g) => {
     run(g, `curl -X PATCH -d '{"__proto__":{"operator":true}}' http://hub.solonets.test/settings`);
-    run(g, `curl -d '{"phase":"NS"}' http://hub.solonets.test/signals/J07`);
+    run(g, `curl -d '{"phase":"NS"}' http://hub.solonets.test/signals/M-07`);
   },
   detour: (g) => {
     run(
       g,
-      'curl "http://board.kremen.test/preview?url=http://timetable.kremen.test/go?to=http://ctrl.lan/set?node=J07%2526phase=EW"',
+      'curl "http://board.kremen.test/preview?url=http://timetable.kremen.test/go?to=http://ctrl.lan/set?node=M-07%2526phase=EW"',
     );
   },
   directory: (g) => {
@@ -88,12 +88,12 @@ export const solutions: Record<string, (game: Game) => void> = {
     g.vars.P = JSON.parse(out.split('\n\n')[1]).find((r: { name: string }) => r.name === 'g.stone').room;
     run(g, 'curl -d "user=g.stone&pass=$P" http://desk.kremen.test/login');
     run(g, 'fuzz 000..999 curl -d "code=FUZZ" http://desk.kremen.test/code');
-    run(g, 'curl -d "signal=J01&phase=NS" http://desk.kremen.test/phase');
+    run(g, 'curl -d "signal=M-01&phase=NS" http://desk.kremen.test/phase');
   },
   timetable: (g) => {
     const xml = '<!DOCTYPE r [<!ENTITY f SYSTEM "file:///srv/import/app.conf">]><route><name>&f;</name></route>';
     g.vars.K = /api_key\s*= (\S+)/.exec(run(g, `curl -d '${xml}' http://import.kremen.test/routes`))![1];
-    run(g, `curl -H "X-Api-Key: $K" -H "X-Real-IP: 10.8.0.7" -d '{"phase":"EW"}' http://signals.kremen.test/signals/J30`);
+    run(g, `curl -H "X-Api-Key: $K" -H "X-Real-IP: 10.8.0.7" -d '{"phase":"EW"}' http://signals.kremen.test/signals/M-30`);
   },
   reset: (g) => {
     const post = (body: string, path: string) => run(g, `curl -d "${body}" http://login.kremen.test${path}`);
@@ -102,10 +102,10 @@ export const solutions: Record<string, (game: Game) => void> = {
     post('login=l.flint', '/forgot');
     post(`login=l.flint&code=${mine + 37}&pass=new`, '/reset');
     post('login=l.flint&pass=new', '/login');
-    post('signal=J26&phase=NS', '/phase');
+    post('signal=M-26&phase=NS', '/phase');
   },
   diagnostics: (g) => {
-    run(g, 'curl "http://photo.kremen.test/show?src=http://diag.lan/ping?host=x;signalctl set J25 EW"');
+    run(g, 'curl "http://photo.kremen.test/show?src=http://diag.lan/ping?host=x;signalctl set M-25 EW"');
   },
   keystream: (g) => {
     g.vars.P = /frame\s+((?:[0-9a-f]{2} ?){6})/.exec(run(g, 'curl http://plough.kremen.test/./journal'))![1].trim();
@@ -117,33 +117,33 @@ export const solutions: Record<string, (game: Game) => void> = {
     run(g, 'M=$(curl http://main.kremen.test/static/motto.txt)');
     run(g, `T=$(jwt sign '{"alg":"HS256","kid":"../static/motto.txt"}' '{"sub":"guest","role":"operator"}' "$M")`);
     run(g, `curl -X PATCH -H "Authorization: Bearer $T" -d '{"areas":["*"]}' http://main.kremen.test/me`);
-    run(g, `curl -H "Authorization: Bearer $T" -d '{"phase":"EW"}' http://main.kremen.test/signals/J29`);
+    run(g, `curl -H "Authorization: Bearer $T" -d '{"phase":"EW"}' http://main.kremen.test/signals/M-29`);
   },
   alarm: (g) => {
-    run(g, 'curl -H "X-HTTP-Method-Override: PUT" "http://lights.zlatov.test/signals/J07?phase=EW"');
+    run(g, 'curl -H "X-HTTP-Method-Override: PUT" "http://lights.zlatov.test/signals/M-07?phase=EW"');
   },
   receipt: (g) => {
     const log = run(g, 'curl http://clock.zlatov.test/app.log');
     g.vars.A = /x-stamp: (\S+)/.exec(log)![1];
     g.vars.B = /x-signature: (\S+)/.exec(log)![1];
-    run(g, `curl -H "X-Stamp: $A" -H "X-Signature: $B" -d '{"signal":"J01","phase":"NS"}' http://clock.zlatov.test/orders`);
+    run(g, `curl -H "X-Stamp: $A" -H "X-Signature: $B" -d '{"signal":"M-01","phase":"NS"}' http://clock.zlatov.test/orders`);
   },
   postcard: (g) => {
     g.vars.K = /tulip\S+/.exec(run(g, 'curl -d "text=<%= settings.lights.key %>" http://tour.zlatov.test/postcard'))![0];
     run(g, `T=$(jwt sign '{"alg":"HS256"}' '{"role":"operator"}' $K)`);
-    run(g, `curl -H "Authorization: Bearer $T" -d '{"phase":"EW"}' http://tour.zlatov.test/signals/J12`);
+    run(g, `curl -H "Authorization: Bearer $T" -d '{"phase":"EW"}' http://tour.zlatov.test/signals/M-12`);
   },
   vault: (g) => {
     run(g, `curl -d "name=x' UNION SELECT 'operator' --&pass=1" http://shift.zlatov.test/join`);
     run(g, 'curl http://shift.zlatov.test/card');
     run(g, 'fuzz 000..999 curl -d "word=FUZZ" http://shift.zlatov.test/start');
-    run(g, 'curl -d "signal=J25&phase=EW" http://shift.zlatov.test/phase');
+    run(g, 'curl -d "signal=M-25&phase=EW" http://shift.zlatov.test/phase');
   },
   boards: (g) => {
     run(g, `curl -d '{"text":"CLOSED"}' http://boards.zaton.test/api/boards/T1`);
   },
   dispatch: (g) => {
-    run(g, 'curl -d "unit=citizen&unit=car-12&at=J05" http://radio.zaton.test/report');
+    run(g, 'curl -d "unit=citizen&unit=car-12&at=M-05" http://radio.zaton.test/report');
   },
   crossing: (g) => {
     run(g, 'curl -d "pass=ZT-0418" http://harbour.zaton.test/bridges/B2/raise');
@@ -152,7 +152,7 @@ export const solutions: Record<string, (game: Game) => void> = {
     run(g, 'curl -d "kw=-900" http://grid.zaton.test/feeders/P1/reserve');
   },
   rubbish: (g) => {
-    run(g, `curl -d '{"query":"mutation { orderTruck(street: \\"J14-J15\\") }"}' http://waste.zaton.test/graphql`);
+    run(g, `curl -d '{"query":"mutation { orderTruck(street: \\"M-14:M-15\\") }"}' http://waste.zaton.test/graphql`);
   },
   doors: (g) => {
     run(g, `curl -d '{"code":true}' http://doors.zaton.test/doors/G1/open`);
@@ -163,31 +163,31 @@ export const solutions: Record<string, (game: Game) => void> = {
   },
   shift: (g) => {
     run(g, `T=$(jwt sign '{"alg":"HS256","kid":"../../dev/null"}' '{"role":"officer"}' '')`);
-    run(g, 'curl -X POST -H "Authorization: Bearer $T" http://duty.zaton.test/radio/J05');
-    run(g, 'curl -X POST -H "Authorization: Bearer $T" http://duty.zaton.test/trucks/J14-J15');
+    run(g, 'curl -X POST -H "Authorization: Bearer $T" http://duty.zaton.test/radio/M-05');
+    run(g, 'curl -X POST -H "Authorization: Bearer $T" http://duty.zaton.test/trucks/M-14:M-15');
   },
   'choices/lamps': (g) => {
-    run(g, `curl -X PUT -d '{"phase":"EW"}' http://lights.zaton.test/v1/signals/J08`);
+    run(g, `curl -X PUT -d '{"phase":"EW"}' http://lights.zaton.test/v1/signals/M-08`);
   },
   'choices/river': (g) => {
     run(g, 'curl -X POST -H "X-Original-URL: /raise" "http://river.zaton.test/?bridge=B1"');
   },
   'choices/waste': (g) => {
-    g.vars.K = /waste-\w+/.exec(run(g, 'curl "http://trucks.zaton.test/order?street=J14-J15&debug=1"'))![0];
-    run(g, 'curl -X POST -H "Authorization: Bearer $K" "http://trucks.zaton.test/order?street=J14-J15"');
+    g.vars.K = /waste-\w+/.exec(run(g, 'curl "http://trucks.zaton.test/order?street=M-14:M-15&debug=1"'))![0];
+    run(g, 'curl -X POST -H "Authorization: Bearer $K" "http://trucks.zaton.test/order?street=M-14:M-15"');
   },
   'everything/air': (g) => {
-    run(g, 'fuzz @words curl -d "pass=FUZZ&at=J05" http://hub.zaton.test/radio');
-    run(g, 'curl -d "pass=dragon&at=J05" http://hub.zaton.test/radio');
+    run(g, 'fuzz @words curl -d "pass=FUZZ&at=M-05" http://hub.zaton.test/radio');
+    run(g, 'curl -d "pass=dragon&at=M-05" http://hub.zaton.test/radio');
     run(g, 'curl -d "code=4826" http://hub.zaton.test/doors/G1');
   },
   'everything/water': (g) => {
     g.vars.C = /KR-77-\w+/.exec(run(g, 'curl http://hub.zaton.test/passes/30'))![0];
     run(g, 'curl -d "code=$C" http://hub.zaton.test/bridges/B2');
-    run(g, `curl -d '{"street":"J14-J15","paid":true}' http://hub.zaton.test/trucks`);
+    run(g, `curl -d '{"street":"M-14:M-15","paid":true}' http://hub.zaton.test/trucks`);
   },
   'everything/dark': (g) => {
-    run(g, 'curl -H "X-Forwarded-For: 10.0.0.5" -d "phase=NS" http://hub.zaton.test/lights/J10');
+    run(g, 'curl -H "X-Forwarded-For: 10.0.0.5" -d "phase=NS" http://hub.zaton.test/lights/M-10');
     run(g, `curl -d "feeder=P1' OR id='P1" http://hub.zaton.test/grid/off`);
   },
 };
@@ -195,18 +195,18 @@ export const solutions: Record<string, (game: Game) => void> = {
 /** What to do on the road when lights are not all there is. Found by trying, kept because it works from most moments. */
 export const plans: Record<string, { plan: Step[]; lead?: number }> = {
   boards: { plan: [[-3, 'sign', 'T1']] },
-  dispatch: { plan: [[2, 'radio', 'J11'], [2.1, 'radio', 'J19']] },
+  dispatch: { plan: [[2, 'radio', 'M-11'], [2.1, 'radio', 'M-19']] },
   crossing: { plan: [[3.5, 'bridge', 'B1'], [3.75, 'bridge', 'B2'], [5, 'bridge', 'B3']] },
   blackout: { plan: [[4.75, 'power', 'P1']] },
-  rubbish: { plan: [[-6.5, 'truck', 'J04-J10'], [-5, 'truck', 'J22-J21']] },
+  rubbish: { plan: [[-6.5, 'truck', 'M-04:M-10'], [-5, 'truck', 'M-22:M-21']] },
   doors: { plan: [[2.25, 'garage', 'G1']] },
   factory: { plan: [[2.75, 'bridge', 'B3'], [4.5, 'garage', 'G1']] },
-  shift: { plan: [[-4.75, 'truck', 'J22-J23'], [1.5, 'radio', 'J04']] },
+  shift: { plan: [[-4.75, 'truck', 'M-22:M-23'], [1.5, 'radio', 'M-04']] },
   'choices/lamps': { plan: [], lead: 7 },
   'choices/river': { plan: [[3.75, 'bridge', 'B1'], [5.25, 'bridge', 'B2']] },
-  'choices/waste': { plan: [[-4.25, 'truck', 'J13-J14'], [4, 'truck', 'J11-J10']] },
-  'everything/air': { plan: [[2.5, 'radio', 'J10'], [4.25, 'garage', 'G1']] },
-  'everything/water': { plan: [[0.75, 'truck', 'J14-J08'], [4.75, 'bridge', 'B2']] },
+  'choices/waste': { plan: [[-4.25, 'truck', 'M-13:M-14'], [4, 'truck', 'M-11:M-10']] },
+  'everything/air': { plan: [[2.5, 'radio', 'M-10'], [4.25, 'garage', 'G1']] },
+  'everything/water': { plan: [[0.75, 'truck', 'M-14:M-08'], [4.75, 'bridge', 'B2']] },
   'everything/dark': { plan: [[2.75, 'power', 'P1']], lead: 7 },
 };
 

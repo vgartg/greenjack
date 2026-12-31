@@ -8,6 +8,8 @@ export interface Mark {
   /** Lowest attention peak of a finished run, in percent. */
   quiet: number;
   hints: number;
+  /** Which hints are open, one bit each: with steps already taken they do not open in a row. */
+  seen?: number;
   fixed: boolean;
   /** Solved before any hint was opened. */
   alone: boolean;
@@ -17,6 +19,7 @@ export interface Mark {
 
 export interface WayMark {
   hints: number;
+  seen?: number;
   done: boolean;
 }
 
@@ -26,6 +29,13 @@ export const empty = (): Mark => ({ solved: false, quiet: 100, hints: 0, fixed: 
 
 const number = (v: unknown, or: number) =>
   typeof v === 'number' && Number.isFinite(v) ? Math.round(Math.min(100, Math.max(0, v))) : or;
+
+const bits = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v > 0 && v < 256 ? { seen: v } : {});
+
+/** Open hints as bits. Older saves only have their number. */
+export const opened = ({ hints, seen = 0 }: { hints: number; seen?: number }) => seen || (1 << Math.min(hints, 7)) - 1;
+
+const joinSeen = (a: { seen?: number }, b: { seen?: number }) => (a.seen || b.seen ? { seen: (a.seen ?? 0) | (b.seen ?? 0) } : {});
 
 /** Reads marks from storage or from the network, where anything may arrive. */
 export function clean(raw: unknown, known: (id: string) => boolean): Marks {
@@ -40,6 +50,7 @@ export function clean(raw: unknown, known: (id: string) => boolean): Marks {
       solved,
       quiet: number(v.quiet, 100),
       hints,
+      ...bits(v.seen),
       fixed: solved && v.fixed === true,
       // Saves from before there was such a field.
       alone: solved && (typeof v.alone === 'boolean' ? v.alone : hints === 0),
@@ -54,7 +65,7 @@ function cleanWays(raw: unknown): Mark['ways'] {
   if (!raw || typeof raw !== 'object') return undefined;
   const list = Object.entries(raw).filter(([id, w]) => /^[a-z]{1,12}$/.test(id) && w && typeof w === 'object');
   if (!list.length) return undefined;
-  return Object.fromEntries(list.slice(0, 6).map(([id, w]) => [id, { hints: number(w.hints, 0), done: w.done === true }]));
+  return Object.fromEntries(list.slice(0, 6).map(([id, w]) => [id, { hints: number(w.hints, 0), ...bits(w.seen), done: w.done === true }]));
 }
 
 function mergeWays(a: Mark['ways'], b: Mark['ways']): Mark['ways'] {
@@ -62,7 +73,7 @@ function mergeWays(a: Mark['ways'], b: Mark['ways']): Mark['ways'] {
   const out = { ...a };
   for (const [id, y] of Object.entries(b)) {
     const x = out[id];
-    out[id] = x ? { hints: Math.max(x.hints, y.hints), done: x.done || y.done } : y;
+    out[id] = x ? { hints: Math.max(x.hints, y.hints), ...joinSeen(x, y), done: x.done || y.done } : y;
   }
   return out;
 }
@@ -78,6 +89,7 @@ export function merge(a: Marks, b: Marks): Marks {
           solved: x.solved || y.solved,
           quiet: Math.min(x.quiet, y.quiet),
           hints: Math.max(x.hints, y.hints),
+          ...joinSeen(x, y),
           fixed: x.fixed || y.fixed,
           alone: x.alone || y.alone,
           ...(ways && { ways }),
@@ -94,7 +106,7 @@ export function finished(mission: Mission, mark: Mark, used: ReadonlySet<Tool>):
   const ways = { ...mark.ways };
   // The lesson and the fix only appear afterwards, so a way is new until it is done.
   const fresh = found.some((w) => !ways[w.id]?.done && !ways[w.id]?.hints);
-  for (const w of found) ways[w.id] = { hints: ways[w.id]?.hints ?? 0, done: true };
+  for (const w of found) ways[w.id] = { ...(ways[w.id] ?? { hints: 0 }), done: true };
   const own = !found.length && !mark.solved && !mark.hints;
   return { found, change: { ways, alone: mark.alone || fresh || own } };
 }

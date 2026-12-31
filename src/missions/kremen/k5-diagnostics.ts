@@ -1,3 +1,4 @@
+import { got } from '../steps';
 import { isAxis } from '../common';
 import { json, makeReq, notFound, text } from '../../net/http';
 import { sh, type Commands } from '../../net/sh';
@@ -25,17 +26,19 @@ export const diagnostics: Mission = {
     {
       en: 'The server fetches any address, that part you know from Veresk. Ask for {{http://photo.kremen.test/show?src=http://archive.lan/}} and see who else lives inside.',
       ru: 'Сервер сходит по любому адресу, это ты знаешь по Вереску. Запроси {{http://photo.kremen.test/show?src=http://archive.lan/}} и посмотри, кто ещё живёт внутри.',
+      done: got(/diag\.lan \(mechanics\)/),
     },
     {
       en: 'At {{http://photo.kremen.test/show?src=http://diag.lan/ping?host=ctrl.lan}} the answer comes from a program. You met such a page in Solonets.',
       ru: 'По адресу {{http://photo.kremen.test/show?src=http://diag.lan/ping?host=ctrl.lan}} отвечает программа. Такая страница тебе уже встречалась в Солонце.',
+      done: got(/^PING |Lights by hand/m),
     },
     {
-      en: '{{curl "http://photo.kremen.test/show?src=http://diag.lan/ping?host=x;signalctl set J25 EW"}}',
-      ru: '{{curl "http://photo.kremen.test/show?src=http://diag.lan/ping?host=x;signalctl set J25 EW"}}',
+      en: '{{curl "http://photo.kremen.test/show?src=http://diag.lan/ping?host=x;signalctl set M-25 EW"}}',
+      ru: '{{curl "http://photo.kremen.test/show?src=http://diag.lan/ping?host=x;signalctl set M-25 EW"}}',
     },
   ],
-  route: ['W4', 'J25', 'J26', 'J27', 'J21', 'J22', 'J16', 'J10', 'J11', 'J05', 'N4'],
+  route: ['W4', 'M-25', 'M-26', 'M-27', 'M-21', 'M-22', 'M-16', 'M-10', 'M-11', 'M-05', 'N4'],
   from: { kind: 'hospital', name: { en: 'Clinic', ru: 'Клиника' } },
   to: { kind: 'warehouse', name: { en: 'Ore store', ru: 'Склад руды' } },
   seed: 1,
@@ -78,7 +81,7 @@ if (!isJpeg(res)) return text('no picture')`,
   },
   create: () => {
     const diag: Host = (req, ctx) => {
-      if (req.path === '/') return text(200, 'diagnostics, for mechanics\nGET /ping?host=ctrl.lan\n\nLights by hand: signalctl set J01 NS');
+      if (req.path === '/') return text(200, 'diagnostics, for mechanics\nGET /ping?host=ctrl.lan\n\nLights by hand: signalctl set M-01 NS');
       if (req.path !== '/ping') return notFound();
       const commands: Commands = {
         ping: (args) => {
@@ -91,7 +94,7 @@ if (!isJpeg(res)) return text('no picture')`,
         whoami: () => 'root',
         echo: (args) => args.join(' '),
         signalctl: ([verb, id = '', axis]) => {
-          if (verb !== 'set' || !isAxis(axis)) return 'usage: signalctl set J01 NS|EW';
+          if (verb !== 'set' || !isAxis(axis)) return 'usage: signalctl set M-01 NS|EW';
           return ctx.force(id, axis) ? `${id} set to ${axis} for 12 s` : `signalctl: no signal ${id}`;
         },
       };

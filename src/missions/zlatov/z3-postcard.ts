@@ -1,3 +1,4 @@
+import { got, sent } from '../steps';
 import { badJson, bearer, setPhase } from '../common';
 import { json, notFound, readBody, text } from '../../net/http';
 import { decodeJwt, hs256, signJwt } from '../../net/jwt';
@@ -24,25 +25,32 @@ export const postcard: Mission = {
       ru: 'Открытка: {{curl -d "text=Привет из города <%= city %>" http://tour.zlatov.test/postcard}}',
     },
     { en: 'Guest pass: {{http://tour.zlatov.test/pass}}', ru: 'Гостевой пропуск: {{http://tour.zlatov.test/pass}}' },
-    { en: 'Signals: POST {{http://tour.zlatov.test/signals/J12}}', ru: 'Светофоры: POST {{http://tour.zlatov.test/signals/J12}}' },
+    { en: 'Signals: POST {{http://tour.zlatov.test/signals/M-12}}', ru: 'Светофоры: POST {{http://tour.zlatov.test/signals/M-12}}' },
   ],
   hints: [
     {
       en: 'The page fills in the city. Does it know only this one word, or does it calculate? Try {{curl -d "text=<%= 7*7 %>" http://tour.zlatov.test/postcard}}',
       ru: 'Страница подставляет город. Она знает только это слово или умеет считать? Попробуй {{curl -d "text=<%= 7*7 %>" http://tour.zlatov.test/postcard}}',
+      done: got(/^49$|is not defined|"printer"/m),
     },
     {
       en: 'Name something that does not exist, and the error lists what does. Then print it whole: {{curl -d "text=<%= settings %>" http://tour.zlatov.test/postcard}}',
       ru: 'Назови то, чего нет, и ошибка перечислит то, что есть. А потом распечатай целиком: {{curl -d "text=<%= settings %>" http://tour.zlatov.test/postcard}}',
+      done: got(new RegExp(KEY)),
     },
     {
-      en: `{{T=$(jwt sign '{"alg":"HS256","typ":"JWT"}' '{"role":"operator"}' ${KEY})}} and then {{curl -H "Authorization: Bearer $T" -d '{"phase":"EW"}' http://tour.zlatov.test/signals/J12}}`,
-      ru: `{{T=$(jwt sign '{"alg":"HS256","typ":"JWT"}' '{"role":"operator"}' ${KEY})}} затем {{curl -H "Authorization: Bearer $T" -d '{"phase":"EW"}' http://tour.zlatov.test/signals/J12}}`,
+      en: `Both the key and the role it needs are printed there: {{T=$(jwt sign '{"alg":"HS256","typ":"JWT"}' '{"role":"operator"}' ${KEY})}}`,
+      ru: `Там напечатаны и ключ, и нужная роль: {{T=$(jwt sign '{"alg":"HS256","typ":"JWT"}' '{"role":"operator"}' ${KEY})}}`,
+      done: sent(/^jwt sign .*operator/s),
+    },
+    {
+      en: `{{curl -H "Authorization: Bearer $T" -d '{"phase":"EW"}' http://tour.zlatov.test/signals/M-12}}`,
+      ru: `{{curl -H "Authorization: Bearer $T" -d '{"phase":"EW"}' http://tour.zlatov.test/signals/M-12}}`,
     },
   ],
-  route: ['E1', 'J12', 'J11', 'J17', 'J16', 'J15', 'J14', 'J20', 'J26', 'S1'],
+  route: ['E1', 'M-12', 'M-11', 'M-17', 'M-16', 'M-15', 'M-14', 'M-20', 'M-26', 'S1'],
   from: { kind: 'museum', name: { en: 'Tourist office', ru: 'Турбюро' } },
-  via: [{ after: 'J15', place: { kind: 'market', name: { en: 'Costumes', ru: 'Костюмы' } } }],
+  via: [{ after: 'M-15', place: { kind: 'market', name: { en: 'Costumes', ru: 'Костюмы' } } }],
   to: { kind: 'garage', name: { en: 'Laundry', ru: 'Прачечная' } },
   seed: 3,
   chase: {
@@ -105,7 +113,7 @@ return render('<p><%= text %></p>', {
           if (req.path === '/pass') {
             return json(200, { token: signJwt({ alg: 'HS256', typ: 'JWT' }, { sub: 'tourist', role: 'guest' }, KEY) });
           }
-          const m = /^\/signals\/(J\d\d)$/.exec(req.path);
+          const m = /^\/signals\/(M-\d\d)$/.exec(req.path);
           if (!m) return notFound();
           if (req.method !== 'POST') return json(405, { error: 'use POST {"phase": "NS" | "EW"}' });
           const token = decodeJwt(bearer(req.headers.authorization));

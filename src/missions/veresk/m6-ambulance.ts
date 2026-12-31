@@ -1,3 +1,4 @@
+import { got, sent } from '../steps';
 import type { Axis } from '../../city/map';
 import { toHex } from '../../net/crc';
 import { notFound, text } from '../../net/http';
@@ -6,10 +7,10 @@ import type { Bus, Mission } from '../types';
 
 // Junctions the ambulances of this mission use. None is on the player's route.
 const HEARD: [string, Axis][] = [
-  ['J22', 'NS'],
-  ['J15', 'NS'],
-  ['J08', 'NS'],
-  ['J27', 'EW'],
+  ['M-22', 'NS'],
+  ['M-15', 'NS'],
+  ['M-08', 'NS'],
+  ['M-27', 'EW'],
 ];
 
 function bus(): Bus {
@@ -47,17 +48,19 @@ export const ambulance: Mission = {
     {
       en: 'Compare the frames you hear byte by byte. The first is always the same, the second follows the junction number in hex.',
       ru: 'Сравни услышанные кадры побайтно. Первый байт всегда один и тот же, второй — номер перекрёстка в hex.',
+      done: got(/bad checksum|byte 1 /),
     },
     {
       en: 'Change the junction and the light drops the frame because of the last two bytes. A checksum has no secret in it: count a new one.',
       ru: 'Поменяешь перекрёсток, и светофор отбросит кадр из-за двух последних байтов. В контрольной сумме нет секрета: посчитай новую.',
+      done: sent(/^crc /),
     },
     {
-      en: 'J31 is 1f, NS is 01. Run {{crc a5 1f 10 01}} and append the two bytes: {{bus send a5 1f 10 01 .. ..}}',
-      ru: 'J31 — это 1f, NS — это 01. Выполни {{crc a5 1f 10 01}} и допиши два байта: {{bus send a5 1f 10 01 .. ..}}',
+      en: 'M-31 is 1f, NS is 01. Run {{crc a5 1f 10 01}} and append the two bytes: {{bus send a5 1f 10 01 .. ..}}',
+      ru: 'M-31 — это 1f, NS — это 01. Выполни {{crc a5 1f 10 01}} и допиши два байта: {{bus send a5 1f 10 01 .. ..}}',
     },
   ],
-  route: ['S2', 'J31', 'J24', 'J25', 'J18', 'J19', 'J12', 'J13', 'J14', 'E1'],
+  route: ['S2', 'M-31', 'M-24', 'M-25', 'M-18', 'M-19', 'M-12', 'M-13', 'M-14', 'E1'],
   from: { kind: 'villa', name: { en: 'Patient', ru: 'Пациент' } },
   to: { kind: 'hospital', name: { en: 'Hospital', ru: 'Больница' } },
   seed: 76,

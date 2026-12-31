@@ -4,6 +4,7 @@ import type { Gear, Tool } from '../city/gear';
 import type { Chase, Outcome } from '../city/world';
 import type { Req, Res } from '../net/http';
 import type { Text } from '../ui/i18n';
+import type { Hint } from './steps';
 
 /** What a simulated server may do to the city. */
 export interface Ctx {
@@ -68,7 +69,7 @@ export interface Way {
   name: Text;
   tools: Tool[];
   weakness: Weakness;
-  hints: Text[];
+  hints: Hint[];
 }
 
 export interface Mission {
@@ -81,7 +82,7 @@ export interface Mission {
   brief: Text;
   /** Facts the player starts with. */
   known: Text[];
-  hints: Text[];
+  hints: Hint[];
   /** With several ways the hints live there and `hints` stays empty. */
   ways?: Way[];
   /** Junctions the player controls legitimately. */

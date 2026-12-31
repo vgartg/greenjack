@@ -1,3 +1,4 @@
+import { got } from '../steps';
 import { badJson, setPhase } from '../common';
 import { html, json, notFound, readBody, text } from '../../net/http';
 import type { Mission } from '../types';
@@ -14,7 +15,7 @@ export const backup: Mission = {
   },
   known: [
     { en: 'Service page: {{http://lights.solonets.test/}}', ru: 'Страница службы: {{http://lights.solonets.test/}}' },
-    { en: 'Signals: POST {{http://lights.solonets.test/api/signals/J08}}', ru: 'Светофоры: POST {{http://lights.solonets.test/api/signals/J08}}' },
+    { en: 'Signals: POST {{http://lights.solonets.test/api/signals/M-08}}', ru: 'Светофоры: POST {{http://lights.solonets.test/api/signals/M-08}}' },
     {
       en: 'New tool: {{fuzz @paths curl http://lights.solonets.test/FUZZ}} repeats a command with every word of a list',
       ru: 'Новый инструмент: {{fuzz @paths curl http://lights.solonets.test/FUZZ}} повторяет команду с каждым словом из списка',
@@ -24,17 +25,19 @@ export const backup: Mission = {
     {
       en: 'The page is made by {{config.php}} among others. The server runs .php files and shows only their output. What does it do with a file whose name ends differently?',
       ru: 'Страницу среди прочих собирает {{config.php}}. Файлы .php сервер выполняет и показывает только результат. А что он сделает с файлом, у которого другое окончание?',
+      done: got(/\$api_key = /),
     },
     {
       en: 'Editors and people leave .bak, .old and ~ behind. Try {{curl http://lights.solonets.test/config.php.bak}}',
       ru: 'Редакторы и люди оставляют после себя .bak, .old и ~. Попробуй {{curl http://lights.solonets.test/config.php.bak}}',
+      done: (a) => !a.unseen && got(/\$api_key = /)(a),
     },
     {
-      en: `{{curl -H "X-Api-Key: ${KEY}" -d '{"phase":"EW"}' http://lights.solonets.test/api/signals/J08}}`,
-      ru: `{{curl -H "X-Api-Key: ${KEY}" -d '{"phase":"EW"}' http://lights.solonets.test/api/signals/J08}}`,
+      en: `{{curl -H "X-Api-Key: ${KEY}" -d '{"phase":"EW"}' http://lights.solonets.test/api/signals/M-08}}`,
+      ru: `{{curl -H "X-Api-Key: ${KEY}" -d '{"phase":"EW"}' http://lights.solonets.test/api/signals/M-08}}`,
     },
   ],
-  route: ['W1', 'J08', 'J09', 'J02', 'J03', 'J05', 'N4'],
+  route: ['W1', 'M-08', 'M-09', 'M-02', 'M-03', 'M-05', 'N4'],
   from: { kind: 'hotel', name: { en: 'Pension', ru: 'Пансионат' } },
   to: { kind: 'office', name: { en: 'Port office', ru: 'Управа порта' } },
   seed: 2,
@@ -85,7 +88,7 @@ root /srv/lights/public;
           case '/config.php.bak':
             return text(200, `<?php\n// Pavel: copy before the move, delete later\n$api_key = '${KEY}';\n$accepts = 'POST {"phase": "NS" | "EW"}';`);
         }
-        const m = /^\/api\/signals\/(J\d\d)$/.exec(req.path);
+        const m = /^\/api\/signals\/(M-\d\d)$/.exec(req.path);
         if (!m) return notFound();
         if (req.method !== 'POST') return json(405, { error: 'use POST' });
         if (req.headers['x-api-key'] !== KEY) return json(401, { error: 'X-Api-Key is missing or wrong' });

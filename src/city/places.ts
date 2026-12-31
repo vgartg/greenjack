@@ -62,7 +62,7 @@ export function plots(site: Site, mission: Mission): Plots {
   const hideout = garage && settle({ kind: 'hideout', name: garage.name }, lanes.find((l) => l.from === garage.after)!, garage.id);
   return {
     places: wanted.map(([place, lane], i) => settle(place, lane, String.fromCharCode(65 + i))),
-    power: power ? settle({ kind: 'substation', name: { en: 'Substation', ru: 'Подстанция' } }, site.map.lanes.get(power.street.replace('-', '>'))!, power.id) : null,
+    power: power ? settle({ kind: 'substation', name: { en: 'Substation', ru: 'Подстанция' } }, site.map.lanes.get(power.street.replace(':', '>'))!, power.id) : null,
     garage: hideout ?? null,
   };
 }
@@ -79,8 +79,12 @@ function obstacles({ map, look }: Site): Box[] {
 
 const labelBox = ({ x, y }: { x: number; y: number }): Box => [x - 2.4, y - 0.6, x + 2.4, y + 0.6];
 
+/** The number of a junction, at its upper left corner. */
+export const PLATE = 1.7;
+export const plateBox = ({ x, y }: { x: number; y: number }): Box => [x - 1.15 - PLATE - 0.1, y - 2.05, x - 1, y - 1];
+
 const plates = ({ map, look }: Site): Box[] => [
-  ...map.junctions.map((j): Box => [j.x - 2.7, j.y - 2, j.x - 1, j.y - 1]),
+  ...map.junctions.map(plateBox),
   ...look.labels.map(labelBox),
 ];
 

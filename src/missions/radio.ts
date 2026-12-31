@@ -8,7 +8,7 @@ const CODE = { NS: 0x01, EW: 0x02 } as const;
 
 /** A priority request: sync, junction, command, phase, CRC-16. */
 export const frame = (id: string, axis: Axis): number[] =>
-  withCrc([SYNC, Number(id.slice(1)), PRIORITY, CODE[axis]]);
+  withCrc([SYNC, Number(id.slice(2)), PRIORITY, CODE[axis]]);
 
 /** What a traffic light does with the bytes it hears. */
 export function receive(bytes: number[], ctx: Ctx): string {
@@ -19,7 +19,7 @@ export function receive(bytes: number[], ctx: Ctx): string {
   if (bytes[2] !== PRIORITY) return 'dropped: unknown command';
   const axis = bytes[3] === CODE.NS ? 'NS' : bytes[3] === CODE.EW ? 'EW' : null;
   if (!axis) return 'dropped: unknown phase';
-  const id = 'J' + String(bytes[1]).padStart(2, '0');
+  const id = 'M-' + String(bytes[1]).padStart(2, '0');
   if (!ctx.force(id, axis)) return 'no answer: nobody has this number';
   return `${id}: priority accepted, ${axis} for 12 s`;
 }

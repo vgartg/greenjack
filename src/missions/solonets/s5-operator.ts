@@ -1,3 +1,4 @@
+import { got } from '../steps';
 import { setPhase } from '../common';
 import { cookies, json, notFound, readBody, text } from '../../net/http';
 import type { Mission } from '../types';
@@ -64,23 +65,29 @@ export const operatorQuery: Mission = {
       ru: `Вход: {{curl -d '{"name":"guest","pass":"guest"}' http://port.solonets.test/login}}`,
     },
     { en: 'Who works here: {{http://port.solonets.test/team}}', ru: 'Кто здесь работает: {{http://port.solonets.test/team}}' },
-    { en: 'Then: POST /phase, {"signal":"J22","phase":"EW"}', ru: 'Потом: POST /phase, {"signal":"J22","phase":"EW"}' },
+    { en: 'Then: POST /phase, {"signal":"M-22","phase":"EW"}', ru: 'Потом: POST /phase, {"signal":"M-22","phase":"EW"}' },
   ],
   hints: [
     {
       en: 'In JSON a value does not have to be a string. Send an object instead of the password and read the error.',
       ru: 'В JSON значение не обязано быть строкой. Пришли вместо пароля объект и прочитай ошибку.',
+      done: got(/users\.findOne/),
     },
     {
       en: 'Document databases take conditions as objects: {{$gt}}, {{$ne}}, {{$regex}}. “Not equal to an empty string” fits every password.',
       ru: 'Документные базы принимают условия объектами: {{$gt}}, {{$ne}}, {{$regex}}. «Не равно пустой строке» подходит к любому паролю.',
     },
     {
-      en: `{{curl -d '{"name":"m.vale","pass":{"$ne":""}}' http://port.solonets.test/login}} and then {{curl -d '{"signal":"J22","phase":"EW"}' http://port.solonets.test/phase}}`,
-      ru: `{{curl -d '{"name":"m.vale","pass":{"$ne":""}}' http://port.solonets.test/login}} затем {{curl -d '{"signal":"J22","phase":"EW"}' http://port.solonets.test/phase}}`,
+      en: `{{curl -d '{"name":"m.vale","pass":{"$ne":""}}' http://port.solonets.test/login}}`,
+      ru: `{{curl -d '{"name":"m.vale","pass":{"$ne":""}}' http://port.solonets.test/login}}`,
+      done: got(/"role": "operator"/),
+    },
+    {
+      en: `You are the operator now: {{curl -d '{"signal":"M-22","phase":"EW"}' http://port.solonets.test/phase}}`,
+      ru: `Теперь ты оператор: {{curl -d '{"signal":"M-22","phase":"EW"}' http://port.solonets.test/phase}}`,
     },
   ],
-  route: ['W3', 'J22', 'J23', 'J16', 'J17', 'J18', 'J11', 'J12', 'J05', 'J06', 'N5'],
+  route: ['W3', 'M-22', 'M-23', 'M-16', 'M-17', 'M-18', 'M-11', 'M-12', 'M-05', 'M-06', 'N5'],
   from: { kind: 'depot', name: { en: 'Boat yard', ru: 'Верфь' } },
   to: { kind: 'museum', name: { en: 'Archive', ru: 'Архив' } },
   seed: 1,

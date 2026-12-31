@@ -1,3 +1,4 @@
+import { got } from '../steps';
 import { badJson, order } from '../common';
 import { json, notFound, readBody, text } from '../../net/http';
 import type { Mission } from '../types';
@@ -34,6 +35,7 @@ export const doors: Mission = {
     {
       en: 'The code is a string of six signs, too long to guess. But JSON knows more than strings. What else can you put after the colon?',
       ru: 'Код — строка из шести знаков, подбирать долго. Но в JSON бывают не только строки. Что ещё можно поставить после двоеточия?',
+      done: got(/"got": "(?!string|undefined)/),
     },
     {
       en: 'In old scripting languages == bends both sides until they fit. Any text that is not empty equals the value true.',
@@ -44,12 +46,12 @@ export const doors: Mission = {
       ru: `{{curl -d '{"code":true}' http://doors.zaton.test/doors/G1/open}}`,
     },
   ],
-  route: ['E1', 'J12', 'J11', 'J10', 'J16', 'J15', 'J14', 'J20', 'J19', 'J25', 'S0'],
+  route: ['E1', 'M-12', 'M-11', 'M-10', 'M-16', 'M-15', 'M-14', 'M-20', 'M-19', 'M-25', 'S0'],
   from: { kind: 'office', name: { en: 'Notary', ru: 'Нотариус' } },
   to: { kind: 'villa', name: { en: 'Aunt Vera', ru: 'Тётя Вера' } },
   seed: 33,
   chase: { patrols: [{ gate: 'N2', after: 2 }, { gate: 'W3', after: 4 }, { gate: 'S3', after: 6 }] },
-  gear: { garage: { id: 'G1', after: 'J11', name: { en: 'Empty garage', ru: 'Пустой гараж' } } },
+  gear: { garage: { id: 'G1', after: 'M-11', name: { en: 'Empty garage', ru: 'Пустой гараж' } } },
   lesson: {
     en: 'You did not guess the code, you changed the question. Wherever the format allows it, send another type: true, 0, null, an array, an object. PHP before version 8 and careless == in JavaScript still fall for it.',
     ru: 'Ты не угадал код, ты поменял вопрос. Везде, где формат позволяет, присылай другой тип: true, 0, null, массив, объект. На этом до сих пор ловятся PHP до восьмой версии и небрежные == в JavaScript.',

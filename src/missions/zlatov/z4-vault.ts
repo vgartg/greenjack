@@ -1,3 +1,4 @@
+import { got } from '../steps';
 import { setPhase } from '../common';
 import { cookies, json, notFound, readBody, text } from '../../net/http';
 import { query, SqlError, type Db } from '../../net/sql';
@@ -21,26 +22,37 @@ export const vault: Mission = {
   known: [
     { en: 'Sign up: {{curl -d "name=alex&pass=1234" http://shift.zlatov.test/join}}', ru: 'Записаться: {{curl -d "name=alex&pass=1234" http://shift.zlatov.test/join}}' },
     { en: 'Your card: {{http://shift.zlatov.test/card}}', ru: 'Твоя карточка: {{http://shift.zlatov.test/card}}' },
-    { en: 'Then: POST /phase, body signal=J25&phase=NS', ru: 'Потом: POST /phase, тело signal=J25&phase=NS' },
+    { en: 'Then: POST /phase, body signal=M-25&phase=NS', ru: 'Потом: POST /phase, тело signal=M-25&phase=NS' },
   ],
   hints: [
     {
       en: 'The form stores your name exactly as it is. Who reads it afterwards? Sign up as {{o\'brien}} and look at your card.',
       ru: 'Форма сохраняет имя ровно таким, какое оно есть. А кто его потом читает? Запишись как {{o\'brien}} и посмотри на карточку.',
+      done: got(/Card printer/),
     },
     {
       en: 'The card puts the stored name into a query of its own, and here the quote works. The first row decides your role: {{curl -d "name=x\' UNION SELECT \'operator\' --&pass=1" http://shift.zlatov.test/join}}',
       ru: 'Карточка вставляет сохранённое имя в собственный запрос, и вот тут кавычка срабатывает. Роль решает первая строка: {{curl -d "name=x\' UNION SELECT \'operator\' --&pass=1" http://shift.zlatov.test/join}}',
     },
     {
-      en: 'Open {{http://shift.zlatov.test/card}} , then the word of the night: {{fuzz 000..999 curl -d "word=FUZZ" http://shift.zlatov.test/start}} , then {{curl -d "signal=J25&phase=EW" http://shift.zlatov.test/phase}}',
-      ru: 'Открой {{http://shift.zlatov.test/card}} , затем пароль ночи: {{fuzz 000..999 curl -d "word=FUZZ" http://shift.zlatov.test/start}} , затем {{curl -d "signal=J25&phase=EW" http://shift.zlatov.test/phase}}',
+      en: 'The role changes only when the card is printed: {{http://shift.zlatov.test/card}}',
+      ru: 'Роль меняется, только когда печатают карточку: {{http://shift.zlatov.test/card}}',
+      done: got(/"role": "operator"/),
+    },
+    {
+      en: 'The word of the night is three digits: {{fuzz 000..999 curl -d "word=FUZZ" http://shift.zlatov.test/start}}',
+      ru: 'Пароль ночи — три цифры: {{fuzz 000..999 curl -d "word=FUZZ" http://shift.zlatov.test/start}}',
+      done: got(/shift has started/),
+    },
+    {
+      en: '{{curl -d "signal=M-25&phase=EW" http://shift.zlatov.test/phase}}',
+      ru: '{{curl -d "signal=M-25&phase=EW" http://shift.zlatov.test/phase}}',
     },
   ],
   site: airport,
-  route: ['W4', 'J25', 'J26', 'J20', 'J14', 'J08', 'J02', 'J03', 'J09', 'J11', 'J05', 'J06', 'E0'],
+  route: ['W4', 'M-25', 'M-26', 'M-20', 'M-14', 'M-08', 'M-02', 'M-03', 'M-09', 'M-11', 'M-05', 'M-06', 'E0'],
   from: { kind: 'bank', name: { en: 'The Mint', ru: 'Монетный двор' } },
-  via: [{ after: 'J20', place: { kind: 'villa', name: { en: 'Safecracker', ru: 'Медвежатник' } } }, { after: 'J03', place: { kind: 'hotel', name: { en: 'Accountant', ru: 'Бухгалтер' } } }],
+  via: [{ after: 'M-20', place: { kind: 'villa', name: { en: 'Safecracker', ru: 'Медвежатник' } } }, { after: 'M-03', place: { kind: 'hotel', name: { en: 'Accountant', ru: 'Бухгалтер' } } }],
   to: { kind: 'warehouse', name: { en: 'Hangar 5', ru: 'Ангар 5' } },
   seed: 6,
   chase: {
@@ -126,7 +138,7 @@ catch (e) { return text(500, 'Sorry') }`,
               if (me.role !== 'operator') return text(403, `Your card says ${me.role}. Operators only.`);
               if (String(body.word ?? '') !== WORD) return text(403, 'Wrong word.');
               me.started = true;
-              return text(200, 'The shift has started. POST /phase signal=J01&phase=NS');
+              return text(200, 'The shift has started. POST /phase signal=M-01&phase=NS');
             case '/phase':
               if (!me?.started) return text(401, 'Your shift has not started.');
               if (!post) return json(405, { error: 'use POST' });

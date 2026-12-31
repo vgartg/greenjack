@@ -1,6 +1,7 @@
 import { setPhase } from '../common';
 import { cookies, html, json, notFound, readBody, text } from '../../net/http';
 import { query, SqlError, type Db } from '../../net/sql';
+import { got } from '../steps';
 import type { Mission } from '../types';
 
 export const login: Mission = {
@@ -19,17 +20,23 @@ export const login: Mission = {
     {
       en: `Log in the way Conor does: {{curl -d "user=o'brien&pass=x" http://desk.veresk.test/login}} and read the error closely.`,
       ru: `Войди так, как это делает Конор: {{curl -d "user=o'brien&pass=x" http://desk.veresk.test/login}} и внимательно прочитай ошибку.`,
+      done: got(/Database error/),
     },
     {
       en: 'Your quote ends the string and the rest becomes SQL. -- turns the password check into a comment. The first row found is the one that logs in, so pick somebody useful from {{/staff}}.',
       ru: 'Твоя кавычка закрывает строку, а всё дальше — уже SQL. -- превращает проверку пароля в комментарий. Входит первая найденная строка, поэтому выбери на {{/staff}} кого-то полезного.',
     },
     {
-      en: `{{curl -d "user=n.orlova' --&pass=x" http://desk.veresk.test/login}} and then {{curl -d "signal=J35&phase=NS" http://desk.veresk.test/phase}}`,
-      ru: `{{curl -d "user=n.orlova' --&pass=x" http://desk.veresk.test/login}} затем {{curl -d "signal=J35&phase=NS" http://desk.veresk.test/phase}}`,
+      en: `{{curl -d "user=n.orlova' --&pass=x" http://desk.veresk.test/login}}`,
+      ru: `{{curl -d "user=n.orlova' --&pass=x" http://desk.veresk.test/login}}`,
+      done: got(/Your role: operator/),
+    },
+    {
+      en: 'You are logged in as an operator, the answer names the next address: {{curl -d "signal=M-35&phase=NS" http://desk.veresk.test/phase}}',
+      ru: 'Ты вошёл как оператор, следующий адрес написан в ответе: {{curl -d "signal=M-35&phase=NS" http://desk.veresk.test/phase}}',
     },
   ],
-  route: ['S6', 'J35', 'J28', 'J21', 'J20', 'J19', 'J18', 'J11', 'J04', 'N3'],
+  route: ['S6', 'M-35', 'M-28', 'M-21', 'M-20', 'M-19', 'M-18', 'M-11', 'M-04', 'N3'],
   from: { kind: 'hotel', name: { en: 'Hotel', ru: 'Гостиница' } },
   to: { kind: 'museum', name: { en: 'Library', ru: 'Библиотека' } },
   seed: 54,
@@ -101,7 +108,7 @@ db.get(\`SELECT * FROM users WHERE name = '\${name}'\`)`,
                 if (!row) return text(401, 'Wrong user or password.');
                 const sid = `s${sessions.size + 1}`;
                 sessions.set(sid, { name: row.name, role: row.role });
-                return text(200, `Hello, ${row.name}. Your role: ${row.role}.\nSignals: POST /phase signal=J01&phase=NS`, {
+                return text(200, `Hello, ${row.name}. Your role: ${row.role}.\nSignals: POST /phase signal=M-01&phase=NS`, {
                   'set-cookie': `desk=${sid}`,
                 });
               } catch (e) {

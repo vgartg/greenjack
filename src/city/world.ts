@@ -44,6 +44,9 @@ export interface Truck {
 export type Outcome = 'done' | 'none' | 'busy';
 
 export const COUNTDOWN = 3;
+/** The longest the car waits for a moment at which it would not get through by itself. */
+const PATIENT = 15;
+const LOOK = 1.5;
 /** Seconds at a stop. */
 export const BOARDING = 3;
 /** In a chase the player has to switch twice as much, so each change counts half. */
@@ -178,7 +181,7 @@ export class World {
   }
 
   private truck(street: string): Outcome {
-    const [a, b] = street.split('-');
+    const [a, b] = street.split(':');
     const lane = this.map.lanes.get(`${a}>${b}`);
     if (!this.gear.trucks || !lane || !this.signals.has(a) || !this.signals.has(b)) return 'none';
     if (!this.trucksLeft || this.trucks.some((t) => t.street === street)) return 'busy';
@@ -287,8 +290,27 @@ export class World {
     if (this.gear.garage?.open) this.used.add('garage');
     if (this.gear.power?.out) this.used.add('power');
     if (this.decoy) this.used.add('radio');
-    if (this.trucks.length) this.used.add('truck');
-    this.run = { state: 'countdown', t: COUNTDOWN, at: '', peak: this.heat };
+    if (this.trucks.some((t) => t.left !== 0)) this.used.add('truck');
+    let wait = COUNTDOWN;
+    // A run is won by the player and not by the traffic: start when the town alone would stop the car.
+    // In a chase the patrols do that, and the moment they come must not move.
+    if (!this.chase && [...this.used].every((tool) => tool === 'light')) while (wait < COUNTDOWN + PATIENT && this.byItself(wait)) wait += LOOK;
+    this.run = { state: 'countdown', t: wait, at: '', peak: this.heat };
+  }
+
+  /** Plays the run to its end in a copy of the city, with nobody at the keys. */
+  private byItself(wait: number): boolean {
+    const copy: { -readonly [K in keyof World]: World[K] } & World = Object.assign(Object.create(World.prototype), this);
+    copy.signals = new Map([...this.signals].map(([id, s]) => [id, s.copy()]));
+    copy.traffic = this.traffic.copy(copy.signals);
+    const { signs, bridges, power, garage } = this.gear;
+    copy.gear = { ...this.gear, signs: signs.map((s) => ({ ...s })), bridges: bridges.map((b) => ({ ...b })), power: power && { ...power }, garage: garage && { ...garage } };
+    copy.patrols = [];
+    copy.used = new Set();
+    copy.onRunEnd = () => {};
+    copy.run = { state: 'countdown', t: wait, at: '', peak: 0 };
+    for (let i = 0; copy.running && i < 5400; i++) copy.step(1 / 30);
+    return copy.run.state === 'arrived';
   }
 
   step(dt: number) {

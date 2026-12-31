@@ -32,6 +32,10 @@ export class Signal {
     this.timer = Math.max(0.1, green - (at % half));
   }
 
+  copy(): Signal {
+    return Object.assign(Object.create(Signal.prototype), this);
+  }
+
   light(axis: Axis): Light {
     return axis === this.axis ? this.stage : 'red';
   }

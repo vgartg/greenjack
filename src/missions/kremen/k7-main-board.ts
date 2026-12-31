@@ -1,3 +1,4 @@
+import { got, sent } from '../steps';
 import { badJson, bearer, setPhase } from '../common';
 import { resolve } from '../../net/files';
 import { json, notFound, readBody, text } from '../../net/http';
@@ -30,25 +31,36 @@ export const mainBoard: Mission = {
     { en: 'Visitor token: {{http://main.kremen.test/visitor}}', ru: 'Токен посетителя: {{http://main.kremen.test/visitor}}' },
     { en: 'City motto: {{http://main.kremen.test/static/motto.txt}}', ru: 'Девиз города: {{http://main.kremen.test/static/motto.txt}}' },
     { en: 'Your card, with a token: GET and PATCH {{http://main.kremen.test/me}}', ru: 'Твоя карточка, с токеном: GET и PATCH {{http://main.kremen.test/me}}' },
-    { en: 'Signals: POST {{http://main.kremen.test/signals/J29}}', ru: 'Светофоры: POST {{http://main.kremen.test/signals/J29}}' },
+    { en: 'Signals: POST {{http://main.kremen.test/signals/M-29}}', ru: 'Светофоры: POST {{http://main.kremen.test/signals/M-29}}' },
   ],
   hints: [
     {
       en: 'Decode the token: its header names the key file. Name a file that does not exist and read the error. Then ask {{http://main.kremen.test/static/nothing}} and compare the folders.',
       ru: 'Раскодируй токен: в заголовке назван файл с ключом. Назови файл, которого нет, и прочитай ошибку. Потом запроси {{http://main.kremen.test/static/nothing}} и сравни папки.',
+      done: got(/cannot open key/),
     },
     {
       en: 'The server signs with the contents of the file that you name. There is a file whose contents you know by heart: {{../static/motto.txt}} . After that look at your card and at what it lets you write.',
       ru: 'Сервер проверяет подпись содержимым того файла, который назовёшь ты. Есть файл, чьё содержимое ты знаешь наизусть: {{../static/motto.txt}} . Потом посмотри на свою карточку и на то, что в неё можно записать.',
     },
     {
-      en: `{{T=$(jwt sign '{"alg":"HS256","typ":"JWT","kid":"../static/motto.txt"}' '{"sub":"guest","role":"operator"}' '${MOTTO}')}} , {{curl -X PATCH -H "Authorization: Bearer $T" -d '{"areas":["*"]}' http://main.kremen.test/me}} , {{curl -H "Authorization: Bearer $T" -d '{"phase":"EW"}' http://main.kremen.test/signals/J29}}`,
-      ru: `{{T=$(jwt sign '{"alg":"HS256","typ":"JWT","kid":"../static/motto.txt"}' '{"sub":"guest","role":"operator"}' '${MOTTO}')}} , {{curl -X PATCH -H "Authorization: Bearer $T" -d '{"areas":["*"]}' http://main.kremen.test/me}} , {{curl -H "Authorization: Bearer $T" -d '{"phase":"EW"}' http://main.kremen.test/signals/J29}}`,
+      en: `{{T=$(jwt sign '{"alg":"HS256","typ":"JWT","kid":"../static/motto.txt"}' '{"sub":"guest","role":"operator"}' '${MOTTO}')}}`,
+      ru: `{{T=$(jwt sign '{"alg":"HS256","typ":"JWT","kid":"../static/motto.txt"}' '{"sub":"guest","role":"operator"}' '${MOTTO}')}}`,
+      done: sent(/^jwt sign [^]*motto\.txt/),
+    },
+    {
+      en: `The badge is good, but your card has no districts. The card is yours to edit: {{curl -X PATCH -H "Authorization: Bearer $T" -d '{"areas":["*"]}' http://main.kremen.test/me}}`,
+      ru: `Пропуск годится, но в карточке нет ни одного района. А карточку правишь ты сам: {{curl -X PATCH -H "Authorization: Bearer $T" -d '{"areas":["*"]}' http://main.kremen.test/me}}`,
+      done: got(/"areas": \[\s*"(\*|M-)/),
+    },
+    {
+      en: `{{curl -H "Authorization: Bearer $T" -d '{"phase":"EW"}' http://main.kremen.test/signals/M-29}}`,
+      ru: `{{curl -H "Authorization: Bearer $T" -d '{"phase":"EW"}' http://main.kremen.test/signals/M-29}}`,
     },
   ],
-  route: ['S5', 'J30', 'J29', 'J28', 'J22', 'J16', 'J17', 'J11', 'J05', 'J04', 'J03', 'J02', 'J08', 'J07', 'W1'],
+  route: ['S5', 'M-30', 'M-29', 'M-28', 'M-22', 'M-16', 'M-17', 'M-11', 'M-05', 'M-04', 'M-03', 'M-02', 'M-08', 'M-07', 'W1'],
   from: { kind: 'warehouse', name: { en: 'Dynamite', ru: 'Динамит' } },
-  via: [{ after: 'J22', place: { kind: 'garage', name: { en: 'Mechanic', ru: 'Механик' } } }],
+  via: [{ after: 'M-22', place: { kind: 'garage', name: { en: 'Mechanic', ru: 'Механик' } } }],
   to: { kind: 'office', name: { en: 'Main board', ru: 'Главный щит' } },
   seed: 1,
   lesson: {
@@ -101,7 +113,7 @@ rm /srv/static/motto.txt`,
               ? text(200, FILES[path])
               : text(404, `cannot open ${path}`);
           }
-          const m = /^\/signals\/(J\d\d)$/.exec(req.path);
+          const m = /^\/signals\/(M-\d\d)$/.exec(req.path);
           if (!m && req.path !== '/me') return notFound();
           const token = decodeJwt(bearer(req.headers.authorization));
           if (!token) return json(401, { error: 'bad or missing token' });

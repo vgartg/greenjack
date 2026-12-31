@@ -1,3 +1,4 @@
+import { got, sent } from '../steps';
 import { badJson, bearer, setPhase } from '../common';
 import { json, notFound, readBody } from '../../net/http';
 import { decodeJwt, hs256, signJwt } from '../../net/jwt';
@@ -15,24 +16,31 @@ export const weakKey: Mission = {
   },
   known: [
     { en: 'Visitor token: {{http://pass.solonets.test/visitor}}', ru: 'Токен посетителя: {{http://pass.solonets.test/visitor}}' },
-    { en: 'Signals: POST {{http://pass.solonets.test/signals/J01}}', ru: 'Светофоры: POST {{http://pass.solonets.test/signals/J01}}' },
+    { en: 'Signals: POST {{http://pass.solonets.test/signals/M-01}}', ru: 'Светофоры: POST {{http://pass.solonets.test/signals/M-01}}' },
     { en: 'New tool: {{jwt crack TOKEN}} tries a list of common keys', ru: 'Новый инструмент: {{jwt crack ТОКЕН}} пробует список частых ключей' },
   ],
   hints: [
     {
       en: 'You have a signed token and you know the formula. So you can check guesses at home, without a single request to the server.',
       ru: 'У тебя есть подписанный токен, и формула известна. Значит, догадки можно проверять дома, не отправляя серверу ни одного запроса.',
+      done: sent(/^jwt crack/),
     },
     {
       en: 'Save the token and run {{jwt crack $T}} . With the key you can sign any contents, for example another role.',
       ru: 'Сохрани токен и выполни {{jwt crack $T}} . С ключом можно подписать любое содержимое, например другую роль.',
+      done: got(/^key found/),
     },
     {
-      en: `{{T=$(jwt sign '{"alg":"HS256","typ":"JWT"}' '{"role":"operator"}' lighthouse)}} and then {{curl -H "Authorization: Bearer $T" -d '{"phase":"EW"}' http://pass.solonets.test/signals/J01}}`,
-      ru: `{{T=$(jwt sign '{"alg":"HS256","typ":"JWT"}' '{"role":"operator"}' lighthouse)}} затем {{curl -H "Authorization: Bearer $T" -d '{"phase":"EW"}' http://pass.solonets.test/signals/J01}}`,
+      en: `Sign a badge of your own: {{T=$(jwt sign '{"alg":"HS256","typ":"JWT"}' '{"role":"operator"}' lighthouse)}}`,
+      ru: `Подпиши свой пропуск: {{T=$(jwt sign '{"alg":"HS256","typ":"JWT"}' '{"role":"operator"}' lighthouse)}}`,
+      done: sent(/^jwt sign .*operator/s),
+    },
+    {
+      en: `{{curl -H "Authorization: Bearer $T" -d '{"phase":"EW"}' http://pass.solonets.test/signals/M-01}}`,
+      ru: `{{curl -H "Authorization: Bearer $T" -d '{"phase":"EW"}' http://pass.solonets.test/signals/M-01}}`,
     },
   ],
-  route: ['W0', 'J01', 'J02', 'J09', 'J16', 'J23', 'J24', 'J25', 'J26', 'J19', 'J20', 'J21', 'E2'],
+  route: ['W0', 'M-01', 'M-02', 'M-09', 'M-16', 'M-23', 'M-24', 'M-25', 'M-26', 'M-19', 'M-20', 'M-21', 'E2'],
   from: { kind: 'office', name: { en: 'Pass office', ru: 'Бюро пропусков' } },
   to: { kind: 'garage', name: { en: 'Boathouse', ru: 'Эллинг' } },
   seed: 4,
@@ -75,7 +83,7 @@ exp: now() + 300`,
         if (req.path === '/visitor') {
           return json(200, { token: signJwt({ alg: 'HS256', typ: 'JWT' }, { sub: 'visitor', role: 'viewer' }, SECRET) });
         }
-        const m = /^\/signals\/(J\d\d)$/.exec(req.path);
+        const m = /^\/signals\/(M-\d\d)$/.exec(req.path);
         if (!m) return notFound();
         if (req.method !== 'POST') return json(405, { error: 'use POST {"phase": "NS" | "EW"}' });
         const token = decodeJwt(bearer(req.headers.authorization));

@@ -9,8 +9,8 @@ export const pass: Site = {
   map: new CityMap({
     cols: [5, 13, 21, 30, 38, 46],
     rows: [4, 10, 16, 22, 29],
-    gone: ['J09', 'J28'],
-    missing: ['J08-J10', 'J03-J15', 'J27-J29', 'J22-S3'],
+    gone: ['M-09', 'M-28'],
+    missing: ['M-08:M-10', 'M-03:M-15', 'M-27:M-29', 'M-22:S3'],
   }),
   look: {
     light: 'night',

@@ -1,3 +1,4 @@
+import { got, sent } from '../steps';
 import { isAxis } from '../common';
 import { notFound, text } from '../../net/http';
 import { sh, type Commands } from '../../net/sh';
@@ -6,7 +7,7 @@ import type { Mission } from '../types';
 
 const FILES: Record<string, string> = {
   'ping.sh': 'ping -c 1 $1',
-  'NOTES.txt': 'If the desk is down, set lights from here:\n  signalctl set J01 NS\nIt will not ask for anything, this box is trusted.',
+  'NOTES.txt': 'If the desk is down, set lights from here:\n  signalctl set M-01 NS\nIt will not ask for anything, this box is trusted.',
 };
 
 export const ping: Mission = {
@@ -22,18 +23,20 @@ export const ping: Mission = {
     {
       en: 'The answer looks like the output of a program. Then your text was part of a command line. Which characters mean something to a shell?',
       ru: 'Ответ похож на вывод программы. Значит, твой текст побывал в командной строке. Какие символы что-то значат для шелла?',
+      done: sent(/host=\S*(;|%3b|\||%7c|\$\()/i),
     },
     {
       en: 'A semicolon ends one command and starts the next. Look around first: {{curl "http://tools.solonets.test/ping?host=cam-04;ls"}} , then read what you find with {{cat}}',
       ru: 'Точка с запятой заканчивает одну команду и начинает другую. Сначала осмотрись: {{curl "http://tools.solonets.test/ping?host=cam-04;ls"}} , а найденное прочитай через {{cat}}',
+      done: got(/signalctl set M-01/),
     },
     {
-      en: '{{curl "http://tools.solonets.test/ping?host=x;signalctl set J19 EW"}}',
-      ru: '{{curl "http://tools.solonets.test/ping?host=x;signalctl set J19 EW"}}',
+      en: '{{curl "http://tools.solonets.test/ping?host=x;signalctl set M-19 EW"}}',
+      ru: '{{curl "http://tools.solonets.test/ping?host=x;signalctl set M-19 EW"}}',
     },
   ],
   site: terminal,
-  route: ['W3', 'J19', 'J20', 'J22', 'J16', 'J10', 'J11', 'J05', 'J06', 'E0'],
+  route: ['W3', 'M-19', 'M-20', 'M-22', 'M-16', 'M-10', 'M-11', 'M-05', 'M-06', 'E0'],
   from: { kind: 'warehouse', name: { en: 'Dock 3', ru: 'Док 3' } },
   to: { kind: 'garage', name: { en: 'Customs', ru: 'Таможня' } },
   seed: 1,
@@ -92,7 +95,7 @@ execFile('ping', ['-c', '1', host])`,
           echo: (args) => args.join(' '),
           sleep: () => '',
           signalctl: ([verb, id = '', axis]) => {
-            if (verb !== 'set' || !isAxis(axis)) return 'usage: signalctl set J01 NS|EW';
+            if (verb !== 'set' || !isAxis(axis)) return 'usage: signalctl set M-01 NS|EW';
             return ctx.force(id, axis) ? `${id} set to ${axis} for 12 s` : `signalctl: no signal ${id}`;
           },
         };

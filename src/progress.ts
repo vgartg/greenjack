@@ -45,6 +45,11 @@ export class Progress {
     return !this.owner || this.owner.toLowerCase() === owner.trim().toLowerCase();
   }
 
+  renameOwner(name: string) {
+    this.owner = name;
+    this.save();
+  }
+
   /** The browser forgets the account; `keep` leaves the progress to the guest. */
   release(keep: boolean) {
     this.owner = '';

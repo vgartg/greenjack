@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { missions } from '../src/cities';
+import { COUNTDOWN } from '../src/city/world';
 import type { Game } from '../src/game';
 import { drive, follow } from './bot';
 import { plans, play, solutions, solved } from './solutions';
@@ -42,4 +43,37 @@ describe.each(missions.map((m) => [m.id, m] as const))('%s', (_, mission) => {
     }
     expect(lucky).toEqual([]);
   });
+
+  test('a lucky run does not count', () => {
+    const game = play(mission);
+    const press = () => {
+      // Clicking everything without having hacked anything.
+      for (const [id] of game.world.signals) expect(game.fire('light', id, 'NS')).toBe('locked');
+    };
+    press();
+    game.world.launch();
+    while (game.world.running) game.world.step(DT);
+    expect(game.earned).toBe(false);
+    const name = mission.ways ? `${mission.id}/${mission.ways[0].id}` : mission.id;
+    solutions[name](game);
+    wait(game, 100);
+    // Now everything obeys, but the player only watches.
+    game.world.launch();
+    while (game.world.running) game.world.step(DT);
+    expect(game.world.run.state === 'arrived' && game.earned).toBe(false);
+  });
+});
+
+test('the car waits for a moment at which the town would stop it', () => {
+  // Without that these three let it through by themselves now and then.
+  for (const id of ['day-shift', 'detour', 'backup']) {
+    for (let delay = 60; delay < 200; delay += 23) {
+      const game = play(missions.find((m) => m.id === id)!);
+      wait(game, delay);
+      game.world.launch();
+      expect(game.world.run.t).toBeLessThanOrEqual(COUNTDOWN + 16);
+      while (game.world.running) game.world.step(DT);
+      expect(game.world.run.state, `${id} after ${delay} s`).not.toBe('arrived');
+    }
+  }
 });

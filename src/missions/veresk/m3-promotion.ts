@@ -1,5 +1,6 @@
 import { badJson, bearer, setPhase } from '../common';
 import { json, notFound, readBody } from '../../net/http';
+import { got } from '../steps';
 import type { Mission } from '../types';
 
 const TOKEN = 'intern-7';
@@ -14,24 +15,31 @@ export const promotion: Mission = {
   },
   known: [
     { en: 'Profile: {{http://office.veresk.test/api/profile}}', ru: 'Профиль: {{http://office.veresk.test/api/profile}}' },
-    { en: 'Signals: POST {{http://office.veresk.test/api/signals/J07}}', ru: 'Светофоры: POST {{http://office.veresk.test/api/signals/J07}}' },
+    { en: 'Signals: POST {{http://office.veresk.test/api/signals/M-07}}', ru: 'Светофоры: POST {{http://office.veresk.test/api/signals/M-07}}' },
     { en: `Your header: {{Authorization: Bearer ${TOKEN}}}`, ru: `Твой заголовок: {{Authorization: Bearer ${TOKEN}}}` },
   ],
   hints: [
     {
       en: 'Try to switch a signal and read why it is refused. Then read your profile: what does the server keep there?',
       ru: 'Попробуй переключить светофор и прочитай причину отказа. Потом открой профиль: что сервер там хранит?',
+      done: got(/"editable"/),
     },
     {
       en: 'PATCH changes your phone. The server says which fields it changed. Would it mind one more?',
       ru: 'PATCH меняет твой телефон. Сервер отвечает, какие поля изменил. А если прислать ещё одно?',
+      done: got(/"updated"/),
     },
     {
       en: `{{curl -X PATCH -H "Authorization: Bearer ${TOKEN}" -d '{"role":"operator"}' http://office.veresk.test/api/profile}}`,
       ru: `{{curl -X PATCH -H "Authorization: Bearer ${TOKEN}" -d '{"role":"operator"}' http://office.veresk.test/api/profile}}`,
+      done: got(/"role": "operator"/),
+    },
+    {
+      en: `You are an operator now. Switch a light: {{curl -H "Authorization: Bearer ${TOKEN}" -d '{"phase":"EW"}' http://office.veresk.test/api/signals/M-07}}`,
+      ru: `Теперь ты оператор. Переключи светофор: {{curl -H "Authorization: Bearer ${TOKEN}" -d '{"phase":"EW"}' http://office.veresk.test/api/signals/M-07}}`,
     },
   ],
-  route: ['E0', 'J07', 'J06', 'J05', 'J04', 'J11', 'J10', 'J09', 'J08', 'W1'],
+  route: ['E0', 'M-07', 'M-06', 'M-05', 'M-04', 'M-11', 'M-10', 'M-09', 'M-08', 'W1'],
   from: { kind: 'office', name: { en: 'Road office', ru: 'Дорожный центр' } },
   to: { kind: 'villa', name: { en: 'Home', ru: 'Дом' } },
   seed: 43,
@@ -83,7 +91,7 @@ user.update({ phone })`,
             Object.assign(user, body);
             return json(200, { updated: Object.keys(body), profile: user });
           }
-          const m = /^\/api\/signals\/(J\d\d)$/.exec(req.path);
+          const m = /^\/api\/signals\/(M-\d\d)$/.exec(req.path);
           if (!m) return notFound();
           if (req.method !== 'POST') return json(405, { error: 'use POST {"phase": "NS" | "EW"}' });
           if (user.role !== 'operator') return json(403, { error: `role "operator" required, you are "${user.role}"` });

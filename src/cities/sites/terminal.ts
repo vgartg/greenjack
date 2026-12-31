@@ -9,8 +9,8 @@ export const terminal: Site = {
   map: new CityMap({
     cols: [5, 14, 23, 32, 40, 47],
     rows: [4, 10, 16, 23],
-    gone: ['J15', 'J21'],
-    missing: ['J14-J16'],
+    gone: ['M-15', 'M-21'],
+    missing: ['M-14:M-16'],
     closed: ['S0', 'S1', 'S2', 'S3', 'S4', 'S5'],
   }),
   look: {
@@ -34,9 +34,11 @@ export const terminal: Site = {
       { kind: 'crane', x: 37, y: 25.8, turn: 1 },
       { kind: 'ship', x: 8, y: 28.4, paint: '#2f5a6d' },
       { kind: 'ship', x: 35, y: 28.6, turn: 2, paint: '#b4432f' },
-      { kind: 'ship', x: 45.6, y: 31, paint: '#3e4a42' },
-      { kind: 'boat', x: 20.6, y: 31, paint: '#c9a13b' },
       { kind: 'tanks', x: 36, y: 13 },
+    ],
+    ships: [
+      { kind: 'ship', paint: '#3e4a42', line: [[-5, 31.4], [56, 31.4]], start: 0.8 },
+      { kind: 'boat', paint: '#c9a13b', line: [[-5, 31.4], [56, 31.4]], start: 0.4 },
     ],
     labels: [
       { x: 20.4, y: 21, text: { en: 'YARD A', ru: 'ПЛОЩАДКА А' } },

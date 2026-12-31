@@ -1,3 +1,4 @@
+import { got } from '../steps';
 import { setPhase } from '../common';
 import { json, makeReq, notFound, text } from '../../net/http';
 import type { Host, Mission } from '../types';
@@ -23,17 +24,19 @@ export const camera: Mission = {
     {
       en: 'Who downloads the picture, you or the server? Look at {{/status}} to see what else lives next to the cameras.',
       ru: 'Кто скачивает картинку: ты или сервер? Посмотри в {{/status}}, кто ещё живёт рядом с камерами.',
+      done: got(/ctrl\.lan +10\.20\.0\.2/),
     },
     {
       en: 'The name ctrl.lan is blocked, but a machine has more than a name. And mind the & in the inner address: without encoding, it belongs to the outer one.',
       ru: 'Имя ctrl.lan заблокировано, но у машины есть не только имя. И следи за & во внутреннем адресе: без кодирования он достанется внешнему.',
+      done: got(/signal controller\nGET|need node and phase/),
     },
     {
-      en: `{{curl "http://cams.veresk.test/snapshot?url=http://${CTRL_IP}/set?node=J07%26phase=NS"}}`,
-      ru: `{{curl "http://cams.veresk.test/snapshot?url=http://${CTRL_IP}/set?node=J07%26phase=NS"}}`,
+      en: `{{curl "http://cams.veresk.test/snapshot?url=http://${CTRL_IP}/set?node=M-07%26phase=NS"}}`,
+      ru: `{{curl "http://cams.veresk.test/snapshot?url=http://${CTRL_IP}/set?node=M-07%26phase=NS"}}`,
     },
   ],
-  route: ['N6', 'J07', 'J14', 'J21', 'J28', 'J27', 'J26', 'J33', 'J32', 'J31', 'J30', 'S1'],
+  route: ['N6', 'M-07', 'M-14', 'M-21', 'M-28', 'M-27', 'M-26', 'M-33', 'M-32', 'M-31', 'M-30', 'S1'],
   from: { kind: 'office', name: { en: 'Studio', ru: 'Студия' } },
   to: { kind: 'warehouse', name: { en: 'Archive', ru: 'Архив' } },
   seed: 87,
@@ -75,7 +78,7 @@ return fetch(camera.url, { redirect: 'error' })`,
   },
   create: () => {
     const ctrl: Host = (req, ctx) => {
-      if (req.path === '/') return text(200, 'signal controller\nGET /set?node=J01&phase=NS');
+      if (req.path === '/') return text(200, 'signal controller\nGET /set?node=M-01&phase=NS');
       if (req.path !== '/set') return notFound();
       if (!req.query.node || !req.query.phase) {
         return json(400, { error: 'need node and phase', got: req.query });

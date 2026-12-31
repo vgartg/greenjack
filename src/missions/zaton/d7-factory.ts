@@ -1,3 +1,4 @@
+import { got } from '../steps';
 import { order } from '../common';
 import { json, notFound, readBody, text, type Req, type Res } from '../../net/http';
 import type { Ctx, Mission } from '../types';
@@ -44,24 +45,31 @@ export const factory: Mission = {
     {
       en: 'Both pages tell you more about themselves than they should. Is there anything to read about this make?',
       ru: 'Обе страницы рассказывают о себе больше, чем стоило бы. А есть ли что почитать про эту марку?',
+      done: got(/read backwards/),
     },
     {
       en: '{{http://bridge-3.zaton.test/manual.txt}} explains how the factory chooses the PIN. The serial number is on the front page.',
       ru: '{{http://bridge-3.zaton.test/manual.txt}} объясняет, как завод выбирает PIN. Серийный номер написан на первой странице.',
     },
     {
-      en: '{{curl -d "pin=31285" http://bridge-3.zaton.test/run}} and {{curl -d "pin=67904" http://garage-1.zaton.test/run}}',
-      ru: '{{curl -d "pin=31285" http://bridge-3.zaton.test/run}} и {{curl -d "pin=67904" http://garage-1.zaton.test/run}}',
+      en: '{{curl -d "pin=31285" http://bridge-3.zaton.test/run}}',
+      ru: '{{curl -d "pin=31285" http://bridge-3.zaton.test/run}}',
+      part: 'bridge',
+    },
+    {
+      en: '{{curl -d "pin=67904" http://garage-1.zaton.test/run}}',
+      ru: '{{curl -d "pin=67904" http://garage-1.zaton.test/run}}',
+      part: 'garage',
     },
   ],
-  route: ['E0', 'J06', 'J12', 'J18', 'J17', 'J23', 'J22', 'J21', 'J27', 'J26', 'S1'],
+  route: ['E0', 'M-06', 'M-12', 'M-18', 'M-17', 'M-23', 'M-22', 'M-21', 'M-27', 'M-26', 'S1'],
   from: { kind: 'bank', name: { en: 'Port Bank', ru: 'Портбанк' } },
   to: { kind: 'warehouse', name: { en: 'Fish store', ru: 'Рыбный склад' } },
   seed: 8,
   chase: { patrols: [{ gate: 'S5', after: 2 }, { gate: 'W4', after: 4 }, { gate: 'N2', after: 7 }] },
   gear: {
-    bridges: [{ id: 'B3', street: 'J12-J18' }],
-    garage: { id: 'G1', after: 'J23', name: { en: 'Old garage', ru: 'Старый гараж' } },
+    bridges: [{ id: 'B3', street: 'M-12:M-18' }],
+    garage: { id: 'G1', after: 'M-23', name: { en: 'Old garage', ru: 'Старый гараж' } },
   },
   lesson: {
     en: 'A password that can be worked out from a label is a public one. Routers, cameras and door controllers really do ship like this. When you have opened one device, look for its brothers: the same factory has made the same choice.',

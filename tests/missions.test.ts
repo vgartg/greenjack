@@ -13,7 +13,10 @@ describe('every mission', () => {
 
   test.each(missions)('$id is complete', (m) => {
     expect(() => siteOf(m).map.routeLanes(m.route)).not.toThrow();
-    for (const { hints } of m.ways ?? [m]) expect(hints).toHaveLength(3);
+    for (const { hints } of m.ways ?? [m]) {
+      expect(hints.length).toBeGreaterThanOrEqual(3);
+      expect(hints.length).toBeLessThanOrEqual(5);
+    }
     if (m.ways) expect(m.hints).toHaveLength(0);
     if (cityOf(m).id === 'kremen') expect(m.chain!.length).toBeGreaterThanOrEqual(2);
     for (const id of m.own ?? []) expect(m.route).not.toContain(id);
@@ -46,7 +49,7 @@ describe('every mission', () => {
 describe('the front door stays shut', () => {
   test('cabinet wants the factory login', () => {
     const g = start('cabinet');
-    expect(run(g, 'curl -d "signal=J02&phase=NS" http://cabinet.veresk.test/service/phase')).toContain('401');
+    expect(run(g, 'curl -d "signal=M-02&phase=NS" http://cabinet.veresk.test/service/phase')).toContain('401');
     expect(run(g, 'curl -d "user=service&pass=1234" http://cabinet.veresk.test/service/login')).toContain('401');
     expect(g.access).toBe(false);
   });
@@ -54,23 +57,23 @@ describe('the front door stays shut', () => {
   test('switching your own light is not a break-in', () => {
     const g = start('neighbour');
     const put = `curl -X PUT -H "Authorization: Bearer roadworks-22" -d '{"phase":"NS"}' http://api.veresk.test/v1/signals/`;
-    expect(run(g, put + 'J22')).toContain('200');
+    expect(run(g, put + 'M-22')).toContain('200');
     expect(g.access).toBe(false);
-    run(g, put + 'J30');
+    run(g, put + 'M-30');
     expect(g.access).toBe(true);
   });
 
   test('intern cannot switch lights', () => {
     const g = start('promotion');
     expect(
-      run(g, `curl -H "Authorization: Bearer intern-7" -d '{"phase":"NS"}' http://office.veresk.test/api/signals/J07`),
+      run(g, `curl -H "Authorization: Bearer intern-7" -d '{"phase":"NS"}' http://office.veresk.test/api/signals/M-07`),
     ).toContain('403');
   });
 
   test('login: first row wins, and that is the kiosk', () => {
     const g = start('login');
     expect(run(g, `curl -d "user=' OR 1=1 --" http://desk.veresk.test/login`)).toContain('kiosk');
-    expect(run(g, 'curl -d "signal=J35&phase=NS" http://desk.veresk.test/phase')).toContain('403');
+    expect(run(g, 'curl -d "signal=M-35&phase=NS" http://desk.veresk.test/phase')).toContain('403');
   });
 
   test('login: other injections work too', () => {
@@ -86,14 +89,14 @@ describe('the front door stays shut', () => {
     const { token } = JSON.parse(run(g, 'curl http://pass.veresk.test/visitor').split('\n\n')[1]);
     const [h, , s] = token.split('.');
     const p = btoa('{"role":"operator"}').replace(/=+$/, '');
-    expect(run(g, `curl -X POST -H "Authorization: Bearer ${h}.${p}.${s}" http://pass.veresk.test/signals/J08`)).toContain(
+    expect(run(g, `curl -X POST -H "Authorization: Bearer ${h}.${p}.${s}" http://pass.veresk.test/signals/M-08`)).toContain(
       'signature mismatch',
     );
   });
 
   test('ambulance: old checksum does not fit a new junction', () => {
     const g = start('ambulance');
-    expect(run(g, 'sniff')).toContain('J22');
+    expect(run(g, 'sniff')).toContain('M-22');
     expect(run(g, 'bus send a5 1f 10 01 00 00')).toContain('bad checksum');
   });
 
@@ -103,7 +106,7 @@ describe('the front door stays shut', () => {
     expect(run(g, 'curl "http://cams.veresk.test/snapshot?url=http://ctrl.lan/"')).toContain('403');
     // Unencoded & belongs to the outer address.
     expect(
-      run(g, 'curl "http://cams.veresk.test/snapshot?url=http://10.20.0.2/set?node=J07&phase=NS"'),
+      run(g, 'curl "http://cams.veresk.test/snapshot?url=http://10.20.0.2/set?node=M-07&phase=NS"'),
     ).toContain('need node and phase');
   });
 
@@ -113,7 +116,7 @@ describe('the front door stays shut', () => {
     const sign = `jwt sign '{"alg":"HS256"}' '{"role":"operator","district":"west"}' heather-under-snow`;
     g.vars.T = run(g, sign);
     const post = `curl -H "Authorization: Bearer $T" -d '{"phase":"NS"}' http://night.veresk.test/signals/`;
-    expect(run(g, post + 'J05')).toContain('J05 is in district');
-    expect(run(g, post + 'J01')).toContain('200');
+    expect(run(g, post + 'M-05')).toContain('M-05 is in district');
+    expect(run(g, post + 'M-01')).toContain('200');
   });
 });

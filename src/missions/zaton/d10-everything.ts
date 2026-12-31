@@ -1,3 +1,4 @@
+import { got } from '../steps';
 import { badJson, order, setPhase } from '../common';
 import { json, notFound, readBody, text } from '../../net/http';
 import { query, SqlError, type Db } from '../../net/sql';
@@ -27,16 +28,30 @@ export const everything: Mission = {
       weakness: { name: { en: 'Weak password and a talkative lock', ru: 'Слабый пароль и болтливый замок' }, cwe: 203 },
       hints: [
         {
-          en: 'The radio wants a password a tired person can remember. The door tells you more about a wrong code than it should: try two different ones.',
-          ru: 'Радио просит пароль, который запомнит уставший человек. А дверь говорит о неверном коде больше, чем нужно: попробуй два разных.',
+          en: 'The radio wants a password a tired person can remember, so it is on every list of common words: {{@words}}.',
+          ru: 'Радио просит пароль, который запомнит уставший человек. Такой есть в любом списке частых слов: {{@words}}.',
+          part: 'radio',
         },
         {
-          en: 'Radio: go through {{@words}}. Door: it counts the digits that are right from the left, so find them one by one, ten tries each.',
-          ru: 'Радио: пройдись по {{@words}}. Дверь считает верные цифры слева, так что находи их по одной, по десять попыток на каждую.',
+          en: '{{fuzz @words curl -d "pass=FUZZ&at=M-05" http://hub.zaton.test/radio}}',
+          ru: '{{fuzz @words curl -d "pass=FUZZ&at=M-05" http://hub.zaton.test/radio}}',
+          part: 'radio',
         },
         {
-          en: `{{fuzz @words curl -d "pass=FUZZ&at=J05" http://hub.zaton.test/radio}}, then {{curl -d "code=${DOOR}" http://hub.zaton.test/doors/G1}}`,
-          ru: `{{fuzz @words curl -d "pass=FUZZ&at=J05" http://hub.zaton.test/radio}}, затем {{curl -d "code=${DOOR}" http://hub.zaton.test/doors/G1}}`,
+          en: 'The door tells you more about a wrong code than it should: try two different ones.',
+          ru: 'Дверь говорит о неверном коде больше, чем нужно: попробуй два разных.',
+          done: got(/right_from_the_left/),
+          part: 'garage',
+        },
+        {
+          en: 'The door counts the digits that are right from the left, so find them one by one, ten tries each: {{fuzz 0..9 curl -d "code=FUZZ" http://hub.zaton.test/doors/G1}}',
+          ru: 'Дверь считает верные цифры слева, так что находи их по одной, по десять попыток на каждую: {{fuzz 0..9 curl -d "code=FUZZ" http://hub.zaton.test/doors/G1}}',
+          part: 'garage',
+        },
+        {
+          en: `{{curl -d "code=${DOOR}" http://hub.zaton.test/doors/G1}}`,
+          ru: `{{curl -d "code=${DOOR}" http://hub.zaton.test/doors/G1}}`,
+          part: 'garage',
         },
       ],
     },
@@ -47,16 +62,31 @@ export const everything: Mission = {
       weakness: { name: { en: 'Somebody else’s pass and an order that says it is paid', ru: 'Чужой пропуск и заказ, который сам себя оплатил' }, cwe: 639 },
       hints: [
         {
-          en: 'You have pass 31. Whose is 30? And the bill for a truck: who decides that it has been paid?',
-          ru: 'У тебя пропуск 31. А чей 30? И счёт за мусоровоз: кто решает, что он оплачен?',
+          en: 'The bridge asks for a captain’s code. Your pass is number 31. Whose is 30?',
+          ru: 'Мост просит код капитана. У тебя пропуск номер 31. А чей 30?',
+          done: got(/KR-77-VOLNA/),
+          part: 'bridge',
         },
         {
-          en: '{{http://hub.zaton.test/passes/30}} shows the code of a captain. For the truck, send a field of the answer back with the value you like better.',
-          ru: '{{http://hub.zaton.test/passes/30}} покажет код капитана. А для мусоровоза верни поле из ответа с тем значением, которое тебе больше нравится.',
+          en: '{{curl -d "code=KR-77-VOLNA" http://hub.zaton.test/bridges/B2}}',
+          ru: '{{curl -d "code=KR-77-VOLNA" http://hub.zaton.test/bridges/B2}}',
+          part: 'bridge',
         },
         {
-          en: `{{curl -d "code=KR-77-VOLNA" http://hub.zaton.test/bridges/B2}} and {{curl -d '{"street":"J14-J15","paid":true}' http://hub.zaton.test/trucks}}`,
-          ru: `{{curl -d "code=KR-77-VOLNA" http://hub.zaton.test/bridges/B2}} и {{curl -d '{"street":"J14-J15","paid":true}' http://hub.zaton.test/trucks}}`,
+          en: 'Order a truck and read the bill. Who decides that it has been paid?',
+          ru: 'Закажи мусоровоз и прочитай счёт. Кто решает, что он оплачен?',
+          done: got(/"paid": /),
+          part: 'truck',
+        },
+        {
+          en: 'Send a field of the bill back with the value you like better.',
+          ru: 'Верни поле из счёта с тем значением, которое тебе больше нравится.',
+          part: 'truck',
+        },
+        {
+          en: `{{curl -d '{"street":"M-14:M-15","paid":true}' http://hub.zaton.test/trucks}}`,
+          ru: `{{curl -d '{"street":"M-14:M-15","paid":true}' http://hub.zaton.test/trucks}}`,
+          part: 'truck',
         },
       ],
     },
@@ -67,32 +97,41 @@ export const everything: Mission = {
       weakness: { name: { en: 'SQL injection and trust in a header', ru: 'SQL-инъекция и доверие к заголовку' }, cwe: 89 },
       hints: [
         {
-          en: 'The lights obey the control room, wherever a request says it comes from. The grid looks up feeders by name, in a database.',
-          ru: 'Светофоры слушаются диспетчерскую, а откуда пришёл запрос, верят на слово. Электросеть ищет линии по имени, в базе данных.',
+          en: 'The lights obey the control room, wherever a request says it comes from. Such things are said in the header {{X-Forwarded-For}}.',
+          ru: 'Светофоры слушаются диспетчерскую, а откуда пришёл запрос, верят на слово. Говорят об этом в заголовке {{X-Forwarded-For}}.',
+          part: 'light',
         },
         {
-          en: 'Lights: the header {{X-Forwarded-For}} with an address from 10.0.0.x. Grid: your own feeder is P9. Put a quote after its name.',
-          ru: 'Светофоры: заголовок {{X-Forwarded-For}} с адресом 10.0.0.x. Электросеть: твоя линия — P9. Поставь кавычку после её имени.',
+          en: '{{curl -H "X-Forwarded-For: 10.0.0.5" -d "phase=NS" http://hub.zaton.test/lights/M-10}}',
+          ru: '{{curl -H "X-Forwarded-For: 10.0.0.5" -d "phase=NS" http://hub.zaton.test/lights/M-10}}',
+          part: 'light',
         },
         {
-          en: `{{curl -H "X-Forwarded-For: 10.0.0.5" -d "phase=NS" http://hub.zaton.test/lights/J10}} and {{curl -d "feeder=P1' OR id='P1" http://hub.zaton.test/grid/off}}`,
-          ru: `{{curl -H "X-Forwarded-For: 10.0.0.5" -d "phase=NS" http://hub.zaton.test/lights/J10}} и {{curl -d "feeder=P1' OR id='P1" http://hub.zaton.test/grid/off}}`,
+          en: 'The grid looks up feeders by name, in a database. Your own feeder is P9. Put a quote after its name.',
+          ru: 'Электросеть ищет линии по имени, в базе данных. Твоя линия — P9. Поставь кавычку после её имени.',
+          done: got(/"sql": /),
+          part: 'power',
+        },
+        {
+          en: `The error shows the query. Close the name and add a condition of your own: {{curl -d "feeder=P1' OR id='P1" http://hub.zaton.test/grid/off}}`,
+          ru: `Ошибка показывает запрос. Закрой имя и допиши своё условие: {{curl -d "feeder=P1' OR id='P1" http://hub.zaton.test/grid/off}}`,
+          part: 'power',
         },
       ],
     },
   ],
-  route: ['N5', 'J06', 'J05', 'J04', 'J10', 'J16', 'J15', 'J14', 'J20', 'J19', 'J25', 'W4'],
+  route: ['N5', 'M-06', 'M-05', 'M-04', 'M-10', 'M-16', 'M-15', 'M-14', 'M-20', 'M-19', 'M-25', 'W4'],
   from: { kind: 'bank', name: { en: 'Port vault', ru: 'Хранилище' } },
-  via: [{ after: 'J05', place: { kind: 'hotel', name: { en: 'The crew', ru: 'Команда' } } }],
+  via: [{ after: 'M-05', place: { kind: 'hotel', name: { en: 'The crew', ru: 'Команда' } } }],
   to: { kind: 'warehouse', name: { en: 'Boathouse', ru: 'Эллинг' } },
   seed: 2,
   chase: { patrols: [{ gate: 'W0', after: 2 }, { gate: 'E0', after: 5 }] },
   gear: {
     radio: true,
     trucks: 2,
-    bridges: [{ id: 'B2', street: 'J10-J16' }],
-    power: { id: 'P1', street: 'J11-J10', feeds: ['J04', 'J05', 'J06', 'J10', 'J11', 'J12'] },
-    garage: { id: 'G1', after: 'J16', name: { en: 'Net loft', ru: 'Сетной сарай' } },
+    bridges: [{ id: 'B2', street: 'M-10:M-16' }],
+    power: { id: 'P1', street: 'M-11:M-10', feeds: ['M-04', 'M-05', 'M-06', 'M-10', 'M-11', 'M-12'] },
+    garage: { id: 'G1', after: 'M-16', name: { en: 'Net loft', ru: 'Сетной сарай' } },
   },
   lesson: {
     en: 'None of these holes looks terrible in a report. Together they hand over a city. When you write up findings, show what they do in combination: that is what gets them fixed.',
@@ -144,7 +183,7 @@ hub.on('order', (o) => audit.write(o))
             return text(
               200,
               `Zaton, all services
-  POST /lights/J10      phase        control room only
+  POST /lights/M-10      phase        control room only
   POST /radio           pass, at     report to the patrols
   GET  /passes/31                    your harbour pass
   POST /bridges/B2      code         captains
@@ -155,7 +194,7 @@ hub.on('order', (o) => audit.write(o))
           }
           const pass = /^\/passes\/(\d+)$/.exec(req.path);
           if (pass) return passes[pass[1]] ? json(200, passes[pass[1]]) : notFound();
-          const m = /^\/(lights|radio|bridges|trucks|doors|grid)(?:\/([\w-]+))?$/.exec(req.path);
+          const m = /^\/(lights|radio|bridges|trucks|doors|grid)(?:\/([\w:-]+))?$/.exec(req.path);
           if (!m) return notFound();
           if (req.method !== 'POST') return json(405, { error: 'use POST' });
           const body = readBody(req);

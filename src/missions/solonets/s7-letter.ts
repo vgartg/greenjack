@@ -1,3 +1,4 @@
+import { got } from '../steps';
 import { setPhase } from '../common';
 import { cookies, json, makeReq, notFound, readBody, reason, text } from '../../net/http';
 import type { Host, Mission } from '../types';
@@ -23,17 +24,18 @@ export const letter: Mission = {
     {
       en: 'You have no session, the dispatcher has. Whose browser opens your link, and what does it send along to the desk?',
       ru: 'У тебя нет сессии, а у диспетчера есть. Чей браузер откроет твою ссылку и что он прихватит с собой к пульту?',
+      done: got(/\/desk\/phase\?signal/),
     },
     {
       en: 'The script shows that a light is switched by a plain GET address. Such an address is a link like any other. In the form, the & inside your link has to be written as {{%26}}',
       ru: 'Из скрипта видно, что свет переключается обычным адресом через GET. А адрес — это такая же ссылка, как любая другая. В форме знак & внутри твоей ссылки надо записать как {{%26}}',
     },
     {
-      en: '{{curl -d "text=Look&link=http://desk.solonets.test/desk/phase?signal=J26%26phase=NS" http://desk.solonets.test/report}}',
-      ru: '{{curl -d "text=Look&link=http://desk.solonets.test/desk/phase?signal=J26%26phase=NS" http://desk.solonets.test/report}}',
+      en: '{{curl -d "text=Look&link=http://desk.solonets.test/desk/phase?signal=M-26%26phase=NS" http://desk.solonets.test/report}}',
+      ru: '{{curl -d "text=Look&link=http://desk.solonets.test/desk/phase?signal=M-26%26phase=NS" http://desk.solonets.test/report}}',
     },
   ],
-  route: ['E3', 'J28', 'J27', 'J26', 'J25', 'J18', 'J11', 'J10', 'J09', 'J08', 'J01', 'N0'],
+  route: ['E3', 'M-28', 'M-27', 'M-26', 'M-25', 'M-18', 'M-11', 'M-10', 'M-09', 'M-08', 'M-01', 'N0'],
   from: { kind: 'petrol', name: { en: 'Petrol', ru: 'Заправка' } },
   to: { kind: 'villa', name: { en: 'Dispatcher', ru: 'Диспетчер' } },
   seed: 3,

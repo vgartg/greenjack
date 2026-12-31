@@ -22,8 +22,8 @@ export const solonets: City = {
   map: new CityMap({
     cols: [4, 10, 17, 24, 31, 38, 46],
     rows: [5, 12, 18, 25],
-    gone: ['J04'],
-    missing: ['J13-J20'],
+    gone: ['M-04'],
+    missing: ['M-13:M-20'],
     closed: ['S0', 'S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'N3'],
   }),
   look: {
@@ -52,11 +52,13 @@ export const solonets: City = {
       { kind: 'lighthouse', x: 15.6, y: 28.3 },
       { kind: 'crane', x: 36.5, y: 23, turn: 2 },
       { kind: 'ship', x: 34.6, y: 24.4, turn: 1, paint: '#b4432f' },
-      { kind: 'ship', x: 8, y: 31, paint: '#2f5a6d' },
-      { kind: 'ship', x: 45, y: 31, turn: 2, paint: '#3e4a42' },
-      { kind: 'boat', x: 24.4, y: 30.4 },
-      { kind: 'boat', x: 21.6, y: 31.6, turn: 2, paint: '#c9a13b' },
       { kind: 'church', x: 13.5, y: 15 },
+    ],
+    ships: [
+      { kind: 'ship', paint: '#2f5a6d', line: [[-5, 31.6], [56, 31.6]], start: 0.2 },
+      { kind: 'ship', paint: '#3e4a42', line: [[-5, 31.6], [56, 31.6]], start: 0.75 },
+      { kind: 'boat', line: [[55, 29.9], [-4, 29.9]], start: 0.5 },
+      { kind: 'boat', paint: '#c9a13b', line: [[55, 29.9], [-4, 29.9]], start: 0.85 },
     ],
     labels: [
       { x: 7, y: 10.2, text: { en: 'SALT WORKS', ru: 'СОЛЕВАРНЯ' } },
