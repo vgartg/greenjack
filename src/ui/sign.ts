@@ -67,6 +67,8 @@ export class SignDialog {
       const values = Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, String(v)]));
       error.textContent = '';
       go.disabled = true;
+      go.style.minWidth = `${go.offsetWidth}px`;
+      go.textContent = t(S.moment);
       // A free server may need a minute to wake up. Say so instead of looking frozen.
       const slow = setTimeout(() => (error.textContent = t(S.waking)), 3000);
       try {
@@ -82,6 +84,7 @@ export class SignDialog {
       } finally {
         clearTimeout(slow);
         go.disabled = false;
+        go.textContent = button;
       }
     });
     return form;

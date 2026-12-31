@@ -299,6 +299,7 @@ export const S = s({
     ru: 'Аккаунт и прогресс на сервере исчезнут навсегда. Копия в этом браузере останется.',
   },
   back: { en: 'Back', ru: 'Назад' },
+  moment: { en: 'One moment…', ru: 'Минутку…' },
   waking: { en: 'The server is waking up, this may take a minute...', ru: 'Сервер просыпается, это может занять минуту...' },
   errName: { en: 'The name needs 3 to 24 letters, digits, dots, dashes or underscores.', ru: 'Имя: от 3 до 24 букв, цифр, точек, дефисов или подчёркиваний.' },
   errPassword: { en: 'The password needs at least 8 characters.', ru: 'Пароль должен быть не короче 8 символов.' },
