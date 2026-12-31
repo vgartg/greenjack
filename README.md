@@ -16,7 +16,9 @@ The cities, their servers and the radio bus are simulated inside the page. `curl
 4. Send the car. In most missions it must not stop, in a chase it may stop but must not be caught.
 5. Choose the right fix out of three and read why the other two leave the hole open.
 
-A mission has three lamps: the car has arrived, the hole is closed, no hints were used. Lamps give ranks, and enough finished missions open the next city.
+A mission has three lamps: the car has arrived, the hole is closed, no hints were used. A lamp lost to a hint can be earned back by playing the mission again from memory. Lamps give ranks, and enough finished missions open the next city.
+
+Hints follow what you have already done in the console or the request form, so the next one is about the step you are stuck on.
 
 | City | Missions | What is new |
 |---|---|---|
@@ -53,6 +55,8 @@ DATABASE_URL=postgres://user:password@localhost/greenjack npm start    # http://
 
 It creates its tables on the first start. An account is a name and a password, there is no e-mail; a recovery code is shown once at sign-up. Passwords are stored as scrypt hashes.
 
+Signing in with GitHub is optional. Create an OAuth app with the callback `https://your-host/api/github/callback` and set `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`; without them the button is not shown. The game asks for no scopes and does not keep the token.
+
 `render.yaml` describes a free web service on Render. Free services fall asleep after 15 minutes. With `KEEP_AWAKE=1` the server calls itself every 10 minutes, and `.github/workflows/awake.yml` does the same from outside if the repository variable `SITE_URL` is set.
 
 ## Code
@@ -70,7 +74,7 @@ The server tests also run against a real database if `TEST_DATABASE_URL` is set.
 
 ## Limits
 
-- `curl` and the shell know only the options listed in `help`. No pipes.
+- `curl` and the shell know only the options listed in `/help`. No pipes.
 - On a phone the map scrolls sideways and follows the car. It works, a big screen is nicer.
 - Without an account progress is kept in the browser's local storage.
 
