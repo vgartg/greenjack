@@ -16,7 +16,7 @@ export const skills: Skill[] = [
     id: 'rights',
     name: { en: 'Whose is it', ru: 'Чужие права' },
     about: { en: 'The server does not ask who may do this', ru: 'Сервер не спрашивает, кому это можно' },
-    cwe: [639, 862, 915, 650, 602, 41, 693],
+    cwe: [639, 862, 915, 650, 602, 41, 693, 841],
   },
   {
     id: 'sql',
@@ -27,14 +27,14 @@ export const skills: Skill[] = [
   {
     id: 'text',
     name: { en: 'Text that gets run', ru: 'Текст вместо команды' },
-    about: { en: 'Shells, templates, XML, pages and logs take data for orders', ru: 'Шелл, шаблоны, XML, страницы и журналы принимают данные за приказ' },
-    cwe: [78, 1336, 611, 79, 117, 1321],
+    about: { en: 'Shells, templates, XML, uploads, pages and logs take data for orders', ru: 'Шелл, шаблоны, XML, загрузки, страницы и журналы принимают данные за приказ' },
+    cwe: [78, 1336, 611, 79, 117, 1321, 434, 502],
   },
   {
     id: 'trust',
     name: { en: 'Taking your word', ru: 'Вера на слово' },
     about: { en: 'Headers, cookies and links are written by the visitor', ru: 'Заголовки, cookie и ссылки пишет сам гость' },
-    cwe: [290, 565, 352, 235, 436, 601, 1025, 1284],
+    cwe: [290, 565, 352, 235, 436, 601, 1025, 1284, 1339, 942],
   },
   {
     id: 'guess',
@@ -64,7 +64,7 @@ export const skills: Skill[] = [
     id: 'modern',
     name: { en: 'New kinds of trouble', ru: 'Свежие беды' },
     about: { en: 'AI helpers, batches, races, caches and packages', ru: 'ИИ-помощники, пачки запросов, гонки, кэши и пакеты' },
-    cwe: [1427, 799, 362, 524, 427],
+    cwe: [1427, 799, 362, 524, 349, 427],
   },
 ];
 

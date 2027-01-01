@@ -1,3 +1,4 @@
+import { polyn } from './cities/polyn';
 import { zarnitsa } from './cities/zarnitsa';
 import type { Site } from './cities/types';
 import { plots } from './city/places';
@@ -27,7 +28,7 @@ export interface Level {
   patrols: { gate: string; after: number }[];
 }
 
-export const maps = [...TOWNS, zarnitsa];
+export const maps = [...TOWNS, zarnitsa, polyn];
 export const LIGHTS = ['day', 'dusk', 'night'] as const;
 export const SIZE = { title: [3, 40], brief: [10, 300], route: [6, 16], patrols: 3, after: [3, 30], dice: 999 } as const;
 

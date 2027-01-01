@@ -191,6 +191,32 @@ WHERE id = 7 AND NOT used;
 // and Content-Security-Policy: script-src 'self'`, 'Leave <b>x</b> in every field that others will see. If the x is bold, tags are alive there.', 'Оставь <b>x</b> в каждом поле, которое увидят другие. Если x жирный, теги там живые.', ps('XSS', 'cross-site-scripting'), sheet('XSS prevention', 'Cross_Site_Scripting_Prevention')),
   117: d('Python', `log.write(f"{now} login {name} failed\\n")`, `log.write(json.dumps(
   {"at": now, "event": "login_failed", "name": name}) + "\\n")`, 'Send a name with %0a in it and read the log: one event must stay one line.', 'Отправь имя с %0a внутри и прочитай журнал: одно событие должно остаться одной строкой.', sheet('Logging', 'Logging')),
+  841: d('Express', `app.post('/checkout/ship', (req, res) => {
+  ship(req.session.cart);          // paid? surely, the page before...
+});`, `const order = await Order.findOne({ _id: req.body.id, owner: req.user.id });
+if (order?.state !== 'paid') return res.sendStatus(409);
+await ship(order);               // and the payment alone sets "paid"`, 'Go through a purchase once and write every request down. Then send the last one of a new order first.', 'Пройди покупку один раз и запиши все запросы. Потом начни новый заказ сразу с последнего.', ps('Business logic', 'logic-flaws'), AUTHZ),
+  434: d('PHP', `move_uploaded_file($_FILES['f']['tmp_name'],
+  "uploads/" . $_FILES['f']['name']);`, `$name = bin2hex(random_bytes(16)) . '.png';
+imagepng(imagecreatefromstring($bytes), "/var/pictures/$name");
+# served from another domain, where nothing runs`, 'Upload x.png.php, x.phtml, x.svg and x.html with a harmless text, open each and see whether it is shown, downloaded or run.', 'Загрузи x.png.php, x.phtml, x.svg и x.html с безобидным текстом, открой каждый и посмотри: показали, скачали или выполнили.', ps('File upload', 'file-upload'), sheet('File upload', 'File_Upload')),
+  1339: d('JavaScript', `from.balance -= Math.floor(amount * 100) / 100;
+to.balance   += Math.round(amount * 100) / 100;`, `const cents = parseCents(amount);   // whole, or refused
+if (cents < 1n) throw new Error('too small');
+await db.transfer(from, to, cents); // one number for both sides`, 'Where money or points move, try 0.001, 0.005, 1e-9 and a very long fraction, and compare what left with what came.', 'Там, где ходят деньги или баллы, попробуй 0.001, 0.005, 1e-9 и очень длинную дробь и сравни, сколько ушло и сколько пришло.', ps('Business logic', 'logic-flaws'), sheet('Transaction authorization', 'Transaction_Authorization')),
+  942: d('Express', `res.set('Access-Control-Allow-Origin', req.headers.origin);
+res.set('Access-Control-Allow-Credentials', 'true');`, `const OK = new Set(['https://app.example']);
+if (OK.has(req.headers.origin)) {
+  res.set('Access-Control-Allow-Origin', req.headers.origin);
+  res.set('Access-Control-Allow-Credentials', 'true');
+}
+res.vary('Origin');`, 'Send Origin: https://evil.example, then null, then a name that only begins or ends like theirs. Look what comes back in the headers.', 'Отправь Origin: https://evil.example, потом null, потом имя, которое только начинается или кончается как их собственное. Смотри, что вернётся в заголовках.', ps('CORS', 'cors'), sheet('HTML5 security', 'HTML5_Security')),
+  349: d('Ruby on Rails', `script_url = "https://#{request.headers['X-Forwarded-Host']}/app.js"
+# and the page is kept in a shared cache for an hour`, `script_url = "#{ENV.fetch('PUBLIC_URL')}/app.js"
+# whatever changes the answer belongs to the cache key,
+# or is dropped at the door`, 'Add ?try=1 to the address and send X-Forwarded-Host with a word of your own. Is the word in the answer? Ask again without the header: is it still there?', 'Добавь к адресу ?try=1 и отправь X-Forwarded-Host со своим словом. Есть слово в ответе? Запроси ещё раз без заголовка: оно всё ещё там?', ps('Web cache poisoning', 'web-cache-poisoning'), sheet('HTTP headers', 'HTTP_Headers')),
+  502: d('Python', `cart = pickle.loads(b64decode(request.cookies['cart']))`, `cart = Cart.model_validate_json(request.cookies['cart'])
+# plain data, and the program decides what it becomes`, 'Look for rO0AB, gASV, O:4:, @type and $type in cookies, fields and files. Change one letter of the class and read the error.', 'Ищи rO0AB, gASV, O:4:, @type и $type в cookie, полях и файлах. Поменяй одну букву в имени класса и прочитай ошибку.', ps('Deserialization', 'deserialization'), sheet('Deserialization', 'Deserialization')),
 };
 
 export const debriefOf = (cwe: number): Debrief | undefined => (Object.hasOwn(notes, cwe) ? notes[cwe] : undefined);

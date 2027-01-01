@@ -37,6 +37,13 @@ const strolls: [string, number, (g: Game) => void][] = [
   ['dispatch', 1, (g) => run(g, 'curl -d "unit=car-12&at=M-05" http://radio.zaton.test/report')],
   ['blackout', 1, (g) => run(g, 'curl -d "kw=50" http://grid.zaton.test/feeders/P1/reserve')],
   ['doors', 1, (g) => run(g, `curl -d '{"code":1}' http://doors.zaton.test/doors/G1/open`)],
+  ['windows', 1, (g) => run(g, 'curl -d "name=me" http://permit.polyn.test/apply')],
+  ['signboard', 1, (g) => run(g, 'curl -d "name=a.php&data=1" http://shops.polyn.test/upload')],
+  ['change', 2, (g) => run(g, 'curl -d "coins=0.007" http://toll.polyn.test/exchange')],
+  ['guest', 1, (g) => run(g, 'curl -i -H "Origin: http://x.test" http://api.polyn.test/me')],
+  ['plan', 1, (g) => run(g, 'curl -H "X-Forwarded-Host: x.test" "http://plan.polyn.test/today?a=1"')],
+  ['baggage', 1, (g) => run(g, `curl -d '{"@type":"polyn.X"}' http://trips.polyn.test/load`)],
+  ['customs', 1, (g) => run(g, 'curl -i -H "Origin: http://papers.polyn.test" http://customs.polyn.test/me')],
   ['shift', 1, (g) => run(g, `jwt decode ${token(g, 'curl http://duty.zaton.test/token')}`)],
 ];
 

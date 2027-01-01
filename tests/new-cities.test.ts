@@ -174,20 +174,87 @@ describe('kremen: one link is not enough', () => {
   });
 });
 
+describe('polyn: the front door stays shut', () => {
+  test('windows: nothing without an application, and the permit is looked up', () => {
+    const g = start('windows');
+    const post = (path: string, body: string) => run(g, `curl -d "${body}" http://permit.polyn.test${path}`);
+    expect(post('/collect', 'number=1')).toContain('404');
+    post('/apply', 'name=me');
+    expect(post('/pay', 'number=1&amount=5000')).toContain('402');
+    for (const permit of ['P-1', 'P-0', 'P--1', '1', '']) expect(post('/lights', `permit=${permit}&signal=M-07&phase=EW`)).toContain('403');
+  });
+  test('signboard: only the end of the name decides what runs', () => {
+    const g = start('signboard');
+    const send = (name: string, data = `<?php system('signalctl set M-25 NS'); ?>`) => run(g, `curl -d "name=${name}&data=${data}" http://shops.polyn.test/upload`);
+    expect(send('x.php')).toContain('400');
+    expect(send('../x.png.php')).toContain('400');
+    send('x.png');
+    expect(run(g, 'curl http://shops.polyn.test/photos/x.png')).toContain('<?php');
+    expect(g.access).toBe(false);
+    for (const name of ['a.jpg.php', 'b.PNG.pHp', 'c.gif.phtml']) {
+      const own = start('signboard');
+      run(own, `curl -d "name=${name}&data=<?= system('signalctl set M-25 NS') ?>" http://shops.polyn.test/upload`);
+      run(own, `curl http://shops.polyn.test/photos/${name}`);
+      expect(own.access, name).toBe(true);
+    }
+  });
+  test('change: honest sums cost money, strange ones are refused', () => {
+    const g = start('change');
+    const swap = (coins: string) => run(g, `curl -d "coins=${coins}" http://toll.polyn.test/exchange`);
+    for (const c of ['1', '0.01', '0.29']) expect(swap(c), c).toContain('402');
+    for (const c of ['-1', '1e-3', 'NaN', '', '.']) expect(swap(c), c).toContain('400');
+    expect(swap('0.004')).toContain('"received": "0.00"');
+    expect(run(g, 'curl -X POST http://toll.polyn.test/pass')).toContain('402');
+    expect(run(g, 'curl -d "signal=M-06&phase=NS" http://toll.polyn.test/lights')).toContain('401');
+  });
+  test('guest: without cookies the page reads nothing of value, and the browser guards the rest', () => {
+    const g = start('guest');
+    const trap = (js: string) => {
+      run(g, `curl -d 'name=t&html=<script>${js}</script>' http://pages.test/new`);
+      run(g, 'curl -d "link=http://pages.test/t" http://api.polyn.test/feedback');
+      return run(g, 'curl http://catch.test/').split('\n\n').at(-1)!;
+    };
+    expect(trap('fetch("http://api.polyn.test/me")')).toContain('401');
+    expect(trap('fetch("http://api.polyn.test/",{credentials:"include"})')).toContain('blocked by the browser');
+    expect(trap(`fetch('http://api.polyn.test/me', { credentials: 'include' })`.replaceAll("'", '`'))).not.toContain('steppe-');
+    expect(trap('fetch("http://api.polyn.test/me", { method: "GET", credentials: "include" })')).toContain('steppe-');
+  });
+  test('plan: a poisoned copy of another address reaches nobody', () => {
+    const g = start('plan');
+    const plan = (tail: string, more = '') => run(g, `curl -i -H "X-Forwarded-Host: catch.test" ${more} http://plan.polyn.test/today${tail}`);
+    expect(plan('')).toContain('x-cache: HIT');
+    expect(plan('?try=1')).toContain('http://catch.test/report');
+    run(g, 'curl -X POST http://plan.polyn.test/wake');
+    expect(run(g, 'curl http://catch.test/')).toContain('empty');
+    plan('', '-H "Cache-Control: no-cache"');
+    run(g, 'curl -X POST http://plan.polyn.test/wake');
+    expect(run(g, 'curl http://catch.test/')).toContain('cabinet-');
+  });
+  test('customs: strangers, scripts for the server and a page with a dull name do not help', () => {
+    const g = start('customs');
+    const js = '<script>fetch("http://customs.polyn.test/me",{credentials:"include"})</script>';
+    for (const name of ['a.php', 'a.php.html']) expect(run(g, `curl -d 'name=${name}&data=${js}' http://papers.polyn.test/upload`)).toContain('400');
+    expect(run(g, 'curl -i -H "Origin: http://papers.polyn.test.evil.test" http://customs.polyn.test/me')).not.toContain('allow-origin');
+    run(g, `curl -d 'name=a.pdf&data=${js}' http://papers.polyn.test/upload`);
+    run(g, 'curl -d "name=a.pdf" http://papers.polyn.test/check');
+    expect(run(g, 'curl http://catch.test/')).toContain('Nothing yet');
+  });
+});
+
 test('a city opens after five missions of the one before, and stays open', () => {
   const after = (ids: string[]) => cities.filter((c) => c !== watch).map((c) => isOpen(c, (id) => ids.includes(id)));
   const ids = missions.map((m) => m.id);
-  expect(after([])).toEqual([true, false, false, false, false, false]);
-  expect(after(ids.slice(0, 4))).toEqual([true, false, false, false, false, false]);
-  expect(after(ids.slice(0, 5))).toEqual([true, true, false, false, false, false]);
-  expect(after(solonets.missions.slice(0, 5).map((m) => m.id))).toEqual([true, true, true, true, false, true]);
+  expect(after([])).toEqual([true, false, false, false, false, false, false]);
+  expect(after(ids.slice(0, 4))).toEqual([true, false, false, false, false, false, false]);
+  expect(after(ids.slice(0, 5))).toEqual([true, true, false, false, false, false, false]);
+  expect(after(solonets.missions.slice(0, 5).map((m) => m.id))).toEqual([true, true, true, true, false, true, false]);
   // Zlatov is short: three of its four missions are enough.
   const zlatov = cities.find((c) => c.id === 'zlatov')!;
-  expect(after(zlatov.missions.slice(0, 2).map((m) => m.id)).at(-2)).toBe(false);
-  expect(after(zlatov.missions.slice(0, 3).map((m) => m.id)).at(-2)).toBe(true);
+  expect(after(zlatov.missions.slice(0, 2).map((m) => m.id)).at(-3)).toBe(false);
+  expect(after(zlatov.missions.slice(0, 3).map((m) => m.id)).at(-3)).toBe(true);
   // The other side waits for the first city only.
   expect(isOpen(watch, (id) => ids.slice(0, 4).includes(id))).toBe(false);
   expect(isOpen(watch, (id) => ids.slice(0, 5).includes(id))).toBe(true);
   // Solonets opens both the mountains and the capital.
-  expect(after([kremen.missions[0].id])).toEqual([true, false, true, false, false, false]);
+  expect(after([kremen.missions[0].id])).toEqual([true, false, true, false, false, false, false]);
 });
