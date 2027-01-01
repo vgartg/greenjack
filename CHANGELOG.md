@@ -1,0 +1,71 @@
+# Changes
+
+Every release has a tag and a section here. The number stands under the name of the game and leads to its release.
+
+## 2.12.0
+
+- Gromada has avenues with two lanes each way. Cars break down on them and stand with hazard lights on, others squeeze past, and now and then two of them collide.
+- Without lights the cars give way to the right, and after a while somebody waves the others through.
+- The newspapers look and read like newspapers: every town has a paper of its own, and all 79 articles are new.
+- A volume slider, a page that says what is invented and what the game is for, and the version under the name.
+- The game loads less at the start and draws less on phones and slow computers.
+
+## 2.11.0
+
+- Gromada, a city with roundabouts and one-way streets, lorries and motorcycles.
+- Passengers speak and move their lips.
+
+## 2.10.0
+
+- A new story around a getaway driver, with a portrait for every passenger.
+- Staged accidents and a taxi double. Cameras are easier to see.
+
+## 2.9.0
+
+- Radio, newspapers and a town that remembers.
+- A sandbox, detours round cameras, and a first minute without reading.
+
+## 2.8.1
+
+- A road sign typeface, calmer colours, new mission texts.
+
+## 2.8.0
+
+- Yasen, an old town with posts, a tram and cameras you can watch.
+
+## 2.7.0
+
+- Letters, votes for player missions, link cards and step counters.
+
+## 2.6.0
+
+- Polyn, a city of tolls, uploads and trusting sites.
+
+## 2.5.0
+
+- A panel for the admin, and a choice whether the name is shown.
+
+## 2.4.0
+
+- Zarnitsa, a rating that the server checks, player pages with awards, a mission editor and sound.
+
+## 2.3.0
+
+- A rating by lamps and a light theme.
+
+## 2.2.0
+
+- The other side: night shifts that read logs. A shift of the day.
+
+## 2.1.0
+
+- Sign in with GitHub, slash commands in the console, hints that follow the player.
+
+## 2.0.0
+
+- More cities, with patrol cars, drawbridges, road boards, a substation and rubbish trucks.
+- Accounts and a server.
+
+## 1.0.0
+
+- Veresk, one city with ten missions.

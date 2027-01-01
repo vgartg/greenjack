@@ -18,6 +18,8 @@ export interface Clip {
  */
 export class Sound {
   on = load('sound') === 'on';
+  /** 0 to 1. It is kept while the sound is off. */
+  level = Math.min(1, Math.max(0.05, Number(load('volume') ?? 0.7) || 0.7));
   private ctx: AudioContext | null = null;
   private out!: GainNode;
   private noise!: AudioBuffer;
@@ -50,11 +52,32 @@ export class Sound {
     }
   }
 
+  /** Nothing at all at the left end. Any other place turns the sound on as well. */
+  setLevel(level: number) {
+    if (level > 0) {
+      this.level = Math.min(1, level);
+      store('volume', String(this.level));
+    }
+    if (level > 0 !== this.on) this.toggle();
+    else if (this.on && this.ctx) this.out.gain.setTargetAtTime(this.gain, this.ctx.currentTime, 0.03);
+  }
+
+  /** A click to judge the loudness by. */
+  sample() {
+    if (this.on) this.start();
+    this.relay();
+  }
+
+  /** The ear hears in steps of ten, so the middle of the slider is about half as loud and not almost as loud. */
+  private get gain() {
+    return 1.05 * this.level ** 1.8;
+  }
+
   private start() {
     if (!this.ctx) this.build();
     const ctx = this.ctx!;
     if (ctx.state === 'suspended' && !document.hidden) void ctx.resume();
-    this.out.gain.setTargetAtTime(0.55, ctx.currentTime, 0.08);
+    this.out.gain.setTargetAtTime(this.gain, ctx.currentTime, 0.08);
   }
 
   private build() {

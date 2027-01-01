@@ -2,7 +2,7 @@ import type { Bridge, Camera, Garage, Post, Power, Sign, Tool, Tram } from './ge
 import { exitFor, hunt, toward } from './hunt';
 import type { Placed } from './places';
 import { crossing, dist, type Axis, type CityMap, type Lane } from './map';
-import { rng } from './rng';
+import { rng, type Rng } from './rng';
 import { Signal } from './signal';
 import { CAR, Traffic, type Car } from './traffic';
 
@@ -125,6 +125,10 @@ const HEAT_DECAY = 1.2;
 const BUSY = 0.5;
 const PATIENCE = 14;
 const HEAT_WAITING = 0.6;
+/** In a town where things happen: somebody breaks down about so often and stands for so long, in seconds. */
+const BREAKS = { every: 22, more: 20, lasts: 32 };
+/** Every so many seconds somebody may not look at the road. Mostly everybody does. */
+const BUMPS = { every: 9, chance: 0.05 };
 /** Refused requests make the operators suspicious, but for that alone nobody steps in. */
 const SUSPECT = 60;
 
@@ -160,6 +164,10 @@ export class World {
   off = false;
   /** What has helped in this run. */
   used = new Set<Tool>();
+  /** Breakdowns and bumps come from a dice of their own, so the rest of the town stays as it was. */
+  private luck: Rng | null = null;
+  private breaks = 3;
+  private bumps = BUMPS.every;
   heat = 0;
   run: Run = { state: 'idle', t: 0, at: '', peak: 0 };
   onRunEnd: (run: Run) => void = () => {};
@@ -182,6 +190,7 @@ export class World {
     for (const j of map.junctions) if (!j.round) this.signals.set(j.id, new Signal(6.5 + rnd() * 1.5, rnd() * 20));
     this.traffic = new Traffic(map, this.signals, rnd, population, [route[0], ...(chase?.patrols.map((p) => p.gate) ?? [])], new Set([...gear.shut.walks, ...gear.shut.rails]));
     if (gear.tram) this.bringTram(gear.tram, true);
+    if (map.plan.mishaps) this.luck = rng(seed * 31 + 7);
     // The jam is there before the player comes.
     if (gear.flood) for (let i = 0; i < 900; i++) this.step(1 / 30);
     this.ticks = 0;
@@ -208,7 +217,7 @@ export class World {
     if (!signal) return false;
     this.used.add('light');
     // Under a camera that shows a recording nobody sees the lights change.
-    if (signal.force(axis) && !this.gear.cameras.some((c) => c.at === id && c.left)) this.addHeat(HEAT_CHANGE * (this.chase ? CHASE_HEAT : 1) * (this.wreck?.stage === 'crashed' ? BUSY : 1), 'light', id);
+    if (signal.force(axis) && !this.gear.cameras.some((c) => c.at === id && c.left)) this.addHeat(HEAT_CHANGE * (this.chase ? CHASE_HEAT : 1) * (this.wreck?.stage === 'crashed' || this.bumped ? BUSY : 1), 'light', id);
     return true;
   }
 
@@ -344,6 +353,28 @@ export class World {
     return 'done';
   }
 
+  /** What nobody has ordered: a car that gives up at the kerb, or two that meet. */
+  private stepLuck(luck: Rng, dt: number) {
+    const { traffic, car } = this;
+    if ((this.breaks -= dt) <= 0) {
+      // Never at the door of the player, and never where there is no way round.
+      const doors = new Set(this.map.routeLanes(this.route).filter((_, i, all) => !i || i === all.length - 1));
+      this.breaks = traffic.breakDown(luck, BREAKS.lasts, doors) ? BREAKS.every + luck() * BREAKS.more : 1;
+    }
+    if ((this.bumps -= dt) > 0) return;
+    this.bumps = BUMPS.every;
+    if (luck() >= BUMPS.chance) return;
+    // On a street with one lane it would be the end of the run, and nobody could do anything about it.
+    const way = new Set(this.map.routeLanes(this.route).filter((l, i, all) => l.rows < 2 || !i || i === all.length - 1));
+    if (car) way.add(car.lane);
+    traffic.bump(luck, way);
+  }
+
+  /** Two cars have met without any help. */
+  get bumped() {
+    return this.traffic.trouble.some((c) => c.smashed);
+  }
+
   private stepWreck(dt: number) {
     this.crashRest = Math.max(0, this.crashRest - dt);
     const { wreck, traffic } = this;
@@ -385,7 +416,7 @@ export class World {
     if (!wreck.pair) {
       const first = [...this.map.lanes.values()].flatMap((lane) => {
         if (lane.to !== wreck.id) return [];
-        const line = traffic.cars.filter((c) => c.lane === lane && !c.inTurn);
+        const line = traffic.cars.filter((c) => c.lane === lane && !c.inTurn && !c.lat && !c.stuck);
         const c = line.reduce<Car | null>((a, b) => (a && a.s > b.s ? a : b), null);
         if (!c || c === this.car || (c.kind && c.kind !== 'taxi')) return [];
         const ways = c.kind ? [c.next!] : this.map.lanesFrom.get(wreck.id)!.filter((l) => l.to !== lane.from && !this.gear.shut.rails.includes(l.key) && !this.gear.shut.walks.includes(l.key));
@@ -656,6 +687,7 @@ export class World {
     const { signs, bridges, power, garage, posts, cameras } = this.gear;
     // No mission with a tram ever asks.
     copy.gear = { ...this.gear, tram: null, posts: posts.map((p) => ({ ...p })), cameras: cameras.map((c) => ({ ...c })), signs: signs.map((s) => ({ ...s })), bridges: bridges.map((b) => ({ ...b })), power: power && { ...power }, garage: garage && { ...garage } };
+    copy.luck = this.luck?.fork() ?? null;
     copy.patrols = [];
     copy.used = new Set();
     copy.onRunEnd = () => {};
@@ -668,12 +700,13 @@ export class World {
     this.ticks++;
     for (const s of this.signals.values()) s.step(dt);
     this.stepGear(dt);
+    if (this.luck) this.stepLuck(this.luck, dt);
     this.traffic.step(dt);
     this.patrols = this.patrols.filter((p) => this.traffic.cars.includes(p));
-    const impatient = this.traffic.cars.filter((c) => c !== this.car && c.wait > PATIENCE).length;
+    const impatient = this.traffic.cars.filter((c) => c !== this.car && c.wait > PATIENCE && !this.traffic.troubled(c.lane)).length;
     this.heat = Math.max(0, this.heat - HEAT_DECAY * dt);
     // A jam they have made themselves does not surprise them.
-    if (impatient && !this.gear.flood && this.wreck?.stage !== 'crashed') this.addHeat(impatient * HEAT_WAITING * dt);
+    if (impatient && !this.gear.flood && this.wreck?.stage !== 'crashed' && !this.bumped) this.addHeat(impatient * HEAT_WAITING * dt);
     this.stepRun(dt);
   }
 

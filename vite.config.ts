@@ -24,6 +24,9 @@ export default defineConfig(({ isSsrBuild, mode }) => (mode === 'admin' ? admin 
   // Relative base, so the build works under /greenjack/ on GitHub Pages too.
   base: './',
   plugins: [policy],
-  build: isSsrBuild ? { outDir: 'build', target: 'node22', rollupOptions: { input: { main: 'server/main.ts', 'referee-thread': 'server/referee-thread.ts' } } } : {},
+  build: isSsrBuild ? { outDir: 'build', target: 'node22', rollupOptions: { input: { main: 'server/main.ts', 'referee-thread': 'server/referee-thread.ts' } } } : {
+    // Missions and words change less often than the program: a player who comes back after a release keeps them.
+    rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'missions', test: /src\/(missions|cases|story)\// }] } } },
+  },
   server: { proxy: { '/api': 'http://localhost:8787' } },
 }));

@@ -3,7 +3,8 @@ import { awards, given } from '../src/awards';
 import { missions } from '../src/cities';
 import { holes } from '../src/daily/holes';
 import { debriefOf } from '../src/debrief';
-import { DOCS, docs } from '../src/legal/docs';
+import { docs } from '../src/legal/docs';
+import { DOCS } from '../src/legal/titles';
 import { holesOf, missionsOf, skills } from '../src/skills';
 
 const kinds = [...new Set([...missions.flatMap(holesOf), ...holes.map((h) => h.weakness.cwe)])];
@@ -37,4 +38,10 @@ test('documents: both languages say as much, and the things the law asks for are
   const ru = (id: keyof typeof docs) => docs[id].parts.flat().map((x) => x.ru).join(' ');
   for (const word of ['оператор', 'Германия', 'Роскомнадзор', 'отзыв']) expect(ru('privacy')).toContain(word);
   for (const word of ['оператор', 'Какие данные', 'Для чего', 'отзову']) expect(ru('consent')).toContain(word);
+});
+
+test('every version has its section in the changelog, the current one on top', async () => {
+  const { readFileSync } = await import('node:fs');
+  const first = /^## (\S+)/m.exec(readFileSync('CHANGELOG.md', 'utf8'))?.[1];
+  expect(first).toBe(JSON.parse(readFileSync('package.json', 'utf8')).version);
 });

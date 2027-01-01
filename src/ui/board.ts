@@ -1,7 +1,7 @@
 import type { Site } from '../cities/types';
-import { HEIGHT, ROAD_HALF, turn, WIDTH, type Lane } from '../city/map';
+import { halfOf, HEIGHT, ROAD_HALF, ROW, turn, WIDTH, type Lane, type Node } from '../city/map';
 import { HOLD } from '../city/signal';
-import { driveway, freeLabels, PLATE, type Placed } from '../city/places';
+import { driveway, freeLabels, PLATE, plateAt, type Placed } from '../city/places';
 import { CAR, TRAILER, Traffic, type Car } from '../city/traffic';
 import { BOARDING, COUNTDOWN, LEAVING } from '../city/world';
 import type { Game } from '../game';
@@ -40,6 +40,9 @@ export class Board {
   private lit = new Map<string, string>();
   private lanesInto = new Map<string, Lane[]>();
   private unit = 0;
+  private inSight = true;
+  /** The city moves thirty times a second and the picture more often: how long ago the moment is that it shows. */
+  private ago = 0;
   private hover: Hit | null = null;
   /** Named in the text under the mouse: a junction, a street or a device. */
   mark = '';
@@ -77,6 +80,8 @@ export class Board {
       if (hit) this.onPick(hit);
     });
     new ResizeObserver(() => this.resize()).observe(this.el);
+    // On a phone the town is often scrolled away. Nobody has to paint it then.
+    new IntersectionObserver((list) => (this.inSight = list[list.length - 1].isIntersecting)).observe(this.el);
   }
 
   show(game: Game, site: Site) {
@@ -130,9 +135,25 @@ export class Board {
   }
 
   private repaint = 0;
+  /** Points of the picture per point of the page. More than two nobody sees, and a slow machine gets by with fewer. */
+  private sharp = Math.min(devicePixelRatio || 1, 2);
+
+  /** The machine does not keep up. False if the picture is as coarse as it may be. */
+  coarser(): boolean {
+    if (this.sharp <= 1) return false;
+    this.sharp = Math.max(1, this.sharp * 0.75);
+    this.resize();
+    return true;
+  }
+
+  /** Fonts come one after another, one new picture is enough for all of them. */
+  repaintSoon() {
+    clearTimeout(this.repaint);
+    this.repaint = window.setTimeout(() => this.sharpen(), 90);
+  }
 
   resize() {
-    const width = Math.round(this.el.clientWidth * Math.min(devicePixelRatio || 1, 2.5));
+    const width = Math.round(this.el.clientWidth * this.sharp);
     if (!width) return;
     this.unit = width / WIDTH;
     this.el.width = width;
@@ -219,8 +240,9 @@ export class Board {
     return best;
   }
 
-  draw(dt: number, time: number) {
-    if (!this.unit || !this.fleet) return;
+  draw(dt: number, time: number, ago = 0) {
+    if (!this.unit || !this.fleet || !this.inSight) return;
+    this.ago = ago;
     const g = this.ctx;
     const { world } = this.game;
     const night = this.site.look.light !== 'day';
@@ -239,13 +261,14 @@ export class Board {
     this.drawSignals(g);
     for (const car of world.traffic.cars) {
       if (car === world.car || (car.kind && car.kind !== 'taxi')) continue;
-      const [x, y, a] = Traffic.pose(car);
+      const [x, y, a] = Traffic.pose(car, ago);
       // Thrown off its line by the blow.
       const bent = world.wreck?.cars.indexOf(car) ?? -1;
-      const off = bent < 0 ? 0 : bent ? 0.35 : -0.3;
-      if (car.body) drawBody(g, car, night, off);
+      const off = car.smashed ? (car.paint % 2 ? 0.28 : -0.24) : bent < 0 ? 0 : bent ? 0.35 : -0.3;
+      if (car.body) drawBody(g, car, night, off, ago);
       else drawCar(g, [x, y, a + off], car.kind ? C.route : PAINTS[car.paint], night, !!car.kind);
       if (car.kind) drawRoofSign(g, x, y);
+      if (car.stuck) drawTrouble(g, car, this.calm ? 0 : time);
     }
     const pose = this.heroPose(dt);
     if (pose) {
@@ -264,7 +287,7 @@ export class Board {
       }
     }
     drawDevices(g, world, this.calm ? 0 : time, !!this.mission?.gear?.unmarked);
-    for (const p of world.patrols) drawPatrol(g, Traffic.pose(p), this.calm ? 0 : time);
+    for (const p of world.patrols) drawPatrol(g, Traffic.pose(p, ago), this.calm ? 0 : time);
     for (const p of this.game.places) pin(g, p, p.letter > 'A' && this.game.places.indexOf(p) <= world.visited);
     this.pings = this.pings.filter((p) => (p.t += dt) < 0.6);
     for (const p of this.pings) {
@@ -284,7 +307,7 @@ export class Board {
       const { plot, inside, leaving } = world.gear.garage!;
       return leaving ? driveway(plot, 1 - leaving / LEAVING, false) : driveway(plot, Math.min(1, inside / DRIVE), true);
     }
-    if (car) return Traffic.pose(car);
+    if (car) return Traffic.pose(car, this.ago);
     if (run.state === 'countdown') {
       this.homing = 0;
       return driveway(places[0], Math.max(0, 1 - Math.min(run.t, COUNTDOWN) / DRIVE), false);
@@ -315,7 +338,7 @@ export class Board {
     circle(g, at.x, at.y, 2.3 + pulse * 2.4);
     g.stroke();
     // The number that is looked for stays readable.
-    if (this.game.world.signals.has(mark)) this.drawPlate(g, { id: mark, x: at.x, y: at.y });
+    if (this.game.world.signals.has(mark)) this.drawPlate(g, this.game.map.nodes.get(mark)!);
   }
 
   /** A striped bar across a street the car is not to take. */
@@ -327,7 +350,7 @@ export class Board {
     g.globalAlpha = faint ? 0.55 : 1;
     g.translate((l.x0 + back.x0) / 2, (l.y0 + back.y0) / 2);
     g.rotate(l.axis === 'EW' ? Math.PI / 2 : 0);
-    const [w, high] = [ROAD_HALF * 2 + 0.5, 0.5];
+    const [w, high] = [halfOf(this.game.map.nodes.get(l.from)!, this.game.map.nodes.get(l.to)!) * 2 + 0.5, 0.5];
     g.fillStyle = 'rgba(0, 0, 0, .4)';
     g.fillRect(-w / 2 + 0.08, -high / 2 + 0.1, w, high);
     g.beginPath();
@@ -369,8 +392,9 @@ export class Board {
     }
     if (!n) return;
     g.fillStyle = 'rgba(61, 240, 139, .3)';
-    if (axis === 'EW') g.fillRect(n.x - 2.6, n.y - ROAD_HALF, 5.2, ROAD_HALF * 2);
-    else g.fillRect(n.x - ROAD_HALF, n.y - 2.6, ROAD_HALF * 2, 5.2);
+    const { ew = ROAD_HALF, ns = ROAD_HALF } = n;
+    if (axis === 'EW') g.fillRect(n.x - ns - 1.8, n.y - ew, ns * 2 + 3.6, ew * 2);
+    else g.fillRect(n.x - ns, n.y - ew - 1.8, ns * 2, ew * 2 + 3.6);
   }
 
   private drawRoute(g: Ctx, time: number) {
@@ -425,8 +449,9 @@ export class Board {
       if (this.lit.get(j.id) === state) continue;
       this.lit.set(j.id, state);
       // Whole pixels, or a seam would show.
-      const side = Math.ceil(AROUND * 2 * this.unit);
-      const [x, y] = [j.x, j.y].map((v) => Math.round((v - AROUND) * this.unit));
+      const around = j.ew || j.ns ? AROUND + ROW : AROUND;
+      const side = Math.ceil(around * 2 * this.unit);
+      const [x, y] = [j.x, j.y].map((v) => Math.round((v - around) * this.unit));
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.clearRect(x, y, side, side);
       g.drawImage(this.base, x, y, side, side, x, y, side, side);
@@ -439,7 +464,7 @@ export class Board {
     g.save();
     g.translate(lane.x1, lane.y1);
     g.rotate(Math.atan2(lane.dy, lane.dx));
-    g.drawImage(this.lamps[light], -GLOW, -GLOW, GLOW * 2, GLOW * 2);
+    for (let row = 0; row < lane.rows; row++) g.drawImage(this.lamps[light], -GLOW, -GLOW - row * ROW, GLOW * 2, GLOW * 2);
     g.restore();
   }
 
@@ -464,18 +489,19 @@ export class Board {
     }
   }
 
-  private drawPlate(g: Ctx, j: { id: string; x: number; y: number; round?: boolean }) {
+  private drawPlate(g: Ctx, j: Node) {
     // Nothing on a roundabout can be switched, so its number is of use to nobody.
     if (j.round) return;
     const route = this.game.route.includes(j.id);
     const own = this.game.isOwn(j.id);
     g.fillStyle = own ? C.own : route ? C.route : C.plate;
-    g.fillRect(j.x - 1.15 - PLATE, j.y - 1.95, PLATE, 0.85);
+    const [right, top] = plateAt(j);
+    g.fillRect(right - PLATE, top, PLATE, 0.85);
     g.fillStyle = route || own ? '#1d1206' : C.ink;
     g.font = `700 0.86px ${FONT}`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillText(j.id, j.x - 1.15 - PLATE / 2, j.y - 1.5);
+    g.fillText(j.id, right - PLATE / 2, top + 0.45);
   }
 }
 
@@ -509,6 +535,43 @@ function pin(g: Ctx, { letter, place, box, fy }: Placed, done: boolean) {
   g.fillText(name, x + 1.1 + (w - 1.1) / 2, y + 0.59);
 }
 
+/** All four corners blink, and a triangle stands on the road behind it. */
+function drawTrouble(g: Ctx, car: Car, time: number) {
+  const [x, y, a] = Traffic.pose(car);
+  const on = Math.floor(time * 2.6) % 2 === 0;
+  g.save();
+  g.translate(x, y);
+  g.rotate(a);
+  if (on) {
+    for (const [dx, dy] of [[0.4, 0.2], [0.4, -0.2], [-0.4, 0.2], [-0.4, -0.2]]) {
+      g.fillStyle = 'rgba(255, 176, 32, .35)';
+      circle(g, dx, dy, 0.26);
+      g.fill();
+      g.fillStyle = '#ffc531';
+      circle(g, dx, dy, 0.1);
+      g.fill();
+    }
+  }
+  if (car.smashed) {
+    // Glass on the road.
+    g.fillStyle = 'rgba(230, 240, 240, .8)';
+    for (let i = 0; i < 7; i++) g.fillRect(-0.55 + ((i * 37) % 11) / 10, -0.42 + ((i * 53) % 9) / 10, 0.05, 0.05);
+  } else if (car.v < 0.05) {
+    g.translate(-1.15, 0);
+    g.beginPath();
+    g.moveTo(0.2, -0.24);
+    g.lineTo(0.2, 0.24);
+    g.lineTo(-0.2, 0);
+    g.closePath();
+    g.fillStyle = '#fff';
+    g.fill();
+    g.strokeStyle = '#d3301c';
+    g.lineWidth = 0.1;
+    g.stroke();
+  }
+  g.restore();
+}
+
 /** A patrol car with a beacon and a ring, so that nobody loses it in the traffic. */
 function drawRoofSign(g: Ctx, x: number, y: number) {
   for (let i = 0; i < 6; i++) {
@@ -537,8 +600,8 @@ function drawPatrol(g: Ctx, pose: [number, number, number], time: number) {
 }
 
 /** Vans, motorcycles and lorries of the town. `off` turns what has been hit. */
-function drawBody(g: Ctx, car: Car, night: boolean, off = 0) {
-  const pose = Traffic.pose(car);
+function drawBody(g: Ctx, car: Car, night: boolean, off = 0, ago = 0) {
+  const pose = Traffic.pose(car, ago);
   const [x, y, a] = [pose[0], pose[1], pose[2] + off];
   const paint = PAINTS[car.paint];
   const box = (l: number, w: number, at: number, colour: string, r: number) => {
@@ -563,7 +626,8 @@ function drawBody(g: Ctx, car: Car, night: boolean, off = 0) {
   };
   if (car.body === 'lorry') {
     // The trailer hangs on the cab and cuts the corner a little.
-    const [nose, tail] = [Traffic.behind(car, 0.2), Traffic.behind(car, TRAILER + 0.1)];
+    const back = car.v * ago;
+    const [nose, tail] = [Traffic.behind(car, 0.2 + back), Traffic.behind(car, TRAILER + 0.1 + back)];
     g.save();
     g.translate((nose[0] + tail[0]) / 2, (nose[1] + tail[1]) / 2);
     g.rotate(Math.atan2(nose[1] - tail[1], nose[0] - tail[0]));

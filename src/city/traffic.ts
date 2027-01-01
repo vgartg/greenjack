@@ -1,4 +1,4 @@
-import { STEP, turn, type CityMap, type Lane } from './map';
+import { dist, ROW, STEP, turn, type CityMap, type Lane } from './map';
 import type { Rng } from './rng';
 import type { Signal } from './signal';
 
@@ -8,6 +8,8 @@ const GAP = 0.35;
 export const TRAILER = 1.25;
 /** What comes along, again and again in this order. Chance has no part in it, or every town would change. */
 const STREAM = ['', 'moto', '', 'van', '', '', 'lorry', '', 'moto', '', 'van', '', ''] as const;
+/** Without lights the right hand goes first, but nobody lets the others wait longer than this. */
+const WAVED = 9;
 /** On a roundabout: how far behind somebody has to be to let a car in, in sixteenths of the ring. */
 const YIELD = 5;
 const SPEED = 2.2;
@@ -42,7 +44,26 @@ export interface Car {
   free?: boolean;
   /** Cannot move at all. */
   held?: boolean;
+  /** The row it wants to be in, and where between the rows it is. Everywhere but on avenues both are 0. */
+  row: number;
+  lat: number;
+  /** In a turn: the row it comes out in. */
+  out: number;
+  /** Seconds it still stands there broken or bent, and which of the two it is. */
+  stuck: number;
+  smashed: boolean;
+  /** Does not look at the road: the next car will stop it. */
+  rams: boolean;
 }
+
+/** How fast a car changes to the next row, in rows a second at full speed. */
+const SWERVE = 1.15;
+/** How far ahead a driver sees that nothing moves in this row any more. */
+const SEES = 3.2;
+/** A broken car has rolled a little onto the pavement. */
+export const KERB = -0.3;
+/** Two cars closer than this across the street are in each other's way, in rows. */
+const BESIDE = 0.6;
 
 export class Traffic {
   cars: Car[] = [];
@@ -58,6 +79,8 @@ export class Traffic {
   private turns = new Map<string, Car>();
   private onLane = new Map<string, Car[]>();
   private spawnIn = 0;
+  /** Cars that do not move for a while, on any street. */
+  private wrecks: Car[] = [];
   /** How many have come so far. */
   private made = 0;
 
@@ -101,6 +124,12 @@ export class Traffic {
       wait: 0,
       paint: 0,
       plan: route.slice(2),
+      row: 0,
+      lat: 0,
+      out: 0,
+      stuck: 0,
+      smashed: false,
+      rams: false,
     };
     this.cars.push(car);
     return car;
@@ -109,7 +138,9 @@ export class Traffic {
   /** A patrol enters through a gate. */
   addPatrol(gate: string, pace: number, steer: (lane: Lane) => Lane | null, kind: Car['kind'] = 'patrol'): Car {
     const lane = this.map.lanesFrom.get(gate)![0];
-    const car: Car = { lane, next: steer(lane), inTurn: false, s: 0, v: SPEED * pace, wait: 0, paint: 0, plan: null, steer, pace, kind };
+    const car: Car = { lane, next: steer(lane), inTurn: false, s: 0, v: SPEED * pace, wait: 0, paint: 0, plan: null, steer, pace, kind, row: 0, lat: 0, out: 0, stuck: 0, smashed: false, rams: false };
+    // It stands across all of the street.
+    if (kind === 'truck' && lane.rows > 1) car.row = car.lat = 0.5;
     this.cars.push(car);
     return car;
   }
@@ -118,11 +149,26 @@ export class Traffic {
     this.cars = this.cars.filter((c) => c !== car);
   }
 
-  /** Position of the middle of the car and its heading. */
-  static pose(car: Car): [number, number, number] {
-    const { lane, next, s } = car;
-    if (car.inTurn && next) return turn(lane, next).at(s);
-    return [lane.x0 + lane.dx * s, lane.y0 + lane.dy * s, Math.atan2(lane.dy, lane.dx)];
+  /** Position of the middle of the car and its heading, or where it was so many seconds ago. */
+  static pose(car: Car, ago = 0): [number, number, number] {
+    const { lane, next, lat } = car;
+    const s = ago ? Math.max(0, car.s - car.v * ago) : car.s;
+    if (car.inTurn && next) {
+      const way = turn(lane, next);
+      return lat ? Traffic.beside(way.at(s), way.at(Math.max(0, s - 0.1)), way.at(Math.min(way.len, s + 0.1)), lat) : way.at(s);
+    }
+    const [x, y] = [lane.x0 + lane.dx * s, lane.y0 + lane.dy * s];
+    const angle = Math.atan2(lane.dy, lane.dx);
+    if (!lat) return [x, y, angle];
+    // It points to where it goes.
+    const lean = lat > 0 && lat < 1 && !car.stuck ? Math.sign(car.row - lat) * lat * (1 - lat) * 1.3 : 0;
+    return [x + lane.dy * lat * ROW, y - lane.dx * lat * ROW, angle - lean];
+  }
+
+  /** The same point, so many rows further to the left. */
+  private static beside([x, y, a]: [number, number, number], [px, py]: [number, number, number], [qx, qy]: [number, number, number], lat: number): [number, number, number] {
+    const far = dist(qx - px, qy - py) || 1;
+    return [x + ((qy - py) / far) * lat * ROW, y - ((qx - px) / far) * lat * ROW, a];
   }
 
   /** A point behind the middle of a car, on the way it has come. */
@@ -130,7 +176,7 @@ export class Traffic {
     const { lane, next, from, s } = car;
     if (car.inTurn && next && s >= d) return turn(lane, next).at(s - d);
     const on = car.inTurn ? lane.len + s - d : s - d;
-    if (on >= 0 || !from) return [lane.x0 + lane.dx * on, lane.y0 + lane.dy * on, Math.atan2(lane.dy, lane.dx)];
+    if (on >= 0 || !from) return [lane.x0 + lane.dx * on + lane.dy * car.lat * ROW, lane.y0 + lane.dy * on - lane.dx * car.lat * ROW, Math.atan2(lane.dy, lane.dx)];
     const t = turn(from, lane);
     if (on + t.len >= 0) return t.at(on + t.len);
     const far = from.len + t.len + on;
@@ -164,7 +210,10 @@ export class Traffic {
       const chosen = this.turns.get(id);
       if (inBox || (chosen && this.cars.includes(chosen) && chosen.lane.to === id)) continue;
       const waiting = this.cars.filter((c) => !c.inTurn && c.lane.to === id && c.next && c.lane.len - CAR / 2 - c.s < 0.5);
-      if (waiting.length) this.turns.set(id, waiting.reduce((a, b) => (b.wait > a.wait ? b : a)));
+      // Whoever has nobody on the right goes first. When all have, or somebody has waited too long, one is waved through.
+      const patient = (a: Car, b: Car) => (b.wait > a.wait ? b : a);
+      const free = waiting.filter((c) => !waiting.some((o) => o.lane.dx === c.lane.dy && o.lane.dy === -c.lane.dx));
+      if (waiting.length) this.turns.set(id, waiting.find((c) => c.wait > WAVED) ?? (free.length ? free : waiting).reduce(patient));
       else this.turns.delete(id);
     }
   }
@@ -179,11 +228,14 @@ export class Traffic {
       if (car.halt?.lane === car.lane && !car.inTurn) d = Math.min(d, car.halt.s - car.s);
       const barrier = this.barriers.get(car.lane.key);
       if (barrier !== undefined && !car.inTurn && car.s <= barrier + 0.05) d = Math.min(d, Math.max(0, barrier - car.s));
-      if (car.held) d = 0;
+      if (car.held || car.smashed) d = 0;
       const safe = Math.sqrt(2 * BRAKE * Math.max(0, d));
       car.v = d < 0.02 ? 0 : Math.min(car.v + ACCEL * dt, SPEED * (car.pace ?? 1) * (this.crawls(car) ? 0.18 : 1), safe);
       car.s += Math.min(car.v * dt, Math.max(0, d));
       car.wait = car.v < 0.15 ? car.wait + dt : 0;
+      if (car.stuck) this.mend(car, dt);
+      else if (car.rams && car.v < 0.05) Object.assign(car, { rams: false, smashed: true, stuck: this.towed });
+      if (car.lane.rows > 1 || car.lat) this.keepRow(car, dt);
     }
     this.cars = this.cars.filter((car) => this.advance(car));
     this.spawnIn -= dt;
@@ -193,8 +245,116 @@ export class Traffic {
     }
   }
 
+  /** Seconds until two bent cars are towed away. */
+  towed = 20;
+
+  /** Somebody of the town stops at the kerb of an avenue and blinks. False if nobody is at the right place. */
+  breakDown(rnd: Rng, seconds: number, not: ReadonlySet<Lane>): boolean {
+    const fit = this.cars.filter((c) => !c.kind && !c.plan && !c.steer && !c.inTurn && !c.body && c.lane.rows > 1 && c.row === 0 && !c.lat && !c.rams && c.v > 1 && c.s > 1 && c.s < c.lane.len - 2 && !not.has(c.lane) && !this.wrecks.some((w) => w.lane === c.lane));
+    if (!fit.length) return false;
+    const car = fit[Math.floor(rnd() * fit.length)];
+    car.stuck = seconds;
+    car.halt = { lane: car.lane, s: car.s + 0.9 };
+    return true;
+  }
+
+  /** Somebody does not look at the road and drives into the car in front. */
+  bump(rnd: Rng, not: ReadonlySet<Lane>): boolean {
+    const town = (c: Car) => !c.kind && !c.plan && !c.steer && !c.inTurn && c.body !== 'lorry' && !c.stuck && !c.rams && c.lat === c.row && c.v > 1.2;
+    const pairs = this.cars.flatMap((c) => {
+      if (!town(c) || not.has(c.lane) || c.s < 1 || this.wrecks.some((w) => w.lane === c.lane)) return [];
+      const front = this.cars.find((o) => o !== c && o.lane === c.lane && town(o) && o.row === c.row && o.s > c.s && o.s - c.s < 2.4 && o.s < c.lane.len - 0.9);
+      return front ? [[c, front]] : [];
+    });
+    if (!pairs.length) return false;
+    const [car, front] = pairs[Math.floor(rnd() * pairs.length)];
+    car.rams = true;
+    Object.assign(front, { smashed: true, stuck: this.towed });
+    return true;
+  }
+
+  /** Is there something on this street that does not move? */
+  troubled(lane: Lane) {
+    return this.wrecks.some((w) => w.lane === lane);
+  }
+
+  /** Two that have met, or one that has given up: where it is and what it is. */
+  get trouble(): readonly Car[] {
+    return this.wrecks;
+  }
+
+  private mend(car: Car, dt: number) {
+    car.stuck = Math.max(0, car.stuck - dt);
+    if (car.stuck) return;
+    // A bent one goes on the hook, a broken one starts again.
+    if (car.smashed) this.remove(car);
+    car.halt = undefined;
+  }
+
+  /** The row in which a car comes out of the junction in front of it. */
+  private rowAfter(car: Car): number {
+    const { lane, next } = car;
+    if (!next || next.rows < 2) return 0;
+    if (car.kind === 'truck') return 0.5;
+    const straight = lane.dx === next.dx && lane.dy === next.dy;
+    const left = next.dx === lane.dy && next.dy === -lane.dx;
+    const row = straight ? (car.row ? 1 : 0) : left ? 1 : 0;
+    // Nobody drives up to a car that blinks with all its lights.
+    return this.wrecks.some((w) => w.lane === next && !w.inTurn && w.row === row) ? 1 - row : row;
+  }
+
+  /** Something in this row that will not move, close in front. */
+  private blocked(car: Car, row: number): boolean {
+    return this.wrecks.some((w) => w !== car && !w.inTurn && w.lane === car.lane && w.row === row && w.s > car.s - 0.9 && w.s - car.s < SEES);
+  }
+
+  /** Where this car has to be before the junction, or where it gets on. */
+  private wants(car: Car): number {
+    const { lane, next } = car;
+    const now = car.row;
+    if (this.blocked(car, now)) return this.blocked(car, 1 - now) ? now : 1 - now;
+    let to = now;
+    // At its door, at a stop and in front of a right turn it has to be at the kerb, in front of a left turn in the middle.
+    if (car.halt?.lane === lane || (car.plan && !next)) to = 0;
+    else if (next && next.axis !== lane.axis) to = next.dx === lane.dy && next.dy === -lane.dx ? 1 : 0;
+    return to !== now && this.blocked(car, to) ? now : to;
+  }
+
+  private keepRow(car: Car, dt: number) {
+    const { lane } = car;
+    if (car.stuck) {
+      if (!car.smashed) car.lat = Math.max(KERB, car.lat - dt * 0.5);
+      return;
+    }
+    if (car.kind === 'truck') return;
+    if (!car.inTurn && lane.rows > 1 && car.lat === car.row) {
+      const to = this.wants(car);
+      if (to !== car.row && this.mayChange(car, to)) car.row = to;
+    }
+    const aim = car.inTurn ? car.out : car.row;
+    if (car.lat === aim) return;
+    const step = SWERVE * dt * Math.min(1, (car.v / SPEED) * 1.4 + 0.1);
+    car.lat = car.lat < aim ? Math.min(aim, car.lat + step) : Math.max(aim, car.lat - step);
+  }
+
+  /** Is there a gap in the other row? */
+  private mayChange(car: Car, to: number): boolean {
+    for (const c of this.onLane.get(car.lane.key) ?? []) {
+      if (c === car || c.inTurn || (c.row !== to && Math.abs(c.lat - to) >= BESIDE)) continue;
+      const ahead = c.s - car.s;
+      if (ahead >= 0 ? ahead < CAR + 0.15 + (c.long ?? 0) : -ahead < CAR + 0.1 + (car.long ?? 0) + Math.max(0, c.v - car.v) * 0.5) return false;
+    }
+    return true;
+  }
+
+  /** Does `c` take up the row this car drives in? */
+  private static inWay(car: Car, c: Car): boolean {
+    return Math.abs(c.lat - car.row) < BESIDE || Math.abs(c.lat - car.lat) < BESIDE || Math.abs(c.row - car.row) < BESIDE;
+  }
+
   private index() {
     this.onLane.clear();
+    this.wrecks = this.cars.filter((c) => c.stuck > 0);
     for (const car of this.cars) {
       const list = this.onLane.get(car.lane.key);
       if (list) list.push(car);
@@ -202,10 +362,11 @@ export class Traffic {
     }
   }
 
-  private tail(lane: Lane): Car | null {
+  /** The last car of a street, or of one row of it. */
+  private tail(lane: Lane, row?: number): Car | null {
     let last: Car | null = null;
     for (const c of this.onLane.get(lane.key) ?? []) {
-      if (!c.inTurn && (!last || c.s < last.s)) last = c;
+      if (!c.inTurn && (!last || c.s < last.s) && (row === undefined || lane.rows < 2 || Math.abs(c.lat - row) < BESIDE || Math.abs(c.row - row) < BESIDE)) last = c;
     }
     return last;
   }
@@ -214,13 +375,14 @@ export class Traffic {
   private freeAhead(car: Car): number {
     const { lane, next } = car;
     const mates = this.onLane.get(lane.key) ?? [];
-    const need = CAR + GAP;
+    const need = car.rams ? CAR * 0.92 : CAR + GAP;
+    const many = lane.rows > 1;
     if (car.inTurn && next) {
       let d = lane.round ? this.ringAhead(car) : Infinity;
       for (const c of mates) {
-        if (!lane.round && c !== car && c.inTurn && c.next === next && c.s > car.s) d = Math.min(d, c.s - car.s - need - (c.long ?? 0));
+        if (!lane.round && c !== car && c.inTurn && c.next === next && c.s > car.s && (!many || Math.abs(c.out - car.out) < BESIDE)) d = Math.min(d, c.s - car.s - need - (c.long ?? 0));
       }
-      const last = this.tail(next);
+      const last = this.tail(next, car.out);
       if (last) d = Math.min(d, turn(lane, next).len - car.s + last.s - need - (last.long ?? 0));
       return d;
     }
@@ -229,6 +391,10 @@ export class Traffic {
     let inBox: Car | null = null;
     for (const c of mates) {
       if (c === car) continue;
+      if (many && !Traffic.inWay(car, c)) {
+        // Somebody who cannot go on in the other row is let in.
+        if (c.inTurn || c.wait < 0.5 || c.stuck || c.row === car.row || c.s < car.s + CAR || !this.blocked(c, c.row)) continue;
+      }
       if (c.inTurn) {
         if (!inBox || c.s < inBox.s) inBox = c;
       } else if (c.s > car.s && (!lead || c.s < lead.s)) lead = c;
@@ -250,7 +416,7 @@ export class Traffic {
     if (lane.round && !past && !this.mayEnter(car)) return Math.max(0, toLine);
 
     const box = turn(lane, next).len;
-    const last = this.tail(next);
+    const last = this.tail(next, next.rows > 1 ? this.rowAfter(car) : undefined);
     // Do not enter the junction without room on the far side.
     if (last && last.s < need + (last.long ?? 0) + (car.long ?? 0) && last.v < 0.5 && !past) return Math.max(0, toLine);
     let d = Infinity;
@@ -300,6 +466,7 @@ export class Traffic {
       if (car.s < car.lane.len) return true;
       if (!car.next) return false;
       car.s -= car.lane.len;
+      car.out = this.rowAfter(car);
       car.inTurn = true;
       return true;
     }
@@ -309,12 +476,13 @@ export class Traffic {
     car.inTurn = false;
     car.from = car.lane;
     car.lane = car.next!;
-    car.next = car.steer ? car.steer(car.lane) : car.plan ? (car.plan.shift() ?? null) : this.choose(car.lane);
+    car.row = car.out;
+    car.next = car.steer ? car.steer(car.lane) : car.plan ? (car.plan.shift() ?? null) : this.choose(car.lane, car.row);
     return true;
   }
 
   /** Straight or right where possible, so opposing flows never cross. */
-  private choose(lane: Lane): Lane | null {
+  private choose(lane: Lane, row = 0): Lane | null {
     if (this.map.nodes.get(lane.to)!.gate) return null;
     const any = this.map.lanesFrom.get(lane.to)!.filter((l) => l.to !== lane.from);
     const open = any.filter((l) => !this.shut.has(l.key));
@@ -325,6 +493,8 @@ export class Traffic {
     if (sent) return sent;
     const straight = out.find((l) => l.dx === lane.dx && l.dy === lane.dy);
     const right = out.find((l) => l.dx === -lane.dy && l.dy === lane.dx);
+    // From the middle row nobody turns across the one at the kerb.
+    if (row && straight) return straight;
     if (straight && right) return this.rnd() < 0.78 ? straight : right;
     return straight ?? right ?? out[0];
   }
@@ -332,19 +502,26 @@ export class Traffic {
   private make(lane: Lane, s: number): Car {
     const next = STREAM[this.made++ % STREAM.length];
     const body = (next === 'lorry' && !this.map.plan.lorries ? 'van' : next) || undefined;
+    const row = lane.rows > 1 && body !== 'lorry' && this.made % 2 ? 1 : 0;
     // All of them with the same fields: the engine reads cars of one shape much faster.
     return {
       body,
       long: body === 'lorry' ? TRAILER : undefined,
       from: undefined,
       lane,
-      next: this.choose(lane),
+      next: this.choose(lane, row),
       inTurn: false,
       s,
       v: SPEED,
       wait: 0,
       paint: 1 + Math.floor(this.rnd() * 5),
       plan: null,
+      row,
+      lat: row,
+      out: 0,
+      stuck: 0,
+      smashed: false,
+      rams: false,
     };
   }
 

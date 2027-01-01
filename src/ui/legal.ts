@@ -1,25 +1,11 @@
 import type { Ticks } from '../account';
-import { DOCS, docs, type DocId } from '../legal/docs';
-import { TERMS } from '../legal/version';
+import { titles, type DocId } from '../legal/titles';
 import { h } from './dom';
-import { getLang, t } from './i18n';
+import { t } from './i18n';
 import { S } from './strings';
 
 /** Opens beside the game: nobody should lose what they have typed to read a document. */
-export const docLink = (id: DocId, text = t(docs[id].title)) => h('a', { href: `#${id}`, target: '_blank', rel: 'noopener' }, text);
-
-export const isDoc = (hash: string): DocId | null => DOCS.find((d) => hash === `#${d}`) ?? null;
-
-export function docView(id: DocId): HTMLElement {
-  const date = new Date(TERMS.slice(0, 10)).toLocaleDateString(getLang() === 'ru' ? 'ru-RU' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-  return h(
-    'article',
-    { class: 'doc' },
-    h('p', { class: 'note' }, `${t(S.docSince)} ${date}`),
-    ...docs[id].parts.map(([head, ...rest]) => h('section', {}, h('h3', {}, t(head)), ...rest.map((p) => h('p', {}, t(p))))),
-    h('nav', { class: 'doc-nav', 'aria-label': t(S.docs) }, ...DOCS.filter((d) => d !== id).map((d) => h('a', { href: `#${d}` }, t(docs[d].title)))),
-  );
-}
+export const docLink = (id: DocId, text = t(titles[id])) => h('a', { href: `#${id}`, target: '_blank', rel: 'noopener' }, text);
 
 export interface Boxes {
   el: HTMLElement;

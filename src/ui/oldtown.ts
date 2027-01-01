@@ -1,6 +1,6 @@
 import type { Site } from '../cities/types';
 import { tramLine, type Post, type Tram } from '../city/gear';
-import { BOX, ROAD_HALF, turn, type Lane, type Node } from '../city/map';
+import { edge, ROAD_HALF, turn, type Lane, type Node } from '../city/map';
 import { rng } from '../city/rng';
 import { LASTS, TRAM } from '../city/world';
 import { disc, hsl, tree, type Ctx } from './aerial';
@@ -20,7 +20,7 @@ function along(g: Ctx, a: Node, b: Node, draw: (from: number, to: number) => voi
   g.translate(a.x, a.y);
   g.rotate(Math.atan2(b.y - a.y, b.x - a.x));
   const len = Math.abs(b.x - a.x) + Math.abs(b.y - a.y);
-  draw(a.gate ? 0 : BOX, len - (b.gate ? 0 : BOX));
+  draw(edge(a, a.y === b.y ? 'EW' : 'NS'), len - edge(b, a.y === b.y ? 'EW' : 'NS'));
   g.restore();
 }
 

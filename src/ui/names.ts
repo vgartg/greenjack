@@ -10,3 +10,4 @@ export const nameOf = (name: string | null, handle: string | null, me: boolean) 
   const text = (name ?? t(S.nameless)) + (me ? ` (${t(S.you)})` : '');
   return handle ? h('a', { href: playerHash(handle) }, text) : text;
 };
+export const isPlayer = (hash: string) => hash === ME || /^#p\/[a-z0-9]{12}$/.test(hash);

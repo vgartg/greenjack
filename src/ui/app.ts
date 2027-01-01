@@ -14,6 +14,7 @@ import { Game } from '../game';
 import type { Step } from '../letters';
 import type { Mission } from '../missions/types';
 import type { Entry } from '../trace';
+import { VERSION } from '../version';
 import { awards } from '../awards';
 import { unaided, type Deed } from '../deeds';
 import { isLevel, missionOf, readLevel } from '../levels';
@@ -23,6 +24,7 @@ import { Radio } from '../radio';
 import { freeHash, freeMission, setupOf, townIn, type Setup } from '../sandbox';
 import { load, store } from '../storage';
 import { chapterOf, chapters, storyOf } from '../story';
+import { EDITOR, isDoc, levelHash, PAPER, paperHash, SHELF, slugIn } from './addresses';
 import { Air } from './air';
 import { copyFrom } from './answer';
 import { badge } from './badges';
@@ -30,23 +32,21 @@ import { Board } from './board';
 import { coachLine, coachView, FIRST, nextClick, type Stage } from './coach';
 import { Console } from './console';
 import type { Hit } from './devices';
-import { debriefView } from './debrief';
-import { DocPage } from './docpage';
 import { h, refs, type Uses } from './dom';
 import { fixView } from './fix';
+import { footView } from './foot';
+import { levelBanner, levelVotes } from './guest';
 import { carryOut, freeView, noOrders } from './free';
 import { GearBar } from './gearbar';
 import { getLang, setLang, t } from './i18n';
 import { lampList, lampRow } from './lamps';
-import { EDITOR, EditorPage, levelBanner, levelHash, levelVotes, LevelsPage, SHELF, slugIn } from './levels';
+import { LazyPage, partLater } from './lazy';
 import { LetterDialog } from './letter';
 import { Logs } from './logs';
 import { memories } from './memory';
-import { ME } from './names';
+import { isPlayer, ME } from './names';
 import { toCity } from './page';
-import { paperHash, PaperPage } from './paper';
 import { patchView } from './patch';
-import { PlayerPage } from './player';
 import { countLamps, lampsOf, lampWords, numberOf, Region, townOf } from './region';
 import { RatingView } from './rating';
 import { RequestForm } from './request';
@@ -59,12 +59,14 @@ import { Strip } from './strip';
 import { timeOf } from './table';
 import { isLight, paintBar, switchTheme } from './theme';
 import { taskView } from './task';
+import { Volume } from './volume';
 import { Wall } from './wall';
 
 type Tab = 'task' | 'console' | 'request' | 'fix' | 'logs' | 'patch';
 const TABS: Tab[] = ['task', 'console', 'request', 'fix'];
 const CASE_TABS: Tab[] = ['task', 'logs', 'patch'];
 
+const REPO = 'https://github.com/vgartg/greenjack';
 const STEP = 1 / 30;
 const CELLS = 20;
 /** The city while a newcomer reads: the red light waits for the first order. */
@@ -106,7 +108,8 @@ export class App {
   private order: number[] = [];
   private speed = 1;
   private sound = new Sound();
-  private speech = new Speech(this.sound, () => this.renderHead());
+  private volume = new Volume(this.sound);
+  private speech = new Speech(this.sound, () => this.volume.render());
   /** The mission of a player that is open. */
   private guest: Shown | null = null;
   /** What is said about all this on the air. */
@@ -160,22 +163,30 @@ export class App {
   );
   private letter = new LetterDialog(this.account);
   private rating = new RatingView(this.account, () => this.sign.show());
-  private editor = new EditorPage(
-    this.account,
-    (m) => this.open(m),
-    () => this.sign.show(),
+  private signIn = () => this.sign.show();
+  private toMission = (m: Mission) => this.open(m);
+  private editor = new LazyPage(
+    (hash) => hash === EDITOR,
+    async () => new (await import('./levels')).EditorPage(this.account, this.toMission, this.signIn),
   );
   private pages = [
     this.rating,
-    new DocPage(),
-    new PlayerPage(
-      this.account,
-      this.progress,
-      (m) => this.open(m),
-      () => this.sign.show(),
+    new LazyPage(
+      (hash) => !!isDoc(hash),
+      async () => new (await import('./docpage')).DocPage(),
     ),
-    new LevelsPage(this.account),
-    new PaperPage(this.progress, (m) => this.open(m)),
+    new LazyPage(
+      (hash) => isPlayer(hash),
+      async () => new (await import('./player')).PlayerPage(this.account, this.progress, this.toMission, this.signIn),
+    ),
+    new LazyPage(
+      (hash) => hash === SHELF && this.account.state !== 'none',
+      async () => new (await import('./levels')).LevelsPage(this.account),
+    ),
+    new LazyPage(
+      (hash) => hash === PAPER || hash.startsWith(`${PAPER}/`),
+      async () => new (await import('./paper')).PaperPage(this.progress, this.toMission),
+    ),
     this.editor,
   ];
   private page: (typeof this.pages)[number] | null = null;
@@ -184,6 +195,7 @@ export class App {
   private timer = h('p', { class: 'timer' });
 
   private head = h('header', {});
+  private foot = h('div');
   private tabs = h('div', { class: 'tabs', role: 'tablist' });
   private pane = h('div', { class: 'pane', role: 'tabpanel', id: 'pane', tabindex: '-1' });
   private verdict = h('div', { class: 'verdict', role: 'status' });
@@ -194,6 +206,7 @@ export class App {
   private gauge = h('div', { class: 'gauge', role: 'meter', 'aria-valuemin': '0', 'aria-valuemax': '100' });
   /** The accident that has made its noise already. */
   private heard: Wreck | null = null;
+  private bumped = false;
   private mood = h('button', { type: 'button', class: 'mood' });
 
   constructor(root: HTMLElement) {
@@ -232,7 +245,7 @@ export class App {
       splitter(),
       h('section', { class: 'desk' }, this.tabs, this.pane),
     );
-    root.append(this.head, this.main, ...this.pages.map((p) => p.el), this.toast);
+    root.append(this.head, this.main, ...this.pages.map((p) => p.el), this.foot, this.toast);
     this.account.onAward = (ids) => this.showAwards(ids);
     this.account.onRefused = (deed) => deed.do === 'drive' && this.console.print(t(S.refused), 'echo');
     addEventListener('hashchange', () => this.route());
@@ -241,7 +254,7 @@ export class App {
     this.route(true);
     paintBar();
     this.watchRefs(root);
-    document.fonts.addEventListener('loadingdone', () => this.board.paintBase());
+    document.fonts.addEventListener('loadingdone', () => this.board.repaintSoon());
     requestAnimationFrame((now) => {
       this.last = now;
       this.frame(now);
@@ -266,9 +279,8 @@ export class App {
     if (!page && !was && !first) return;
     if (page !== was || first) this.renderHead();
     if (page) {
-      page.enter();
       scrollTo(0, 0);
-      if (!first) page.el.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true });
+      void Promise.resolve(page.enter()).then(() => !first && this.page === page && page.el.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true }));
     } else if (!first) {
       this.rating.left();
       this.head.querySelector<HTMLElement>('.town')?.focus();
@@ -672,8 +684,6 @@ export class App {
         ? '[aria-pressed=true]'
         : active!.closest('.theme')
           ? '.theme'
-        : active!.closest('.sound')
-          ? '.sound'
         : active!.closest('.town')
           ? '.town'
           : active!.closest('.today')
@@ -690,7 +700,7 @@ export class App {
     this.pace.replaceChildren(...PACES.map(([n, text, name]) => h('button', { type: 'button', title: t(name), 'aria-label': t(name), 'aria-pressed': String(this.speed === n), onclick: () => this.setSpeed(n) }, text)));
     this.gauge.setAttribute('aria-label', t(S.attention));
     this.head.replaceChildren(
-      h('h1', { class: 'name' }, h('a', { href: './', title: t(S.toHome), onclick: (e: MouseEvent) => this.home(e) }, t(S.title))),
+      h('h1', { class: 'name' }, h('a', { href: './', title: t(S.toHome), onclick: (e: MouseEvent) => this.home(e) }, t(S.title)), h('a', { class: 'version', href: `${REPO}/releases/tag/${VERSION}`, target: '_blank', rel: 'noopener', title: fill(t(S.versionNote), { v: VERSION }) }, VERSION)),
       ...(this.main.hidden ? [] : this.cityKeys()),
       ...(this.account.state === 'none' ? [] : [this.accountKey()]),
       h(
@@ -700,9 +710,11 @@ export class App {
           h('button', { type: 'button', 'aria-pressed': String(getLang() === l), onclick: () => this.switchLang(l) }, l.toUpperCase()),
         ),
       ),
-      this.soundKey(),
+      this.volume.el,
       this.themeKey(),
     );
+    this.volume.render();
+    this.foot.replaceChildren(footView());
     if (refocus) this.focusIn(this.head, refocus);
   }
 
@@ -731,12 +743,6 @@ export class App {
   private themeKey() {
     const label = t(isLight() ? S.toDark : S.toLight);
     return h('button', { type: 'button', class: 'theme', 'aria-label': label, title: label, onclick: () => (switchTheme(), this.renderHead()) });
-  }
-
-  private soundKey() {
-    const { on } = this.sound;
-    const label = t(on ? S.soundOff : S.soundOn);
-    return h('button', { type: 'button', class: `sound${on ? ' on' : ''}`, 'aria-label': label, title: label, 'aria-pressed': String(on), onclick: () => (this.sound.toggle(), this.renderHead()) }, h('i', {}));
   }
 
   private accountKey() {
@@ -855,7 +861,7 @@ export class App {
           onNight: () => this.night(),
           onNext: () => this.next(),
           toLogs: () => this.show('logs'),
-          debrief: () => debriefView(mission, this.game),
+          debrief: () => this.debrief(mission),
         },
       );
     }
@@ -904,7 +910,7 @@ export class App {
         this.show('fix');
       },
       () => this.next(),
-      () => debriefView(mission, this.game, ways),
+      () => this.debrief(mission, ways),
     );
   }
 
@@ -1078,7 +1084,7 @@ export class App {
       this.sound.home();
       this.step('won');
       const trace = structuredClone(this.game.trace.list);
-      if (mission.level === 'draft') this.editor.finish(trace);
+      if (mission.level === 'draft') void this.editor.fetch().then((p) => p?.finish(trace));
       else if (mission.level) void this.guestWin(mission.level, trace);
       // The shift of today has a door of its own, which also stops the clock.
       else if (!this.counts || this.account.state !== 'in') this.reportDrive(mark, trace);
@@ -1151,6 +1157,12 @@ export class App {
     }
   }
 
+  /** The same hole outside the game. Most of the text of the site that nobody needs at first is in there. */
+  private debrief(mission: Mission, ways?: string[]) {
+    const { game } = this;
+    return partLater(async () => (await import('./debrief')).debriefView(mission, game, ways));
+  }
+
   /** Tomorrow's paper about it. */
   private paperKey(m: Mission) {
     return storyOf(m) ? h('a', { class: 'key quiet', href: paperHash(m) }, t(S.paperToday)) : undefined;
@@ -1173,13 +1185,32 @@ export class App {
     this.verdict.replaceChildren();
   }
 
+  /** Milliseconds from one picture to the next, on average, and how many have been counted. */
+  private lag = { mean: 16, n: 0 };
+
+  /** If the machine is too slow for the map, the map gives way and not the game. */
+  private keepUp(gap: number) {
+    // A pause of the whole tab says nothing.
+    if (gap > 400 || this.main.hidden) return;
+    const { lag } = this;
+    lag.mean += (gap - lag.mean) * 0.04;
+    if (++lag.n < 120 || lag.mean < 29) return;
+    this.lag = { mean: 16, n: 0 };
+    this.board.coarser();
+  }
+
   private frame(now: number) {
+    // Fast screens ask more often than anybody can see.
+    if (now - this.last < 11) return void requestAnimationFrame((next) => this.frame(next));
+    this.keepUp(now - this.last);
     // A background tab must not fast-forward the city when it comes back.
     const dt = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
     const { world } = this.game;
     if (world.wreck?.stage === 'crashed' && this.heard !== world.wreck) this.sound.crash();
     this.heard = world.wreck?.stage === 'crashed' ? world.wreck : null;
+    if (world.bumped && !this.bumped) this.sound.crash();
+    this.bumped = world.bumped;
     const first = this.coach?.stage === 'send' ? world.signals.get('M-15')! : null;
     const pace = first && (first.axis !== 'NS' || first.stage !== 'green' || first.rest < 2) ? SLOW : this.speed;
     this.clock += dt * pace;
@@ -1203,7 +1234,7 @@ export class App {
       coachLine(this.pane, this.game, click);
     }
     this.radio.update(dt * pace);
-    this.board.draw(dt, now / 1000);
+    this.board.draw(dt, now / 1000, STEP - this.clock);
     this.wall.update(dt * pace, now / 1000, this.shownView === 'wall');
     this.strip.update();
     this.gear.update();

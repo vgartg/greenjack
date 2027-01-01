@@ -1,5 +1,5 @@
 import type { Site } from '../cities/types';
-import { HEIGHT, WIDTH } from '../city/map';
+import { HEIGHT, halfOf, WIDTH } from '../city/map';
 import { overlap, plateBox, type Box } from '../city/places';
 
 export const LABEL_HEIGHT = 1.2;
@@ -17,7 +17,10 @@ export interface Label {
 export function placeLabels(names: { x: number; y: number; text: string }[], { map }: Site, width: (text: string) => number): Label[] {
   const busy: Box[] = [
     ...map.junctions.map(plateBox),
-    ...map.streets.map(([a, b]): Box => [a.x - 0.85, a.y - 0.85, b.x + 0.85, b.y + 0.85]),
+    ...map.streets.map(([a, b]): Box => {
+      const half = halfOf(a, b) + 0.05;
+      return [a.x - half, a.y - half, b.x + half, b.y + half];
+    }),
   ];
   return names.map(({ x, y, text }) => {
     const full = width(text) + 0.8;

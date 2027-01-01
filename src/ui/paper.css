@@ -1,0 +1,484 @@
+@font-face {
+  font-family: 'Greenjack Press';
+  src: url('../press/fonts/press-regular.woff2') format('woff2');
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Greenjack Press';
+  font-weight: 700;
+  src: url('../press/fonts/press-bold.woff2') format('woff2');
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Greenjack Press';
+  font-style: italic;
+  src: url('../press/fonts/press-italic.woff2') format('woff2');
+  font-display: swap;
+}
+
+.page .sheet,
+.issues {
+  --print: 'Greenjack Press', 'Times New Roman', Times, serif;
+  --old: 'Old Standard TT', 'Times New Roman', serif;
+  --plate-font: 700 1em/1 var(--print);
+  --top: 700 1em/1.06 var(--print);
+}
+
+.page .face-gothic {
+  --set: 0.76;
+  --plate-font: 700 1em/1 var(--old);
+  --top: 700 1em/1.1 var(--old);
+}
+
+.page .face-italic {
+  --plate-font: italic 400 1.1em/1 var(--print);
+}
+
+.page .face-poster {
+  --set: 0.52;
+}
+
+.page .face-poster,
+.page .face-tabloid {
+  --plate-font: 900 1.16em/0.9 var(--narrow);
+  --top: 800 1.22em/0.98 var(--narrow);
+}
+
+.page .sheet {
+  --black: #1b1a18;
+  --grey: #55514a;
+  container-type: inline-size;
+  max-width: 1020px;
+  margin: 14px auto 0;
+  padding: 24px 34px 22px;
+  overflow: visible;
+  background: #e9e5da;
+  color: var(--black);
+  box-shadow: 0 3px 14px #0005;
+  font: 400 18px/1.34 var(--print);
+}
+
+.sheet p,
+.sheet h3,
+.sheet h4,
+.sheet h5,
+.sheet figure {
+  margin: 0;
+}
+
+.page .sheet a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.sheet a:hover {
+  text-decoration: underline;
+}
+
+/* The head of the page: two ears and the name between them. */
+.page .sheet header {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr) 150px;
+  align-items: center;
+  gap: 18px;
+  padding: 0 0 12px;
+}
+
+.sheet .ear {
+  padding: 7px 9px;
+  border: 1px solid;
+  font-size: 14px;
+  line-height: 1.25;
+}
+
+.sheet .ear h4 {
+  font: 700 14px/1.25 var(--print);
+}
+
+.sheet .ear.right {
+  border: 0;
+  font-style: italic;
+  text-align: right;
+}
+
+.sheet .plate {
+  container-type: inline-size;
+  display: block;
+  text-align: center;
+}
+
+.page .sheet .plate p {
+  max-width: none;
+  text-align: inherit;
+}
+
+.sheet .nameplate {
+  font: var(--plate-font);
+  /* The name takes the whole width, whatever its length. */
+  font-size: min(84px, calc(100cqi / (var(--long) * var(--set, 0.58))));
+  white-space: nowrap;
+}
+
+.face-gothic .nameplate,
+.face-poster .nameplate,
+.face-tabloid .nameplate {
+  text-transform: uppercase;
+}
+
+.sheet .motto {
+  max-width: none;
+  margin-top: 8px;
+  font-size: 15px;
+}
+
+.sheet.face-tabloid header {
+  grid-template-columns: minmax(0, 1fr) 150px;
+}
+
+.sheet.face-tabloid header .plate {
+  order: -1;
+  padding: 14px 16px 12px;
+  background: #a3211b;
+  color: #fff;
+  text-align: left;
+}
+
+.sheet.face-tabloid header .ear.right {
+  display: none;
+}
+
+.sheet[data-town='watch'] header .plate {
+  background: var(--black);
+}
+
+.sheet .folio {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px 20px;
+  padding: 5px 0 4px;
+  border-block: 1px solid;
+  border-top-width: 3px;
+  font-size: 15px;
+  line-height: 1.2;
+}
+
+.face-gothic .folio {
+  border-top: 4px double;
+}
+
+/* The news of the day and a narrow column beside it. */
+.sheet .front {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 224px;
+  gap: 0 34px;
+  padding-top: 18px;
+}
+
+.sheet h3 {
+  font: var(--top);
+  font-size: clamp(29px, 5.3cqi, 50px);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.face-poster h3,
+.face-tabloid h3 {
+  letter-spacing: 0;
+}
+
+.face-tabloid h3 {
+  text-transform: uppercase;
+}
+
+.sheet .deck {
+  margin: 9px 0 15px;
+  font-size: 22px;
+  line-height: 1.2;
+}
+
+.sheet canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  object-position: bottom;
+  filter: grayscale(1) contrast(1.12);
+  mix-blend-mode: multiply;
+}
+
+.sheet[data-town='gromada'] canvas {
+  filter: saturate(0.85) contrast(1.05);
+}
+
+.sheet figcaption {
+  margin-top: 5px;
+  font-size: 15px;
+  line-height: 1.25;
+}
+
+.sheet figcaption span {
+  color: var(--grey);
+  font-style: italic;
+}
+
+.sheet .text {
+  margin-top: 15px;
+  column-gap: 30px;
+  column-rule: 1px solid #1b1a1866;
+  columns: 2 240px;
+  hyphens: auto;
+  text-align: justify;
+  hyphenate-limit-chars: 6 3 3;
+}
+
+.sheet .text p + p {
+  text-indent: 1.3em;
+  orphans: 2;
+  widows: 2;
+}
+
+.sheet .text .by {
+  margin-bottom: 5px;
+  font-weight: 700;
+  font-size: 15px;
+  text-align: left;
+}
+
+.sheet .text .by + .first {
+  font-weight: 700;
+  text-indent: 0;
+}
+
+.sheet .side {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  font-size: 16px;
+  line-height: 1.28;
+}
+
+.sheet .side::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: -17px;
+  border-left: 1px solid #1b1a1866;
+}
+
+.sheet .rubric {
+  padding: 4px 0 3px;
+  border-block: 2px solid;
+  border-bottom-width: 1px;
+  font: 700 17px/1.2 var(--print);
+}
+
+.face-poster .rubric,
+.face-tabloid .rubric {
+  font: 800 21px/1.05 var(--narrow);
+}
+
+.sheet .brief {
+  padding: 10px 0;
+  border-bottom: 1px solid #1b1a1866;
+}
+
+.sheet .brief:last-child {
+  border: 0;
+}
+
+.sheet h5 {
+  font: 700 19px/1.12 var(--print);
+}
+
+.face-poster h5,
+.face-tabloid h5 {
+  font: 800 24px/1 var(--narrow);
+}
+
+.sheet .brief p {
+  margin-top: 5px;
+}
+
+.sheet .letters p {
+  padding: 9px 0;
+}
+
+.sheet .letters p + p {
+  border-top: 1px solid #1b1a1866;
+}
+
+.sheet .ads {
+  margin-top: 22px;
+}
+
+.sheet .ads > div {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0 24px;
+  padding-top: 9px;
+  font-size: 15px;
+  line-height: 1.25;
+}
+
+.sheet .ads p + p {
+  margin-left: -12px;
+  padding-left: 12px;
+  border-left: 1px solid #1b1a1866;
+}
+
+.sheet .imprint {
+  margin-top: 16px;
+  padding-top: 6px;
+  border-top: 1px solid;
+  font-size: 13.5px;
+  line-height: 1.3;
+}
+
+.sheet .side .ads {
+  margin: 0;
+}
+
+.sheet .side .ads > div {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.sheet .side .ads p {
+  margin: 0;
+  padding: 0 0 9px;
+  border: 0;
+  border-bottom: 1px solid #1b1a1866;
+}
+
+@container (max-width: 760px) {
+  .page .sheet header {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .page .sheet header .plate {
+    order: -1;
+  }
+
+  .sheet .ear.right {
+    display: none;
+  }
+
+  .sheet .ear {
+    padding: 0;
+    border: 0;
+    text-align: center;
+  }
+
+  .sheet .ear h4,
+  .sheet .ear p {
+    display: inline;
+  }
+
+  .sheet .ear h4 {
+    margin-right: 0.5em;
+  }
+
+  .sheet .front {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+
+  .sheet .side::before {
+    display: none;
+  }
+
+  .sheet .ads > div {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 24px;
+  }
+
+  .sheet .ads p:nth-child(odd) {
+    margin-left: 0;
+    padding-left: 0;
+    border: 0;
+  }
+}
+
+@container (max-width: 460px) {
+  .sheet .folio {
+    flex-wrap: wrap;
+    font-size: 14px;
+  }
+
+  .sheet .deck {
+    font-size: 19px;
+  }
+
+  .sheet .text {
+    columns: 1;
+  }
+}
+
+.turn {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  width: auto;
+  margin-top: 18px;
+}
+
+/* Back issues: a list, as in a reading room. */
+.issues {
+  max-width: 1020px;
+}
+
+.issues h3 {
+  margin: 30px 0 0;
+  padding-bottom: 7px;
+  border-bottom: 2px solid;
+  font: var(--plate-font);
+  font-size: 32px;
+}
+
+.issues ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.issues li {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr) 200px;
+  align-items: baseline;
+  gap: 2px 20px;
+  padding: 9px 0 8px;
+  border-bottom: 1px solid var(--hair);
+}
+
+.issues li span,
+.issues li small {
+  color: var(--soft);
+  font-size: 15px;
+}
+
+.page .issues a {
+  color: var(--ink);
+  font: 700 21px/1.2 var(--print);
+  text-decoration: none;
+}
+
+.issues a:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 760px) {
+  .issues li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .page .sheet {
+    margin-inline: -8px;
+    padding: 16px 16px 18px;
+    font-size: 17.5px;
+  }
+}

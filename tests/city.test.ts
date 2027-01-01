@@ -4,7 +4,7 @@ import { FOOTPRINT } from '../src/cities/types';
 import { turn } from '../src/city/map';
 import { overlap, type Box } from '../src/city/places';
 import { Signal } from '../src/city/signal';
-import { Traffic } from '../src/city/traffic';
+import { type Car, Traffic } from '../src/city/traffic';
 import { World } from '../src/city/world';
 
 /** Every map once. */
@@ -59,11 +59,15 @@ test.each(cities)('$id: traffic keeps moving and cars in a lane do not overlap',
     const now = new Set(world.traffic.cars);
     for (const c of before) if (!now.has(c)) gone++;
     before = now;
-    const byLane = new Map<string, number[]>();
-    for (const c of now) if (!c.inTurn) byLane.set(c.lane.key, [...(byLane.get(c.lane.key) ?? []), c.s]);
+    const byLane = new Map<string, Car[]>();
+    // Two that have run into each other may touch.
+    for (const c of now) if (!c.inTurn && !c.smashed) byLane.set(c.lane.key, [...(byLane.get(c.lane.key) ?? []), c]);
     for (const [key, list] of byLane) {
-      list.sort((a, b) => a - b);
-      for (let k = 1; k < list.length; k++) expect(list[k] - list[k - 1], key).toBeGreaterThan(0.7);
+      list.sort((x, y) => x.s - y.s);
+      for (let k = 1; k < list.length; k++) {
+        // On an avenue they may drive side by side, each in a row of its own.
+        for (let n = k - 1; n >= 0 && list[k].s - list[n].s <= 0.7; n--) expect(Math.abs(list[k].lat - list[n].lat), key).toBeGreaterThan(0.55);
+      }
     }
     for (const c of now) expect(Traffic.pose(c).every(Number.isFinite)).toBe(true);
   }

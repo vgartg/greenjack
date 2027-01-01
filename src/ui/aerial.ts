@@ -1,6 +1,6 @@
 import { FOOTPRINT, type Hsl, type Landmark, type Look, type Site, type Style } from '../cities/types';
 import type { Placed } from '../city/places';
-import { BOX, HEIGHT, RIM, RING, ROAD_HALF, WIDTH, type CityMap, type Node } from '../city/map';
+import { edge, halfOf, HEIGHT, RING, ROAD_HALF, ROW, WIDTH, type CityMap, type Node } from '../city/map';
 import { rng, type Rng } from '../city/rng';
 import { inside, type Point } from '../city/shapes';
 import { drawLandmark, landmarkLights } from './landmarks';
@@ -210,9 +210,10 @@ function paintMountain(g: Ctx, shape: Point[], look: Look) {
 function paintStreets(g: Ctx, { streets, lanes, junctions, nodes }: CityMap, look: Look, plain: ReadonlySet<string>) {
   const water = look.areas.filter((a) => a.kind === 'water').map((a) => a.shape);
   const wet = (x: number, y: number) => water.some((s) => inside(s, x, y));
-  const lines = (half: number, colour: string, off = 0) => {
+  const lines = (more: number, colour: string, off = 0) => {
     g.fillStyle = colour;
     for (const [a, b] of streets) {
+      const half = halfOf(a, b) + more;
       g.fillRect(a.x - half + off, a.y - half + off, b.x - a.x + half * 2, b.y - a.y + half * 2);
     }
   };
@@ -221,10 +222,10 @@ function paintStreets(g: Ctx, { streets, lanes, junctions, nodes }: CityMap, loo
   eachWetPart(streets, wet, (x, y, w, h) => g.fillRect(x + 0.35, y + 0.4, w, h));
   const pavement = look.snow ? '#dfe6ea' : '#c8c5b8';
   const rounds = junctions.filter((j) => j.round);
-  lines(ROAD_HALF + 0.42, pavement);
+  lines(0.42, pavement);
   g.fillStyle = pavement;
   for (const j of rounds) disc(g, j.x, j.y, RING + 1.02);
-  lines(ROAD_HALF, '#4c5052');
+  lines(0, '#4c5052');
   g.fillStyle = '#4c5052';
   for (const j of rounds) disc(g, j.x, j.y, RING + 0.62);
   // Rounded kerbs at the corners of a junction.
@@ -234,8 +235,8 @@ function paintStreets(g: Ctx, { streets, lanes, junctions, nodes }: CityMap, loo
     const arm = (dx: number, dy: number) => [...lanes.values()].some((l) => l.from === j.id && l.dx === dx && l.dy === dy);
     for (const [dx, dy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
       if (!arm(dx, 0) || !arm(0, dy)) continue;
-      const x = j.x + dx * ROAD_HALF;
-      const y = j.y + dy * ROAD_HALF;
+      const x = j.x + dx * (j.ns ?? ROAD_HALF);
+      const y = j.y + dy * (j.ew ?? ROAD_HALF);
       g.fillStyle = '#4c5052';
       g.beginPath();
       g.moveTo(x - dx * 0.02, y - dy * 0.02);
@@ -247,7 +248,8 @@ function paintStreets(g: Ctx, { streets, lanes, junctions, nodes }: CityMap, loo
   // Worn wheel tracks.
   g.fillStyle = 'rgba(255, 255, 255, .035)';
   for (const l of lanes.values()) {
-    for (const o of [-0.16, 0.16]) {
+    const back = (l.axis === 'EW' ? -l.dx : l.dy) * ROW;
+    for (const o of l.rows > 1 ? [-0.16, 0.16, back - 0.16, back + 0.16] : [-0.16, 0.16]) {
       if (l.axis === 'EW') g.fillRect(Math.min(l.x0, l.x1), l.y0 + o - 0.05, l.len, 0.1);
       else g.fillRect(l.x0 + o - 0.05, Math.min(l.y0, l.y1), 0.1, l.len);
     }
@@ -258,11 +260,27 @@ function paintStreets(g: Ctx, { streets, lanes, junctions, nodes }: CityMap, loo
   for (const [a, b] of streets) {
     if (plain.has(`${a.id}>${b.id}`) || !lanes.has(`${a.id}>${b.id}`) || !lanes.has(`${b.id}>${a.id}`)) continue;
     const ew = a.y === b.y;
-    const from = edge(a) && edge(a) + 0.75;
-    const to = edge(b) && edge(b) + 0.75;
+    const [from, to] = [a, b].map((n) => edge(n, ew ? 'EW' : 'NS') && edge(n, ew ? 'EW' : 'NS') + 0.75);
+    const wide = halfOf(a, b) > ROAD_HALF;
+    // Two unbroken lines keep the directions of an avenue apart.
+    g.setLineDash(wide ? [] : [0.5, 0.45]);
+    for (const o of wide ? [-0.07, 0.07] : [0]) {
+      g.beginPath();
+      g.moveTo(a.x + (ew ? from : o), a.y + (ew ? o : from));
+      g.lineTo(b.x - (ew ? to : -o), b.y - (ew ? -o : to));
+      g.stroke();
+    }
+  }
+  // Between two rows that go the same way.
+  g.setLineDash([0.34, 0.62]);
+  g.lineWidth = 0.05;
+  for (const l of lanes.values()) {
+    if (l.rows < 2) continue;
+    const [x, y] = [(l.dy * ROW) / 2, (-l.dx * ROW) / 2];
+    const [a, b] = [l.from, l.to].map((n) => (nodes.get(n)!.gate ? 0 : 0.75));
     g.beginPath();
-    g.moveTo(a.x + (ew ? from : 0), a.y + (ew ? 0 : from));
-    g.lineTo(b.x - (ew ? to : 0), b.y - (ew ? 0 : to));
+    g.moveTo(l.x0 + x + l.dx * a, l.y0 + y + l.dy * a);
+    g.lineTo(l.x1 + x - l.dx * b, l.y1 + y - l.dy * b);
     g.stroke();
   }
   g.setLineDash([]);
@@ -271,9 +289,9 @@ function paintStreets(g: Ctx, { streets, lanes, junctions, nodes }: CityMap, loo
   for (const l of lanes.values()) {
     const j = nodes.get(l.to)!;
     if (j.gate || plain.has(l.key)) continue;
-    for (let i = 0; i < 4; i++) {
-      const o = -ROAD_HALF + 0.14 + i * 0.4;
-      const at = edge(j) + 0.22;
+    const half = (l.axis === 'EW' ? j.ew : j.ns) ?? ROAD_HALF;
+    for (let o = -half + 0.14; o < half; o += 0.4) {
+      const at = edge(j, l.axis) + 0.22;
       if (l.axis === 'EW') g.fillRect(j.x - l.dx * at - (l.dx > 0 ? 0.42 : 0), j.y + o, 0.42, 0.22);
       else g.fillRect(j.x + o, j.y - l.dy * at - (l.dy > 0 ? 0.42 : 0), 0.22, 0.42);
     }
@@ -282,10 +300,12 @@ function paintStreets(g: Ctx, { streets, lanes, junctions, nodes }: CityMap, loo
   for (const l of lanes.values()) {
     if (lanes.has(`${l.to}>${l.from}`) || plain.has(l.key)) continue;
     const n = Math.max(2, Math.round(l.len / 2.4));
-    for (let i = 0; i < n; i++) {
-      const s = (l.len * (i + 0.5)) / n;
+    for (let i = 0; i < n * 2; i++) {
+      const s = (l.len * ((i >> 1) + 0.5)) / n;
+      const side = (i % 2) * ROW;
       g.save();
-      g.translate(l.x0 + l.dx * s, l.y0 + l.dy * s);
+      g.translate(l.x0 + l.dx * s + l.dy * side, l.y0 + l.dy * s - l.dx * side);
+      g.scale(0.8, 0.8);
       g.rotate(Math.atan2(l.dy, l.dx));
       g.beginPath();
       g.moveTo(-0.55, -0.07);
@@ -308,8 +328,6 @@ function paintStreets(g: Ctx, { streets, lanes, junctions, nodes }: CityMap, loo
   });
 }
 
-/** Where a street ends at a junction. */
-const edge = (n: Node) => (n.gate ? 0 : n.round ? RIM : BOX);
 
 /** Grass in the middle of a roundabout, with a kerb, flowers and a mast. */
 function paintIsland(g: Ctx, { x, y }: Node, look: Look) {
@@ -339,10 +357,10 @@ function paintIsland(g: Ctx, { x, y }: Node, look: Look) {
 
 /** Pieces of streets above water, half a tile long. */
 function eachWetPart(streets: CityMap['streets'], wet: (x: number, y: number) => boolean, draw: (x: number, y: number, w: number, h: number) => void) {
-  const half = ROAD_HALF + 0.42;
   for (const [a, b] of streets) {
+    const half = halfOf(a, b) + 0.42;
     const ew = a.y === b.y;
-    const [from, to] = ew ? [a.x + edge(a), b.x - edge(b)] : [a.y + edge(a), b.y - edge(b)];
+    const [from, to] = ew ? [a.x + edge(a, 'EW'), b.x - edge(b, 'EW')] : [a.y + edge(a, 'NS'), b.y - edge(b, 'NS')];
     let start: number | null = null;
     for (let i = from; ; i += 0.25) {
       const over = i < to && (ew ? wet(i, a.y - 1.2) && wet(i, a.y + 1.2) : wet(a.x - 1.2, i) && wet(a.x + 1.2, i));
@@ -393,7 +411,10 @@ class Taken {
     }
     // A margin around shores and parks.
     for (const shape of closed) for (const [x, y] of shape) this.reserve(x - 0.5, y - 0.5, x + 0.5, y + 0.5);
-    for (const [a, b] of map.streets) this.reserve(a.x - 1.4, a.y - 1.4, b.x + 1.4, b.y + 1.4);
+    for (const [a, b] of map.streets) {
+      const half = halfOf(a, b) + 0.6;
+      this.reserve(a.x - half, a.y - half, b.x + half, b.y + half);
+    }
     for (const j of map.junctions) if (j.round) this.reserve(j.x - 2.5, j.y - 2.5, j.x + 2.5, j.y + 2.5);
     for (const l of look.labels) this.reserve(l.x - 2.2, l.y - 0.5, l.x + 2.2, l.y + 0.5);
     for (const l of look.landmarks) {

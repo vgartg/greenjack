@@ -1,6 +1,6 @@
 import { FOOTPRINT, type Site } from '../cities/types';
 import type { Mission, Place } from '../missions/types';
-import { HEIGHT, WIDTH, type Lane } from './map';
+import { edge, HEIGHT, halfOf, ROAD_HALF, WIDTH, type Lane } from './map';
 import { inside } from './shapes';
 
 /** Size of a building where the car starts, stops or hides: along the street and away from it. */
@@ -69,7 +69,10 @@ export function plots(site: Site, mission: Mission): Plots {
 
 function obstacles({ map, look }: Site): Box[] {
   const out: Box[] = [];
-  for (const [a, b] of map.streets) out.push([a.x - 1.25, a.y - 1.25, b.x + 1.25, b.y + 1.25]);
+  for (const [a, b] of map.streets) {
+    const half = halfOf(a, b) + 0.45;
+    out.push([a.x - half, a.y - half, b.x + half, b.y + half]);
+  }
   for (const j of map.junctions) if (j.round) out.push([j.x - 2.35, j.y - 2.35, j.x + 2.35, j.y + 2.35]);
   for (const l of look.landmarks) {
     const [w, h] = (l.turn ?? 0) % 2 ? [...FOOTPRINT[l.kind]].reverse() : FOOTPRINT[l.kind];
@@ -82,7 +85,13 @@ const labelBox = ({ x, y }: { x: number; y: number }): Box => [x - 2.4, y - 0.6,
 
 /** The number of a junction, at its upper left corner. */
 export const PLATE = 1.7;
-export const plateBox = ({ x, y }: { x: number; y: number }): Box => [x - 1.15 - PLATE - 0.1, y - 2.05, x - 1, y - 1];
+export const plateBox = (n: Corner): Box => {
+  const [x, y] = plateAt(n);
+  return [x - PLATE - 0.1, y - 0.1, x + 0.15, y + 0.95];
+};
+type Corner = { x: number; y: number; ns?: number; ew?: number };
+/** Its upper right corner. Wider streets push it away. */
+export const plateAt = ({ x, y, ns = ROAD_HALF, ew = ROAD_HALF }: Corner): [number, number] => [x - 0.35 - ns, y - 1.15 - ew];
 
 const plates = ({ map, look }: Site): Box[] => [
   ...map.junctions.filter((j) => !j.round).map(plateBox),
@@ -105,8 +114,9 @@ function findPlot({ map, look }: Site, lane: Lane, taken: Box[]) {
   const a = map.nodes.get(lane.from)!;
   const b = map.nodes.get(lane.to)!;
   const wet = look.areas.filter((z) => z.kind === 'water' || z.kind === 'mountain');
-  const first = (a.gate ? 0.05 : a.round ? 2.5 : 1.4) + ALONG / 2;
-  const last = Math.abs(b.x - a.x) + Math.abs(b.y - a.y) - (b.gate ? 0.05 : b.round ? 2.5 : 1.4) - ALONG / 2;
+  const margin = (n: typeof a) => (n.gate ? 0.05 : edge(n, lane.axis) + 0.4);
+  const first = margin(a) + ALONG / 2;
+  const last = Math.abs(b.x - a.x) + Math.abs(b.y - a.y) - margin(b) - ALONG / 2;
   const middle = (first + last) / 2;
   const spots = [middle];
   for (let d = 0.25; middle + d <= last; d += 0.25) spots.push(middle + d, middle - d);
@@ -115,7 +125,7 @@ function findPlot({ map, look }: Site, lane: Lane, taken: Box[]) {
     const [nx, ny] = [-lane.dy * side, lane.dx * side];
     for (const at of spots) {
       if (at < first - 1e-6) continue;
-      const off = FENCE + DEEP / 2;
+      const off = FENCE - ROAD_HALF + halfOf(a, b) + DEEP / 2;
       const x = a.x + lane.dx * at + nx * off;
       const y = a.y + lane.dy * at + ny * off;
       const [w, h] = lane.axis === 'EW' ? [ALONG, DEEP] : [DEEP, ALONG];
@@ -123,9 +133,9 @@ function findPlot({ map, look }: Site, lane: Lane, taken: Box[]) {
       if (box[0] < 0 || box[1] < 0 || box[2] > WIDTH || box[3] > HEIGHT) continue;
       if (taken.some((t) => overlap(t, box))) continue;
       // All of it on dry land. Ships sail close to the bank.
-      const edge = [0, 0.25, 0.5, 0.75, 1];
-      if (edge.some((u) => edge.some((v) => wet.some((z) => inside(z.shape, box[0] + w * u, box[1] + h * v))))) continue;
-      return { s: at - (a.gate ? 0 : 1), box, x, y, fx: -nx, fy: -ny };
+      const parts = [0, 0.25, 0.5, 0.75, 1];
+      if (parts.some((u) => parts.some((v) => wet.some((z) => inside(z.shape, box[0] + w * u, box[1] + h * v))))) continue;
+      return { s: at - edge(a, lane.axis), box, x, y, fx: -nx, fy: -ny };
     }
   }
   return null;

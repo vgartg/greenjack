@@ -1,10 +1,8 @@
 import type { Text } from '../ui/i18n';
+import type { DocId } from './titles';
 
-export type DocId = 'terms' | 'privacy' | 'consent';
-export const DOCS: DocId[] = ['terms', 'privacy', 'consent'];
 
 export interface Doc {
-  title: Text;
   /** A heading and what is under it. */
   parts: [Text, ...Text[]][];
 }
@@ -25,8 +23,31 @@ const DATA = e(
 );
 
 export const docs: Record<DocId, Doc> = {
+  fiction: {
+    parts: [
+      [
+        e('Cities and people', 'Города и люди'),
+        e('There are no such cities as Veresk, Solonets, Kremen, Zlatov, Zaton, Zarnitsa, Polyn, Yasen and Gromada. Their streets, services, newspapers, companies and police are invented. So are all the characters, their names, faces and voices, and everything that happens to them.', 'Городов Вереск, Солонец, Кремень, Златов, Затон, Зарница, Полынь, Ясень и Громада не существует. Их улицы, службы, газеты, компании и полиция выдуманы. Выдуманы и все персонажи: имена, лица, голоса и всё, что с ними происходит.'),
+        e('Any resemblance to real people, living or dead, to real places, organisations, products or events is accidental.', 'Любые совпадения с реальными людьми, живыми или умершими, с реальными местами, организациями, продуктами и событиями случайны.'),
+      ],
+      [
+        e('What the game is for', 'Для чего игра'),
+        e('Greenjack teaches web security. Every mission shows one known type of mistake from the public CWE list, and after it the game asks how to fix the code. The point is to recognise such mistakes in your own projects and to close them.', 'Greenjack учит веб-безопасности. Каждая миссия показывает один известный тип ошибки из открытого списка CWE, а после неё игра спрашивает, как исправить код. Смысл в том, чтобы узнавать такие ошибки в своих проектах и закрывать их.'),
+        e('The servers, the traffic lights and the network are simulated by a program in your browser. Commands from the game go to no real system, and the addresses in it end in “.test”, a name that is reserved for examples and leads nowhere.', 'Серверы, светофоры и сеть имитирует программа в твоём браузере. Команды из игры не уходят ни в какую настоящую систему, а адреса в ней заканчиваются на «.test»: это имя отведено для примеров и никуда не ведёт.'),
+      ],
+      [
+        e('What it does not call for', 'К чему она не призывает'),
+        e('The story is about getaways, smuggling and break-ins because that makes a good game. It is not an instruction and not an invitation to break the law. Do not repeat any of it on the road, with other people’s systems or with real traffic lights: people can die there.', 'В сюжете есть погони, контрабанда и взломы, потому что так интереснее играть. Это не инструкция и не призыв нарушать закон. Не повторяй ничего из этого на дороге, с чужими системами и с настоящими светофорами: там могут погибнуть люди.'),
+        e('Test only what belongs to you, or what its owner has allowed you to test in writing. Good legal places are bug bounty programmes, CTF contests and a server of your own.', 'Проверяй только то, что принадлежит тебе, или то, на что владелец дал письменное разрешение. Законно тренироваться можно в программах bug bounty, на соревнованиях CTF и на собственном сервере.'),
+      ],
+      [
+        e('If something looks like you', 'Если что-то похоже на тебя'),
+        e('If a name or a detail in the game happens to match a real person or company and that bothers you, write, and it will be changed.', 'Если имя или деталь в игре случайно совпали с реальным человеком или компанией и это мешает, напиши, и я это поменяю.'),
+        CONTACT,
+      ],
+    ],
+  },
   terms: {
-    title: e('User agreement', 'Пользовательское соглашение'),
     parts: [
       [
         e('What this is', 'О чём это'),
@@ -68,7 +89,6 @@ export const docs: Record<DocId, Doc> = {
     ],
   },
   privacy: {
-    title: e('Personal data policy', 'Политика обработки персональных данных'),
     parts: [
       [e('Who and where', 'Кто и где'), e(`This policy is about ${SITE}. The data is processed by ${WHO.en}.`, `Политика относится к ${SITE}. Данные обрабатывает ${WHO.ru}.`), CONTACT],
       [
@@ -111,7 +131,6 @@ export const docs: Record<DocId, Doc> = {
     ],
   },
   consent: {
-    title: e('Consent to the processing of personal data', 'Согласие на обработку персональных данных'),
     parts: [
       [
         e('I agree', 'Я согласен'),

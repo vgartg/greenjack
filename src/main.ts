@@ -1,9 +1,5 @@
 import '@fontsource-variable/sofia-sans-extra-condensed';
 import '@fontsource-variable/martian-mono';
-import '@fontsource/old-standard-tt/latin-400.css';
-import '@fontsource/old-standard-tt/latin-700.css';
-import '@fontsource/old-standard-tt/cyrillic-400.css';
-import '@fontsource/old-standard-tt/cyrillic-700.css';
 import './style.css';
 import { App } from './ui/app';
 

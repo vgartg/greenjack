@@ -78,12 +78,15 @@ export function taskView(game: Game, mark: Mark, byHeart: { seen: Record<string,
   );
 }
 
+/** Browsers keep a clip for a day. A new recording of the lines needs a new number. */
+const CAST = 2;
+
 /** Rook drives in every mission, and the player helps Rook. Whoever speaks is the passenger of this trip. */
 function spoken({ id, case: kase }: Mission, { who, say, home }: Story, over: boolean, speech: Speech) {
   const { name, role } = cast[who];
   const alone = who === 'rook';
   const head = kase ? S.rideCase : alone ? (over ? S.rideAloneOver : S.rideAlone) : over ? S.rideOver : S.ride;
-  const words = { who, text: t(over ? home : say), clip: `${ROOT}voices/${getLang()}/${id}-${over ? 'home' : 'say'}.mp3` };
+  const words = { who, text: t(over ? home : say), clip: `${ROOT}voices/${getLang()}/${id}-${over ? 'home' : 'say'}.mp3?${CAST}` };
   return h(
     'blockquote',
     { class: 'rider' },

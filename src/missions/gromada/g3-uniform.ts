@@ -41,8 +41,8 @@ export const uniform: Mission = {
   route: ['S5', 'M-34', 'M-33', 'M-26', 'M-25', 'M-18', 'M-19', 'M-12', 'M-11', 'M-04', 'N3'],
   from: { kind: 'depot', name: { en: 'Laundry', ru: 'Прачечная' } },
   to: { kind: 'office', name: { en: 'Service entrance', ru: 'Служебный вход' } },
-  seed: 15,
-  chase: { patrols: [{ gate: 'W2', after: 2 }, { gate: 'N5', after: 3 }] },
+  seed: 20,
+  chase: { patrols: [{ gate: 'W2', after: 2 }, { gate: 'S4', after: 3 }, { gate: 'N2', after: 7 }] },
   lesson: {
     en: 'If the hash comes from the browser, the hash is the password, and a leaked list opens every door without any guessing. Look at what the page really sends, and send a line from the leak as it is.',
     ru: 'Если хеш присылает браузер, то хеш и есть пароль, и утёкший список открывает все двери без перебора. Смотри, что страница отправляет на самом деле, и попробуй послать строку из утечки как есть.',

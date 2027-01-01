@@ -11,7 +11,7 @@ import { h } from './dom';
 import { getLang, t } from './i18n';
 import { lampWord } from './lamps';
 import { levelRow } from './levels';
-import { ME, playerHash } from './names';
+import { isPlayer, ME, playerHash } from './names';
 import { addressOf, Page } from './page';
 import { fill, S } from './strings';
 import { timeOf } from './table';
@@ -41,7 +41,7 @@ export class PlayerPage extends Page {
     super();
   }
 
-  match = (hash: string) => hash === ME || /^#p\/[a-z0-9]{12}$/.test(hash);
+  match = isPlayer;
 
   private get handle() {
     return location.hash === ME ? (this.account.me?.handle ?? '') : location.hash.slice(3);

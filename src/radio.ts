@@ -125,6 +125,16 @@ const SAYS = {
   policeCrash: [b('{car}: accident at {id}, two cars, both had green. Both! I am going there.', '{car}: авария на {id}, две машины, и обе на зелёный. Обе! Еду туда.'), b('Base: accident at {id}. Nearest cars, leave the orange one and go.', 'База: авария на {id}. Ближайшие, бросайте оранжевую и туда.')],
   policeTaxi: [b('{car}: got him! Orange car, one driver, one meter … it is a taxi.', '{car}: взял! Оранжевая машина, водитель, счётчик … это такси.'), b('{car}: his papers are in order. He offers me a discount.', '{car}: документы в порядке. Предлагает мне скидку.')],
   townCrash: [b('There is a crash at {id}. They are both right, listen to them!', 'На {id} стукнулись. Оба правы, вы только послушайте!'), b('Accident at {id}. There are warm rolls all over the road.', 'Авария на {id}. По всей дороге тёплые булочки.')],
+  townBroken: [
+    b('My car has died near {id}. Hazard lights on, sorry, everybody, go round.', 'Заглох возле {id}. Стою на аварийке, простите, объезжайте.'),
+    b('Van with its bonnet up near {id}, right lane. The rest is squeezing past.', 'Возле {id} фургон с поднятым капотом, правый ряд. Остальные протискиваются слева.'),
+    b('Anybody got a jack? Near {id}, I am the one waving.', 'Домкрат у кого-нибудь есть? Возле {id}, я тот, кто машет.'),
+  ],
+  townBump: [
+    b('Two cars have touched near {id}. They are out already, comparing bumpers.', 'Возле {id} притёрлись двое. Уже вышли, сравнивают бамперы.'),
+    b('Accident near {id}, one lane is shut. I would take another street.', 'Авария возле {id}, один ряд закрыт. Я бы ехал другой улицей.'),
+  ],
+  controlBump: [b('Accident near {id}, nobody to blame but the drivers. Tow truck is on its way.', 'Авария возле {id}, светофор ни при чём. Эвакуатор выехал.')],
   controlClash: [b('{id} shows green on all sides. That cannot be. Look again.', 'На {id} зелёный со всех сторон. Так не бывает. Посмотри ещё раз.')],
 } as const satisfies Record<string, readonly Text[]>;
 
@@ -148,6 +158,10 @@ export class Radio {
   private red = new Map<Car, number>();
   private number = new Map<Car, string>();
   private refusals = 0;
+  /** Broken-down cars somebody has already told about, and when the last report went out. */
+  private seen = new WeakSet<Car>();
+  private bumped = -9;
+  private broke = -99;
 
   constructor(
     private game: Game,
@@ -321,6 +335,21 @@ export class Radio {
       if (there) {
         this.was.fooled = true;
         this.say('policeFooled', { car: this.number.get(there)!, id: world.decoy.id });
+      }
+    }
+    for (const car of world.traffic.trouble) {
+      if (this.seen.has(car)) continue;
+      this.seen.add(car);
+      const id = [car.lane.to, car.lane.from].find((x) => !/^[NSEW]\d/.test(x));
+      // One report for two cars that have met.
+      if (!id || (car.smashed && this.clock - this.bumped < 2)) continue;
+      if (car.smashed) {
+        this.bumped = this.clock;
+        this.say('townBump', { id });
+        this.say('controlBump', { id });
+      } else if (this.clock - this.broke > 40) {
+        this.broke = this.clock;
+        this.say('townBroken', { id });
       }
     }
     const { wreck, taxi } = world;

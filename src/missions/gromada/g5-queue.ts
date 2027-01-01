@@ -41,8 +41,8 @@ export const queue: Mission = {
   route: ['E0', 'M-07', 'M-14', 'M-21', 'M-20', 'M-19', 'M-18', 'M-17', 'M-16', 'M-15', 'W2'],
   from: { kind: 'villa', name: { en: 'Embankment 9', ru: 'Набережная, 9' } },
   to: { kind: 'office', name: { en: 'Passport office', ru: 'Паспортный стол' } },
-  seed: 3,
-  chase: { patrols: [{ gate: 'W3', after: 2 }, { gate: 'N5', after: 5 }, { gate: 'N4', after: 6 }] },
+  seed: 24,
+  chase: { patrols: [{ gate: 'W3', after: 1 }, { gate: 'E3', after: 3 }] },
   gear: { taxi: true },
   lesson: {
     en: 'The checksum proved that the file had arrived whole. It did not say whose file it was. Wherever a program loads updates, plugins or settings, look for a way to name the address yourself.',

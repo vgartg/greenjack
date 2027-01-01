@@ -1,5 +1,5 @@
 import type { Ship, Site } from '../cities/types';
-import { HEIGHT, ROAD_HALF, WIDTH } from '../city/map';
+import { halfOf, HEIGHT, WIDTH } from '../city/map';
 import { overlap, type Box } from '../city/places';
 import type { Point } from '../city/shapes';
 import type { Ctx } from './aerial';
@@ -58,8 +58,10 @@ export class Fleet {
       drawLandmark(g, mark);
       return { ship, picture, ...along(ship.line) };
     });
-    const half = ROAD_HALF + 0.42;
-    this.bridges = map.streets.map(([a, b]) => (a.y === b.y ? [a.x, a.y - half, b.x, b.y + half] : [a.x - half, a.y, b.x + half, b.y]));
+    this.bridges = map.streets.map(([a, b]) => {
+      const half = halfOf(a, b) + 0.42;
+      return a.y === b.y ? [a.x, a.y - half, b.x, b.y + half] : [a.x - half, a.y, b.x + half, b.y];
+    });
   }
 
   /** All the water, or only what an open bridge uncovers. */

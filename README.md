@@ -22,7 +22,7 @@ After a mission there is a debrief: your own request, the same kind of hole in o
 
 Somebody who opens the game for the first time gets one ready request and a button. The light switches, the car goes, and what it was is explained afterwards.
 
-The city runs at half, normal or double speed. Sound is off until you turn it on. With it the passengers speak, each in a voice of their own; without it their lines are typed out while the portrait moves its lips.
+The city runs at half, normal or double speed. Sound is off until you turn it on, and the loudspeaker key opens a volume slider. With it the passengers speak, each in a voice of their own; without it their lines are typed out while the portrait moves its lips.
 
 Hints follow what you have already done in the console or the request form, so the next one is about the step you are stuck on.
 
@@ -39,7 +39,7 @@ Hints follow what you have already done in the console or the request form, so t
 | Gromada | 7 | a big city with roundabouts, one-way streets and lorries: an integer that runs below zero, line breaks in a protocol, a hash taken for a password, an update without a signature, ReDoS, session fixation |
 | The other side | 6 | you are the one who was hacked: logs, a patch, and the same night again |
 
-Roundabouts in Gromada have no lights. Rook gives way to whoever is going round, and that does not count as a stop. Against the arrows of a one-way street nobody drives, the patrols included, which is worth knowing in a chase.
+Roundabouts in Gromada have no lights. Rook gives way to whoever is going round, and that does not count as a stop. Against the arrows of a one-way street nobody drives, the patrols included, which is worth knowing in a chase. Avenues have two lanes each way. Now and then a car breaks down there and stands with its hazard lights on, so the others squeeze past in the second lane, and sometimes two cars collide by accident. Where the lights are out, cars give way to the right.
 
 ![A roundabout in Gromada](docs/screenshots/gromada.png)
 
@@ -63,7 +63,7 @@ The voices are made by a neural network and not by actors: [Supertonic 3](https:
 
 Under the map runs the radio: the patrols, the control room, people in the street and Rook. They talk about what is happening on the map at that moment. A click on the line opens what was said before.
 
-The town remembers finished missions. A van, some cones, a poster or a guard stands where it happened, and a click tells what people say about it. Each mission also gets an issue of the local paper with a picture sent in by a resident. The pictures are drawn by the page in perspective, there are no image files.
+The town remembers finished missions. A van, some cones, a poster or a guard stands where it happened, and a click tells what people say about it. Each mission also gets into the local paper: every town has one of its own, with a nameplate, a weather box, news in brief from earlier issues, letters and notices. The articles lie in `src/press` and are loaded when the paper is opened. The pictures are drawn by the page in perspective, there are no image files.
 
 ![The morning paper](docs/screenshots/paper.png)
 
@@ -139,12 +139,17 @@ Signing in with GitHub is optional. Create an OAuth app with the callback `https
 - `src/shell` is the console, `src/ui` is everything on screen, `server` is accounts, progress, the rating and the table of the day.
 - `src/cases` is the other side: the nights, the logs and the patches. `src/daily` makes the shift of the day.
 - `src/story` has the passengers, what they, the papers and the residents say, `src/radio.ts` decides who talks when, `src/ui/photo.ts` draws the pictures, `src/ui/face.ts` the portraits, `src/sandbox.ts` is the town without a goal.
+- `src/press` is the newspapers: what every paper looks like and all the articles.
 - `src/trace.ts` and `src/deeds.ts` record a run and repeat it. The server does that in a thread of its own (`server/referee.ts`).
 - `tests` solve every mission through the console, every way of it, and then drive the car with a bot. They also check that no mission is won by doing nothing. `tests/solutions.ts` is one big spoiler.
 
 To add a mission, write a file like `src/missions/zaton/d1-boards.ts`, list it in its city and put a solution into `tests/solutions.ts`.
 
 The server tests also run against a real database if `TEST_DATABASE_URL` is set.
+
+## Versions
+
+The number in `package.json` is shown under the name of the game. A change players can see raises the middle number, a fix raises the last one, and `CHANGELOG.md` gets a section for it. When the tests on `main` are green, the workflow makes a tag and a release from that section.
 
 ## Limits
 
@@ -157,4 +162,6 @@ Try these techniques only on systems you own or have permission to test.
 
 ## License
 
-MIT. The clips in `public/voices` are synthetic speech generated with Supertonic 3, whose weights come under the OpenRAIL-M licence. Keep that note if you reuse them, and do not pass them off as recordings of a person.
+MIT. The clips in `public/voices` are synthetic speech generated with Supertonic 3, whose weights come under the OpenRAIL-M licence. Keep that note if you reuse them, and do not pass them off as recordings of a person. The fonts in `src/press/fonts` are cut out of Liberation Serif and stay under the SIL Open Font License, see `OFL.txt` there.
+
+The cities, the people and the break-ins are invented. What that means is written down on the page [What the game is for](https://greenjack.onrender.com/#fiction).

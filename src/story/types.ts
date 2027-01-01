@@ -15,10 +15,6 @@ export interface Story {
   /** What they say before the start and when it is done. */
   say: Text;
   home: Text;
-  /** The paper on the next morning. */
-  head: Text;
-  news: Text;
-  caption: Text;
   /** What people in the street say about it later. */
   talk: Text;
 }
@@ -34,14 +30,11 @@ export interface Chapter {
 
 type Pair = [en: string, ru: string];
 export const both = ([en, ru]: Pair): Text => ({ en, ru });
-export const tell = (who: Cast, photo: Subject, left: Left, say: Pair, home: Pair, head: Pair, news: Pair, caption: Pair, talk: Pair): Story => ({
+export const tell = (who: Cast, photo: Subject, left: Left, say: Pair, home: Pair, talk: Pair): Story => ({
   who,
   photo,
   left,
   say: both(say),
   home: both(home),
-  head: both(head),
-  news: both(news),
-  caption: both(caption),
   talk: both(talk),
 });

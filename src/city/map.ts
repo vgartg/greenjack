@@ -7,6 +7,9 @@ export interface Node {
   gate: boolean;
   /** A roundabout: no lights, whoever is on it goes first. */
   round?: boolean;
+  /** Half the width of the street from top to bottom and of the one from left to right, where it is an avenue. */
+  ns?: number;
+  ew?: number;
 }
 
 /** One direction of a street, from stop box to stop box. */
@@ -26,6 +29,8 @@ export interface Lane {
   x: number;
   y: number;
   round: boolean;
+  /** How many cars go side by side. Row 0 is at the kerb and is the one the points above belong to. */
+  rows: number;
 }
 
 /** The way through a junction from one lane into another. */
@@ -51,6 +56,10 @@ export interface Plan {
   lorries?: boolean;
   /** Streets with one direction, from the first junction to the second: `M-08:M-09`. */
   oneway?: string[];
+  /** Avenues from edge to edge with two lanes each way: the first of their gates, `W4` or `N6`. */
+  avenues?: string[];
+  /** Cars break down and bump into each other here. */
+  mishaps?: boolean;
 }
 
 // All distances are in board tiles. Every city fills the same board.
@@ -59,10 +68,16 @@ export const HEIGHT = 33;
 export const ROAD_HALF = 0.8;
 export const BOX = 1;
 const LANE = 0.4;
+/** From one row of an avenue to the next, and half of such a street. */
+export const ROW = 0.8;
+export const WIDE_HALF = ROAD_HALF + ROW;
 /** A roundabout needs more room: where the streets end, and how far from the middle the cars go. */
 export const RIM = 2.1;
 export const RING = 1.3;
-const cut = (n: Node) => (n.gate ? 0 : n.round ? RIM : BOX);
+/** Where a street along this axis ends at a junction: wider streets across need more room. */
+export const edge = (n: Node, axis: Axis) => (n.gate ? 0 : n.round ? RIM : (axis === 'EW' ? n.ns : n.ew) ? BOX + ROW : BOX);
+/** Half the width of a street. */
+export const halfOf = (a: Node, b: Node) => (a.y === b.y ? a.ew : a.ns) ?? ROAD_HALF;
 
 export class CityMap {
   readonly nodes = new Map<string, Node>();
@@ -80,10 +95,13 @@ export class CityMap {
     this.missing = new Set(plan.missing);
     this.oneway = new Set(plan.oneway);
     const rounds = new Set(plan.rounds);
+    const wide = new Set(plan.avenues);
     const id = (r: number, c: number) => 'M-' + String(r * cols.length + c + 1).padStart(2, '0');
     const add = (name: string, x: number, y: number, gate: boolean) => {
       if (gone.has(name)) return;
-      this.nodes.set(name, { id: name, x, y, gate, ...(rounds.has(name) && { round: true }) });
+      const ns = wide.has(`N${cols.indexOf(x)}`);
+      const ew = wide.has(`W${rows.indexOf(y)}`);
+      this.nodes.set(name, { id: name, x, y, gate, ...(rounds.has(name) && { round: true }), ...(ns && { ns: WIDE_HALF }), ...(ew && { ew: WIDE_HALF }) });
       this.lanesFrom.set(name, []);
     };
     rows.forEach((y, r) => cols.forEach((x, c) => add(id(r, c), x, y, false)));
@@ -120,10 +138,12 @@ export class CityMap {
   private addLane(a: Node, b: Node) {
     const dx = Math.sign(b.x - a.x);
     const dy = Math.sign(b.y - a.y);
-    const cutA = cut(a);
-    const cutB = cut(b);
-    // Traffic keeps to the right. With nobody coming it takes the middle.
-    const side = this.isOneway(a.id, b.id) ? 0 : LANE;
+    const axis = dx === 0 ? 'NS' : 'EW';
+    const cutA = edge(a, axis);
+    const cutB = edge(b, axis);
+    // Traffic keeps to the right. With nobody coming it has both halves of the street.
+    const wide = halfOf(a, b) > ROAD_HALF;
+    const side = wide ? LANE + ROW : LANE;
     const ox = -dy * side;
     const oy = dx * side;
     const x0 = a.x + dx * cutA + ox;
@@ -134,7 +154,7 @@ export class CityMap {
       key: `${a.id}>${b.id}`,
       from: a.id,
       to: b.id,
-      axis: dx === 0 ? 'NS' : 'EW',
+      axis,
       dx,
       dy,
       x0,
@@ -145,6 +165,7 @@ export class CityMap {
       x: b.x,
       y: b.y,
       round: !!b.round,
+      rows: wide || this.isOneway(a.id, b.id) ? 2 : 1,
     };
     this.lanes.set(lane.key, lane);
     this.lanesFrom.get(a.id)!.push(lane);
@@ -232,8 +253,6 @@ function makeTurn(a: Lane, b: Lane): Turn {
   const { x0: bx, y0: by } = b;
   if (a.axis === b.axis) {
     const len = dist(bx - ax, by - ay);
-    // From a street with one direction into one with two it goes a little to the side.
-    if ((a.axis === 'EW' ? ay - by : ax - bx) !== 0) return along([[ax, ay], [ax + (bx - ax) * 0.3, ay + (by - ay) * 0.3], [bx, by]]);
     const angle = Math.atan2(a.dy, a.dx);
     return { len, at: (s) => [ax + a.dx * s, ay + a.dy * s, angle] };
   }
