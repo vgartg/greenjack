@@ -23,7 +23,7 @@ interface File {
 }
 
 /** The whole build is read once at start. A request only picks from this list, so there is no path to escape from. */
-export function serveFiles(root: string) {
+export function serveFiles(root: string, secret = false) {
   const files = new Map<string, File>();
   for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {
     if (!entry.isFile()) continue;
@@ -32,7 +32,7 @@ export function serveFiles(root: string) {
     const ext = extname(path);
     const plain = readFileSync(path);
     const packed = PACKED.has(ext) ? { gzip: gzipSync(plain), br: brotliCompressSync(plain) } : {};
-    const cache = url.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache';
+    const cache = secret ? 'private, no-store' : url.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache';
     files.set(url, { type: TYPES[ext] ?? 'application/octet-stream', cache, plain, ...packed });
   }
   const index = files.get('/index.html');

@@ -33,38 +33,35 @@ export interface Profile {
   handle: string;
   /** The documents have to be accepted before anything more is stored. */
   asks: boolean;
-  /** May put missions of players on the list and take them off. */
-  moderator: boolean;
+  /** Only in the profile of the admin: shows the way to the panel, and opens nothing. */
+  admin?: true;
   /** What the server has seen with its own eyes: the rating and the awards come from this alone. */
   proofs: Proofs;
   /** When each award was given, in seconds since 1970. */
   awards: Record<string, number>;
 }
 
-/** What is ticked in the form. The first two are needed, the third is up to the player. */
+/** What is ticked in the form. Both are needed. */
 export interface Ticks {
   terms: boolean;
   data: boolean;
-  show: boolean;
 }
 
 /** A mission made by a player, as others see it. */
 export interface Shown {
   slug: string;
   level: Level;
-  /** Only for the author and a moderator. */
+  /** Only for the author. */
   state?: 'link' | 'asked' | 'open' | 'hidden';
   author: string | null;
   handle: string | null;
   wins: number;
   mine: boolean;
-  reports?: number;
 }
 
 export interface Shelf {
   open: Shown[];
   mine: Shown[];
-  waiting?: Shown[];
 }
 
 /** The page of a player. */
@@ -390,7 +387,6 @@ export class Account {
   askOpen = (id: string, on: boolean) => api<Shown>('POST', 'level/ask', { id, on });
   removeLevel = (id: string) => api('POST', 'level/remove', { id });
   complain = (id: string, why: string) => api('POST', 'level/report', { id, why });
-  judge = (id: string, state: string) => api<Shown>('POST', 'level/judge', { id, state });
 
   /** Got through a mission of somebody else. */
   async guestWin(id: string, trace: Entry[]) {

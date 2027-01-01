@@ -4,7 +4,7 @@ import { serveFiles } from './files';
 import { inThread } from './referee';
 import { MemoryStore, PgStore } from './store';
 
-const { DATABASE_URL, PORT = '8787', NODE_ENV, RENDER_EXTERNAL_URL, KEEP_AWAKE, GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, MODERATORS } = process.env;
+const { DATABASE_URL, PORT = '8787', NODE_ENV, RENDER_EXTERNAL_URL, KEEP_AWAKE, GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET } = process.env;
 const production = NODE_ENV === 'production';
 
 if (production && !DATABASE_URL) {
@@ -13,14 +13,17 @@ if (production && !DATABASE_URL) {
 }
 if (!DATABASE_URL) console.warn('no DATABASE_URL: accounts live in memory until you stop the server');
 
+// The admin: this name together with this number of a GitHub account. A name alone could be taken over after a rename.
+// It is written here and not in a setting, so that no request and no setting can make another one.
+const OWNER = { key: 'vgartg', github: '115099825' };
+
 const app = createApp({
-  store: DATABASE_URL ? new PgStore(DATABASE_URL) : new MemoryStore(),
+  store: DATABASE_URL ? new PgStore(DATABASE_URL, OWNER) : new MemoryStore(),
   production,
   github: GITHUB_CLIENT_ID && GITHUB_CLIENT_SECRET ? { id: GITHUB_CLIENT_ID.trim(), secret: GITHUB_CLIENT_SECRET.trim() } : undefined,
   referee: inThread(new URL('./referee-thread.js', import.meta.url)),
-  // Numbers of GitHub accounts, which unlike names cannot be taken over. Whoever links one of them in the account gets the queue.
-  moderators: (MODERATORS || '115099825').split(',').map((x) => x.trim()).filter(Boolean),
   files: existsSync('dist') ? serveFiles('dist') : undefined,
+  adminFiles: existsSync('build/admin') ? serveFiles('build/admin', true) : undefined,
 });
 app.listen(Number(PORT), () => console.log(`listening on ${PORT}`));
 

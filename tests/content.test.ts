@@ -36,5 +36,5 @@ test('documents: both languages say as much, and the things the law asks for are
   for (const id of DOCS) for (const [head, ...rest] of docs[id].parts) for (const x of [head, ...rest]) expect(!!x.en && !!x.ru && /[а-яё]/i.test(x.ru) && !/[а-яё]/i.test(x.en), x.en).toBe(true);
   const ru = (id: keyof typeof docs) => docs[id].parts.flat().map((x) => x.ru).join(' ');
   for (const word of ['оператор', 'Германия', 'Роскомнадзор', 'отзыв']) expect(ru('privacy')).toContain(word);
-  for (const word of ['оператор', 'Какие данные', 'Для чего', 'отзову']) for (const id of ['consent', 'publish'] as const) expect(ru(id), id).toContain(word);
+  for (const word of ['оператор', 'Какие данные', 'Для чего', 'отзову']) expect(ru('consent')).toContain(word);
 });

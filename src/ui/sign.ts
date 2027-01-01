@@ -22,6 +22,7 @@ const ERRORS: Record<string, [Key, string?]> = {
   password: ['errPassword', 'password'],
   obvious: ['errObvious', 'password'],
   rude: ['errRude', 'name'],
+  blocked: ['errBlocked'],
   taken: ['errTaken', 'name'],
   consent: ['errConsent'],
   late: ['errLate'],
@@ -388,7 +389,7 @@ export class SignDialog {
         await account.setListed(tick.checked);
       } catch (e) {
         tick.checked = me.listed;
-        error.textContent = t(e instanceof ApiError && e.code === 'rude' ? S.errRude : e instanceof ApiError && e.code === 'consent' ? S.asksNote : S.errOffline);
+        error.textContent = t(e instanceof ApiError && e.code === 'rude' ? S.errRude : e instanceof ApiError && e.code === 'muted' ? S.errMuted : e instanceof ApiError && e.code === 'consent' ? S.asksNote : S.errOffline);
       }
     });
     const since = new Date(me.since).toLocaleDateString(getLang() === 'ru' ? 'ru-RU' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -397,6 +398,8 @@ export class SignDialog {
       { class: 'me-page' },
       me.asks ? h('div', { class: 'notice' }, h('p', {}, t(S.asksNote)), h('button', { type: 'button', class: 'key', onclick: () => this.show('asks') }, t(S.asksTitle))) : h('p', { class: `sync ${account.sync}` }, t(S[account.sync])),
       h('a', { class: 'key to-page', href: ME, onclick: () => this.dialog.close() }, t(S.myPage)),
+      // The address answers "not found" to everybody else.
+      me.admin ? h('a', { class: 'key to-page', href: '/admin' }, t(S.adminPanel)) : null,
       h(
         'div',
         { class: 'record' },
@@ -428,7 +431,7 @@ export class SignDialog {
                   : null,
             )
           : null,
-        h('div', {}, h('dt', {}, t(S.listed)), h('dd', { class: 'stack' }, h('label', {}, tick, t(S.listMe)), docLink('publish', t(S.tickShowDoc)))),
+        h('div', {}, h('dt', {}, t(S.listed)), h('dd', {}, h('label', {}, tick, t(S.listMe)))),
         row(t(S.devices), String(me.sessions), me.sessions > 1 ? act('mini', t(S.closeOthers), () => account.closeOthers(), 'errOffline') : null),
         row(t(S.since), since),
       ),

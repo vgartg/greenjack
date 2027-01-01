@@ -35,13 +35,13 @@ export const levelRow = (l: Shown, ...keys: (Node | null | false)[]) =>
       h(
         'small',
         {},
-        ...[t(maps.find((m) => m.id === l.level.town)?.name ?? S.levels), l.author && fill(t(S.levelBy), { name: l.author }), fill(t(S.levelWins), { n: l.wins }), l.state && t(STATES[l.state]), l.reports ? fill(t(S.levelReports), { n: l.reports }) : null].filter(Boolean).join(' · '),
+        ...[t(maps.find((m) => m.id === l.level.town)?.name ?? S.levels), l.author && fill(t(S.levelBy), { name: l.author }), fill(t(S.levelWins), { n: l.wins }), l.state && t(STATES[l.state])].filter(Boolean).join(' · '),
       ),
     ),
     keys.length ? h('div', { class: 'level-keys' }, ...keys) : null,
   );
 
-/** The list, one's own missions, and for a moderator those that wait. */
+/** The list, and one's own missions. */
 export class LevelsPage extends Page {
   private shelf: Shelf | null = null;
   private failed = false;
@@ -92,12 +92,6 @@ export class LevelsPage extends Page {
       h('a', { class: 'key', href: EDITOR }, t(S.levelsMake)),
       error,
       !shelf && h('p', { class: 'note' }, t(this.failed ? S.errOffline : S.moment)),
-      !!shelf?.waiting?.length &&
-        part(t(S.levelsWaiting), shelf.waiting, (l) => [
-          key(t(S.levelYes), () => account.judge(l.slug, 'open')),
-          key(t(S.levelNo), () => account.judge(l.slug, 'link')),
-          key(t(S.levelHide), () => account.judge(l.slug, 'hidden')),
-        ]),
       !!shelf?.mine.length &&
         part(t(S.levelsMine), shelf.mine, (l) => [
           copyButton(() => addressOf(levelHash(l.slug)), t(S.copyLink), t(S.copied)),

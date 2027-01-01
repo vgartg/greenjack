@@ -4146,7 +4146,7 @@ a.key {
 }
 
 .sign .to-page {
-  margin: 4px 0 14px;
+  margin: 4px 10px 14px 0;
 }
 
 .sign :is(.ticks, .doc-links, dd) a {

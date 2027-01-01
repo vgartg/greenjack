@@ -125,7 +125,7 @@ describe.each(stores)('accounts in %s', (_, makeStore) => {
   /** Limits live in the server, so a fresh one starts with none used. */
   async function restart(github?: GithubApp) {
     app.close();
-    app = createApp({ store, production: false, github, moderators: ['77'] });
+    app = createApp({ store, production: false, github, adminFiles: (_req, res, path) => path === '/' && (res.end('"the panel"'), true) });
     await new Promise<void>((ok) => app.listen(0, '127.0.0.1', ok));
     base = `http://127.0.0.1:${(app.address() as AddressInfo).port}`;
   }
@@ -198,7 +198,7 @@ describe.each(stores)('accounts in %s', (_, makeStore) => {
     const name = `${unique}_acc`;
     const [one, two] = [browser(), browser()];
     const first = (await one('POST', '/api/register', { name, password: 'first password' })).data;
-    expect(first.user).toEqual({ name, since: expect.stringMatching(/^20\d\d-.*Z$/), password: true, github: null, sessions: 1, listed: false, asks: false, handle: expect.stringMatching(/^[a-z0-9]{12}$/), moderator: false, proofs: {}, awards: {} });
+    expect(first.user).toEqual({ name, since: expect.stringMatching(/^20\d\d-.*Z$/), password: true, github: null, sessions: 1, listed: true, asks: false, handle: expect.stringMatching(/^[a-z0-9]{12}$/), proofs: {}, awards: {} });
     await two('POST', '/api/login', { name, password: 'first password' });
     expect((await one('GET', '/api/me')).data.user.sessions).toBe(2);
 
@@ -427,6 +427,8 @@ describe.each(stores)('accounts in %s', (_, makeStore) => {
       const go = browser();
       const name = `${unique}_${tag}`;
       await go('POST', '/api/register', { name, password: 'long enough' });
+      // By default it is shown.
+      await go('POST', '/api/listed', { on: false });
       return { go, name, id: (await store.byKey(name.normalize('NFKC').toLowerCase()))!.id };
     };
     const day = today();
@@ -581,13 +583,13 @@ describe.each(stores)('accounts in %s', (_, makeStore) => {
     test('both documents are needed, and being named is a choice of its own', async () => {
       await restart();
       for (const accept of [undefined, {}, { terms: true }, { data: true }, { terms: 'yes', data: true }, 'all']) expect((await browser()('POST', '/api/register', { name: `${unique}-no`, password: 'long enough', accept: accept ?? null })).data.error).toBe('consent');
-      const [a, b] = [await join('c1'), await join('c2', { ...YES, show: true })];
-      expect([a.made.data.user.listed, b.made.data.user.listed]).toEqual([false, true]);
+      const [a, b] = [await join('c1'), await join('c2', YES)];
+      expect([a.made.data.user.listed, b.made.data.user.listed]).toEqual([true, true]);
       expect(a.made.data.user.asks).toBe(false);
       expect((await a.go('POST', '/api/rename', { name: 'хуй-77' })).data.error).toBe('rude');
       if (store instanceof PgStore) {
         const { rows } = await store['query']('SELECT what, version, given FROM agreements WHERE user_id = $1 ORDER BY what', [b.id]);
-        expect(rows).toEqual(['data', 'public', 'terms'].map((what) => ({ what, version: TERMS, given: true })));
+        expect(rows).toEqual(['data', 'terms'].map((what) => ({ what, version: TERMS, given: true })));
       }
       await leave(a, b);
     });
@@ -644,7 +646,7 @@ describe.each(stores)('accounts in %s', (_, makeStore) => {
 
     test('a page of one’s own: only with consent, at an address that can be changed', async () => {
       await restart();
-      const a = await join('p1', { ...YES, show: true });
+      const a = await join('p1', YES);
       await store.prove(a.id, () => ({ cabinet: settle(byId('cabinet'), undefined, { do: 'drive', id: 'cabinet', trace: [] }, { drive: { won: true, used: ['light'], peak: 9, t: 40 } }) }));
       const page = async (id: string, by = browser()) => by('GET', `/api/player?id=${encodeURIComponent(id)}`);
       const seen = (await page(a.handle)).data;
@@ -663,8 +665,7 @@ describe.each(stores)('accounts in %s', (_, makeStore) => {
 
     test('missions of players: driven by the author, checked, and on the list only after a human', async () => {
       await restart();
-      const [a, b, c, d, mod] = [await join('m1', { ...YES, show: true }), await join('m2'), await join('m3'), await join('m4'), await join('m5')];
-      await store.link(mod.id, { id: '77', login: 'mod' });
+      const [a, b, c, d] = [await join('m1', YES), await join('m2'), await join('m3'), await join('m4')];
       const hack = (g: Game) => {
         for (const code of g.mission.hints.flatMap((x) => x.en.split(CODE).filter((_, i) => i % 2 && RUNNABLE.test(_)))) run(g, code.startsWith('http:') ? `curl "${code}"` : code);
       };
@@ -689,16 +690,13 @@ describe.each(stores)('accounts in %s', (_, makeStore) => {
       expect((await guest(a, trace)).status).toBe(200);
       expect((await look(a.go)).wins).toBe(1);
 
-      // Nobody but the author and a moderator decides anything.
+      // Nobody but the author and the admin decides anything.
       for (const path of ['ask', 'remove']) expect((await b.go('POST', `/api/level/${path}`, { id: made.slug, on: true })).status).toBe(404);
-      expect((await b.go('POST', '/api/level/judge', { id: made.slug, state: 'open' })).status).toBe(404);
-      expect((await a.go('POST', '/api/level/judge', { id: made.slug, state: 'open' })).status).toBe(404);
       expect((await a.go('POST', '/api/level/ask', { id: made.slug, on: true })).data.state).toBe('asked');
       expect((await list()).open.some((l: { slug: string }) => l.slug === made.slug)).toBe(false);
-      expect((await list(mod.go)).waiting.map((l: { slug: string }) => l.slug)).toContain(made.slug);
-      expect((await list(b.go)).waiting).toBeUndefined();
+      expect((await store.levels('waiting')).map((l) => l.slug)).toContain(made.slug);
 
-      // Three complaints of three people take it down, and a moderator can put it up again.
+      // Three complaints of three people take it down, and the admin can put it up again.
       const complain = (p: typeof a, why = 'rude') => p.go('POST', '/api/level/report', { id: made.slug, why });
       expect((await complain(a)).data.error).toBe('own');
       expect((await complain(b, 'x')).data.error).toBe('why');
@@ -709,14 +707,129 @@ describe.each(stores)('accounts in %s', (_, makeStore) => {
       expect((await look(browser())).error).toBe('gone');
       expect((await look(a.go)).state).toBe('hidden');
       expect((await a.go('POST', '/api/level/ask', { id: made.slug, on: true })).data.error).toBe('hidden');
-      expect((await mod.go('POST', '/api/level/judge', { id: made.slug, state: 'open' })).data.state).toBe('open');
+      await store.setLevelState(made.slug, 'open');
       const row = (await list()).open.find((l: { slug: string }) => l.slug === made.slug);
       expect(row).toMatchObject({ author: a.name, handle: a.handle, mine: false });
       expect(JSON.stringify(row)).not.toContain('userId');
       // The author goes, and the mission with them.
       await leave(a);
       expect((await look(browser())).error).toBe('gone');
-      await leave(b, c, d, mod);
+      await leave(b, c, d);
+    });
+  });
+
+  describe('the admin', () => {
+    const number = `77${Date.now()}`;
+    const PASS = 'a password of the boss';
+    const sign = async (name: string) => {
+      const go = browser();
+      const { user } = (await go('POST', '/api/register', { name, password: PASS })).data;
+      return { go, name, id: (await store.byKey(name.toLowerCase()))!.id, handle: user.handle as string };
+    };
+    const nowhere = { status: 404, data: { error: 'page' } };
+    const paths = ['/admin', '/admin/panel.js', '/admin/panel.css'];
+    const from = () => ({ origin: base });
+
+    test('only one account can be it, and only with both the name and the number', async () => {
+      await restart();
+      const name = `boss_${unique}`;
+      const key = name.toLowerCase();
+      const [thief, boss] = [await sign(`thief_${unique}`), await sign(name)];
+      // The name alone, the number alone: nothing.
+      await store.appoint(key, number);
+      await store.link(thief.id, { id: number, login: 'x' });
+      await store.appoint(key, number);
+      expect([(await store.byId(boss.id))!.admin, (await store.byId(thief.id))!.admin]).toEqual([false, false]);
+      await store.link(thief.id, null);
+      await store.link(boss.id, { id: number, login: 'x' });
+      await store.appoint(key, number);
+      expect((await store.byId(boss.id))!.admin).toBe(true);
+      // There is no second one, whatever happens to the name afterwards.
+      await boss.go('POST', '/api/rename', { name: `away_${unique}` });
+      await store.link(boss.id, null);
+      await thief.go('POST', '/api/rename', { name });
+      await store.link(thief.id, { id: number, login: 'x' });
+      await store.appoint(key, number);
+      expect([(await store.byId(boss.id))!.admin, (await store.byId(thief.id))!.admin]).toEqual([true, false]);
+      // Nor does a request make one.
+      for (const [path, body] of [['rename', { name: `t2_${unique}`, admin: true }], ['accept', { accept: { ...YES, admin: true }, admin: true }], ['listed', { on: true, admin: true }]] as const) await thief.go('POST', `/api/${path}`, body);
+      await browser()('POST', '/api/register', { name: `t3_${unique}`, password: PASS, admin: true, user: { admin: true } });
+      expect((await store.byId(thief.id))!.admin).toBe(false);
+      expect((await store.byKey(`t3_${unique}`))!.admin).toBe(false);
+      expect((await boss.go('GET', '/api/me')).data.user.admin).toBe(true);
+      expect((await thief.go('GET', '/api/me')).data.user.admin).toBeUndefined();
+
+      // For everybody else the panel does not exist, down to the last byte of the answer.
+      for (const go of [browser(), thief.go]) {
+        for (const path of paths) expect(await go('GET', path), path).toMatchObject(nowhere);
+        expect(await go('GET', '/no-such-page')).toMatchObject(nowhere);
+        const none = await go('POST', '/no-such-page', {}, from());
+        for (const path of ['open', 'do', 'close']) {
+          const { status, data, set } = await go('POST', `/admin/${path}`, { password: PASS, act: 'players' }, from());
+          expect({ status, data, set }, path).toEqual({ status: none.status, data: none.data, set: null });
+        }
+      }
+      for (const path of ['level/judge', 'admin', 'admin/do', 'players', 'journal']) expect((await boss.go('POST', `/api/${path}`, {})).data).toEqual({ error: 'route' });
+
+      // The admin sees the page, but it does nothing before the password.
+      expect((await boss.go('GET', '/admin')).data).toBe('the panel');
+      const act = (act: string, rest = {}, headers: Record<string, string> = from()) => boss.go('POST', '/admin/do', { act, ...rest }, headers);
+      expect((await act('players')).data).toEqual({ error: 'locked' });
+      expect((await boss.go('POST', '/admin/open', { password: 'guess' }, from())).data).toEqual({ error: 'wrong' });
+      const opened = await boss.go('POST', '/admin/open', { password: PASS }, from());
+      expect(opened.status).toBe(200);
+      expect(opened.set).toMatch(/HttpOnly; SameSite=Strict/);
+      const list = (await act('players', { find: `T2_${unique}` })).data.players;
+      expect(list).toEqual([expect.objectContaining({ id: thief.id, admin: false, lamps: 0 })]);
+      expect(JSON.stringify(list)).not.toMatch(/pass|recovery|scrypt/);
+      expect((await act('overview')).data.players).toBeGreaterThan(1);
+
+      // Not from a foreign page, nor from one that does not say.
+      const none = await browser()('POST', '/no-such-page', {});
+      for (const headers of [{}, { origin: 'https://evil.example' }, { origin: base, 'sec-fetch-site': 'cross-site' }, { origin: 'null' }]) expect(await act('players', {}, headers as Record<string, string>)).toMatchObject({ status: none.status, data: none.data });
+      for (const bad of ['constructor', '__proto__', 'toString', '', 7]) expect((await act(bad as string)).status).toBe(400);
+      for (const id of ["1' OR 1=1", '-1', '999999999999', null, {}]) expect((await act('player', { id, what: 'block', on: true })).data).toEqual({ error: 'refused' });
+      // Not even by mistake against oneself.
+      for (const what of ['block', 'reset', 'mute', 'delete']) expect((await act('player', { id: boss.id, what, on: true, name: `away_${unique}` })).data).toEqual({ error: 'refused' });
+
+      // Blocked: out at once, no way back in, nowhere to be seen.
+      const page = () => browser()('GET', `/api/player?id=${thief.handle}`);
+      expect((await page()).status).toBe(200);
+      expect((await act('player', { id: thief.id, what: 'mute', on: true })).status).toBe(200);
+      expect((await page()).status).toBe(404);
+      expect((await thief.go('POST', '/api/listed', { on: true })).data.error).toBe('muted');
+      await act('player', { id: thief.id, what: 'mute', on: false });
+      await act('player', { id: thief.id, what: 'block', on: true });
+      expect((await thief.go('GET', '/api/me')).data.user).toBeNull();
+      expect((await page()).status).toBe(404);
+      const login = () => thief.go('POST', '/api/login', { name: `t2_${unique}`, password: PASS });
+      expect((await login()).data.error).toBe('blocked');
+      expect((await thief.go('GET', '/api/me')).data.user).toBeNull();
+      await act('player', { id: thief.id, what: 'block', on: false });
+      expect((await login()).status).toBe(200);
+      expect((await act('player', { id: thief.id, what: 'reset' })).status).toBe(200);
+      expect((await act('player', { id: thief.id, what: 'delete', name: 'x' })).status).toBe(400);
+      expect((await act('player', { id: thief.id, what: 'delete', name: `t2_${unique}` })).status).toBe(200);
+      expect(await store.byId(thief.id)).toBeNull();
+      const notes = (await act('journal')).data.journal.map((n: { what: string }) => n.what);
+      for (const what of ['wrong password', 'panel opened', 'player block on', 'player delete']) expect(notes).toContain(what);
+
+      // The key belongs to this session alone: taken elsewhere, or after signing out, it opens nothing.
+      const other = browser();
+      await other('POST', '/api/login', { name: `away_${unique}`, password: PASS });
+      const key2 = /^admin=([^;]*)/.exec(opened.set!)![1];
+      expect((await other('POST', '/admin/do', { act: 'players' }, from())).data).toEqual({ error: 'locked' });
+      expect((await fetch(`${base}/admin/do`, { method: 'POST', headers: { ...from(), 'content-type': 'application/json', cookie: `admin=${key2}` }, body: '{"act":"players"}' })).status).toBe(none.status);
+      expect((await act('players')).status).toBe(200);
+      await boss.go('POST', '/admin/close', {}, from());
+      expect((await act('players')).data).toEqual({ error: 'locked' });
+
+      // Guessing the password runs into a wall.
+      const tries = [];
+      for (let i = 0; i < 6; i++) tries.push((await boss.go('POST', '/admin/open', { password: `guess ${i}` }, from())).status);
+      expect(tries).toEqual([403, 403, 403, 403, 403, 429]);
+      expect((await boss.go('POST', '/admin/open', { password: PASS }, from())).status).toBe(429);
+      await store.remove(boss.id);
     });
   });
 

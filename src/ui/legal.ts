@@ -11,7 +11,7 @@ export const docLink = (id: DocId, text = t(docs[id].title)) => h('a', { href: `
 export const isDoc = (hash: string): DocId | null => DOCS.find((d) => hash === `#${d}`) ?? null;
 
 export function docView(id: DocId): HTMLElement {
-  const date = new Date(TERMS).toLocaleDateString(getLang() === 'ru' ? 'ru-RU' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const date = new Date(TERMS.slice(0, 10)).toLocaleDateString(getLang() === 'ru' ? 'ru-RU' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
   return h(
     'article',
     { class: 'doc' },
@@ -27,37 +27,30 @@ export interface Boxes {
   read(): Ticks | null;
 }
 
-/** Three ticks, none of them made in advance: that is what the law asks for. One key ticks them all. */
+/** Two ticks, neither made in advance: that is what the law asks for. */
 export function consentBoxes(): Boxes {
   const error = h('p', { class: 'error', role: 'alert' });
-  const box = (need: boolean, ...text: (Node | string)[]) => {
-    const input = h('input', { type: 'checkbox', required: need });
+  const box = (...text: (Node | string)[]) => {
+    const input = h('input', { type: 'checkbox', required: true });
     input.addEventListener('change', () => {
       if (input.checked) el.classList.remove('bad');
+      if (both.every((b) => b.input.checked)) error.textContent = '';
     });
     const el = h('label', { class: 'tick' }, input, h('span', {}, ...text));
     return { input, el };
   };
-  const terms = box(true, `${t(S.tickTerms)} `, docLink('terms', t(S.tickTermsDoc)), ` ${t(S.and)} `, docLink('privacy', t(S.tickPolicyDoc)));
-  const data = box(true, `${t(S.tickData)} `, docLink('consent', t(S.tickDataDoc)));
-  const show = box(false, `${t(S.tickShow)} `, docLink('publish', t(S.tickShowDoc)));
-  const all = [terms, data, show];
-  const every = h('button', { type: 'button', class: 'mini' }, t(S.tickAll));
-  every.addEventListener('click', () => {
-    for (const b of all) {
-      b.input.checked = true;
-      b.el.classList.remove('bad');
-    }
-    error.textContent = '';
-  });
+  const both = [
+    box(`${t(S.tickTerms)} `, docLink('terms', t(S.tickTermsDoc)), ` ${t(S.and)} `, docLink('privacy', t(S.tickPolicyDoc))),
+    box(`${t(S.tickData)} `, docLink('consent', t(S.tickDataDoc))),
+  ];
   return {
-    el: h('fieldset', { class: 'ticks' }, h('legend', { class: 'spoken' }, t(S.docs)), terms.el, data.el, show.el, h('div', { class: 'tick-foot' }, every, h('small', {}, t(S.tickShowNote))), error),
+    el: h('fieldset', { class: 'ticks' }, h('legend', { class: 'spoken' }, t(S.docs)), ...both.map((b) => b.el), h('small', {}, t(S.nameSeen)), error),
     read() {
-      const missing = [terms, data].filter((b) => !b.input.checked);
+      const missing = both.filter((b) => !b.input.checked);
       for (const b of missing) b.el.classList.add('bad');
       error.textContent = missing.length ? t(S.errConsent) : '';
       missing[0]?.input.focus();
-      return missing.length ? null : { terms: true, data: true, show: show.input.checked };
+      return missing.length ? null : { terms: true, data: true };
     },
   };
 }

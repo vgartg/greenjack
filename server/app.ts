@@ -11,6 +11,7 @@ import { clean, lamps } from '../src/marks';
 import type { Mission } from '../src/missions/types';
 import { leastSeconds } from '../src/trace';
 import { isRudeName } from '../src/words';
+import { createAdmin, type Tools } from './admin';
 import { authorizeUrl, whoIs, type GithubApp, type GithubUser } from './github';
 import { Limit } from './limits';
 import { isObvious } from '../src/passwords';
@@ -26,8 +27,8 @@ export interface Options {
   github?: GithubApp;
   /** Repeats what players have done. */
   referee?: Referee;
-  /** GitHub numbers of those who look at missions of players before they go on the list. */
-  moderators?: string[];
+  /** The admin's page, which is given to nobody else. */
+  adminFiles?: Tools['files'];
   files?: (req: IncomingMessage, res: ServerResponse, path: string) => boolean;
 }
 
@@ -115,11 +116,11 @@ export function household(ip: string): string {
   return all.slice(0, 4).map((x) => parseInt(x, 16).toString(16)).join(':') + '::/64';
 }
 
-/** Both documents have to be accepted, each by a tick of its own. To be named is up to the player. */
+/** Both documents have to be accepted, each by a tick of its own. The agreement says that the name is seen by others. */
 function readAgreement(v: unknown): Agreement {
-  const { terms, data, show } = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+  const { terms, data } = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
   if (terms !== true || data !== true) throw new Refuse(400, 'consent');
-  return { terms: TERMS, listed: show === true };
+  return { terms: TERMS, listed: true };
 }
 
 async function readJson(req: IncomingMessage, most = MAX_BODY): Promise<Record<string, unknown>> {
@@ -140,7 +141,7 @@ async function readJson(req: IncomingMessage, most = MAX_BODY): Promise<Record<s
   throw new Refuse(400, 'json');
 }
 
-export function createApp({ store, production, github, files, referee = atHand, moderators = [] }: Options): Server {
+export function createApp({ store, production, github, files, adminFiles, referee = atHand }: Options): Server {
   const cookieName = production ? '__Host-session' : 'session';
   const oauthName = production ? '__Host-oauth' : 'oauth';
   const limits = {
@@ -157,6 +158,8 @@ export function createApp({ store, production, github, files, referee = atHand, 
     level: new Limit(10, 3600),
     report: new Limit(20, 3600),
     look: new Limit(120, 60),
+    adminTries: new Limit(5, 900),
+    adminCalls: new Limit(120, 60),
   };
   const allow = (limit: Limit, key: string) => {
     const wait = limit.hit(key);
@@ -182,12 +185,11 @@ export function createApp({ store, production, github, files, referee = atHand, 
   const tokenOf = (req: IncomingMessage) => readCookie(req, cookieName);
 
   async function enter(res: ServerResponse, user: User) {
+    if (user.blocked) throw new Refuse(403, 'blocked');
     const token = newToken();
     await store.openSession(sha256(token), user.id, DAYS);
     res.appendHeader('set-cookie', cookie(token, DAYS));
   }
-
-  const isModerator = (user: User) => !!user.githubId && moderators.includes(user.githubId);
 
   /** What the account page shows. Hashes and GitHub's number stay here. */
   const profile = async (user: User) => ({
@@ -200,7 +202,7 @@ export function createApp({ store, production, github, files, referee = atHand, 
     handle: user.handle,
     /** The documents have changed, or were not there yet: nothing more is stored until they are accepted. */
     asks: user.terms !== TERMS,
-    moderator: isModerator(user),
+    ...(user.admin && { admin: true }),
     proofs: recent(user.proofs),
     awards: user.awards,
   });
@@ -265,18 +267,17 @@ export function createApp({ store, production, github, files, referee = atHand, 
   const shown = (l: StoredLevel, user: User | null) => ({
     slug: l.slug,
     level: l.level,
-    state: l.userId === user?.id || (user && isModerator(user)) ? l.state : undefined,
+    state: l.userId === user?.id ? l.state : undefined,
     author: l.author,
     handle: l.handle,
     wins: l.wins,
     mine: l.userId === user?.id,
-    ...(user && isModerator(user) && { reports: l.reports }),
   });
 
   async function levelFor(req: IncomingMessage, v: unknown, user: User | null): Promise<StoredLevel> {
     allow(limits.look, address(req));
     const l = await store.level(readSlug(v));
-    if (!l || (l.state === 'hidden' && l.userId !== user?.id && !(user && isModerator(user)))) throw new Refuse(404, 'gone');
+    if (!l || (l.state === 'hidden' && l.userId !== user?.id)) throw new Refuse(404, 'gone');
     return l;
   }
 
@@ -378,7 +379,9 @@ export function createApp({ store, production, github, files, referee = atHand, 
     /** The documents are new, or the player is older than they are. */
     'POST /api/accept': async (req, res) => {
       const user = await need(req, res);
-      const agreed = readAgreement((await readJson(req)).accept);
+      const read = readAgreement((await readJson(req)).accept);
+      // Whoever has hidden the name stays hidden when the documents change.
+      const agreed = { ...read, listed: !user.muted && (user.terms ? user.listed : !isRudeName(user.name)) };
       await store.accept(user.id, agreed);
       return { user: await profile({ ...user, ...agreed }) };
     },
@@ -406,7 +409,7 @@ export function createApp({ store, production, github, files, referee = atHand, 
       const me = await viewer(req, res);
       const id = queryOf(req).get('id') ?? '';
       const user = SLUG.test(id) ? await store.byHandle(id) : null;
-      if (!user || (!user.listed && user.id !== me?.id)) throw new Refuse(404, 'gone');
+      if (!user || user.blocked || (!user.listed && user.id !== me?.id)) throw new Refuse(404, 'gone');
       const [{ days, sprint, guests, visits }, levels] = await Promise.all([store.career(user.id), store.levels({ by: user.id })]);
       return {
         name: user.name,
@@ -425,12 +428,12 @@ export function createApp({ store, production, github, files, referee = atHand, 
       const handle = await store.newHandle(user.id);
       return { user: await profile({ ...user, handle }) };
     },
-    /** The list, one's own, and for a moderator those that are waiting. */
+    /** The list and one's own. */
     'GET /api/levels': async (req, res) => {
       const user = await viewer(req, res);
-      const [open, mine, waiting] = await Promise.all([store.levels('open'), user ? store.levels({ by: user.id }) : [], user && isModerator(user) ? store.levels('waiting') : []]);
+      const [open, mine] = await Promise.all([store.levels('open'), user ? store.levels({ by: user.id }) : []]);
       const see = (list: StoredLevel[]) => list.map((l) => shown(l, user));
-      return { open: see(open), mine: see(mine), ...(user && isModerator(user) && { waiting: see(waiting) }) };
+      return { open: see(open), mine: see(mine) };
     },
     'GET /api/level': async (req, res) => {
       const user = await viewer(req, res);
@@ -475,7 +478,7 @@ export function createApp({ store, production, github, files, referee = atHand, 
     'POST /api/level/remove': async (req, res) => {
       const user = await need(req, res);
       const l = await levelFor(req, (await readJson(req)).id, user);
-      if (l.userId !== user.id && !isModerator(user)) throw new Refuse(404, 'gone');
+      if (l.userId !== user.id) throw new Refuse(404, 'gone');
       await store.removeLevel(l.slug);
       return {};
     },
@@ -487,20 +490,9 @@ export function createApp({ store, production, github, files, referee = atHand, 
       if (!WHY.includes(body.why as string)) throw new Refuse(400, 'why');
       if (l.userId === user.id) throw new Refuse(400, 'own');
       const n = await store.report(l.slug, user.id, body.why as string);
-      // Down until somebody has looked at it. What a moderator has approved stays up.
+      // Down until somebody has looked at it. What the admin has approved stays up.
       if (n >= COMPLAINTS && l.state !== 'open') await store.setLevelState(l.slug, 'hidden');
       return {};
-    },
-    'POST /api/level/judge': async (req, res) => {
-      const user = await need(req, res);
-      if (!isModerator(user)) throw new Refuse(404, 'route');
-      const body = await readJson(req);
-      const l = await levelFor(req, body.id, user);
-      if (!['open', 'link', 'hidden'].includes(body.state as string)) throw new Refuse(400, 'state');
-      const state = body.state as StoredLevel['state'];
-      await store.setLevelState(l.slug, state);
-      await store.clearReports(l.slug);
-      return shown({ ...l, state, reports: 0 }, user);
     },
     'POST /api/delete': async (req, res) => {
       const user = await need(req, res);
@@ -579,6 +571,7 @@ export function createApp({ store, production, github, files, referee = atHand, 
       const user = await need(req, res);
       const listed = (await readJson(req)).on === true;
       if (listed && user.terms !== TERMS) throw new Refuse(403, 'consent');
+      if (listed && user.muted) throw new Refuse(403, 'muted');
       if (listed && isRudeName(user.name)) throw new Refuse(400, 'rude');
       await store.setListed(user.id, listed, TERMS);
       return { user: await profile({ ...user, listed }) };
@@ -629,6 +622,24 @@ export function createApp({ store, production, github, files, referee = atHand, 
       return { user: await profile({ ...user, githubName: null }) };
     },
   };
+
+  const admin = createAdmin({
+    store,
+    files: adminFiles,
+    who: async (req) => {
+      const token = tokenOf(req);
+      const found = token ? await store.session(sha256(token)) : null;
+      return found && { user: found.user, session: sha256(token) };
+    },
+    readJson,
+    checkPassword: (user, password) => checkPassword(String(password ?? '').slice(0, 200), user.pass),
+    readCookie,
+    setCookie,
+    cookieName: production ? '__Host-admin' : 'admin',
+    tries: limits.adminTries,
+    calls: limits.adminCalls,
+    address,
+  });
 
   /** Comes back from GitHub: a visitor with an account, a new player, or a player who links the two. */
   async function fromGithub(req: IncomingMessage, res: ServerResponse): Promise<string> {
@@ -711,6 +722,7 @@ export function createApp({ store, production, github, files, referee = atHand, 
         const data = await routes[key](req, res);
         return data === SENT ? undefined : answer(200, data);
       }
+      if (await admin(req, res, path)) return;
       if (req.method !== 'GET' && req.method !== 'HEAD') throw new Refuse(405, 'method');
       if (files?.(req, res, path)) return;
       throw new Refuse(404, 'page');

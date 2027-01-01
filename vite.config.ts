@@ -1,4 +1,4 @@
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, type Plugin, type UserConfig } from 'vite';
 
 /** GitHub Pages cannot send headers, so the static copy carries its policy inside the page. */
 const policy: Plugin = {
@@ -17,7 +17,10 @@ const policy: Plugin = {
   ],
 };
 
-export default defineConfig(({ isSsrBuild }) => ({
+/** The admin's page is built apart from the game and next to the server, so it never gets to GitHub Pages or into `dist`. */
+const admin: UserConfig = { root: 'admin', base: '/admin/', publicDir: false, build: { outDir: '../build/admin', emptyOutDir: true, assetsDir: '.', modulePreload: false } };
+
+export default defineConfig(({ isSsrBuild, mode }) => (mode === 'admin' ? admin : {
   // Relative base, so the build works under /greenjack/ on GitHub Pages too.
   base: './',
   plugins: [policy],

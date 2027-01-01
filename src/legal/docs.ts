@@ -1,7 +1,7 @@
 import type { Text } from '../ui/i18n';
 
-export type DocId = 'terms' | 'privacy' | 'consent' | 'publish';
-export const DOCS: DocId[] = ['terms', 'privacy', 'consent', 'publish'];
+export type DocId = 'terms' | 'privacy' | 'consent';
+export const DOCS: DocId[] = ['terms', 'privacy', 'consent'];
 
 export interface Doc {
   title: Text;
@@ -40,6 +40,7 @@ export const docs: Record<DocId, Doc> = {
       [
         e('The account', 'Аккаунт'),
         e('You need to be at least 14. If you are younger, a parent has to make the account. Keep the password and the recovery code to yourself: without them nobody can give the account back to you.', 'Тебе должно быть не меньше 14 лет. Если меньше, аккаунт создаёт родитель. Береги пароль и код восстановления: без них вернуть аккаунт не сможет никто.'),
+        e('The name in the game and the results are seen by everybody: in the rating, in the table of the day, on your page and under missions on the list. That is a part of the game. You can hide them with one tick on the page of the account.', 'Имя в игре и результаты видны всем: в рейтинге, в таблице дня, на твоей странице и под миссиями из общего списка. Это часть игры. Скрыть их можно одной отметкой на странице аккаунта.'),
         e('The name must not insult anybody, advertise, or pass for another person.', 'Имя не должно оскорблять, рекламировать или выдавать тебя за другого человека.'),
       ],
       [
@@ -82,8 +83,8 @@ export const docs: Record<DocId, Doc> = {
       ],
       [
         e('What for and on what grounds', 'Зачем и на каком основании'),
-        e('To let you in, to keep your progress, to check results, and to show the rating. The grounds are your consent and the user agreement. Your name is shown to others only with a consent of its own.', 'Чтобы пускать тебя в аккаунт, хранить прогресс, проверять результаты и показывать рейтинг. Основания — твоё согласие и пользовательское соглашение. Имя видят другие только по отдельному согласию.'),
-        e('What is done with the data: it is collected, recorded, stored, changed, used, shown to others if you have agreed to that, and deleted, by computer.', 'Что делается с данными: сбор, запись, хранение, изменение, использование, показ другим при твоём согласии, удаление, с помощью компьютера.'),
+        e('To let you in, to keep your progress, to check results, and to show the rating. The grounds are your consent and the user agreement. The name in the game and the results are shown to all visitors until you hide them in the account.', 'Чтобы пускать тебя в аккаунт, хранить прогресс, проверять результаты и показывать рейтинг. Основания — твоё согласие и пользовательское соглашение. Имя в игре и результаты видят все посетители, пока ты не скроешь их в аккаунте.'),
+        e('What is done with the data: it is collected, recorded, stored, changed, used, shown to visitors of the site (the name in the game and the results), and deleted, by computer.', 'Что делается с данными: сбор, запись, хранение, изменение, использование, показ посетителям сайта (имя в игре и результаты), удаление, с помощью компьютера.'),
       ],
       [
         e('Where the servers are', 'Где стоят серверы'),
@@ -111,41 +112,15 @@ export const docs: Record<DocId, Doc> = {
         e(`By ticking the box I freely, by my own will and in my own interest, allow ${WHO.en} to process my personal data on ${SITE}.`, `Ставя отметку, я свободно, своей волей и в своём интересе разрешаю обработку моих персональных данных на ${SITE}. Данные обрабатывает ${WHO.ru}.`),
       ],
       [e('Which data', 'Какие данные'), e(`These: ${DATA.en}`, `Такие: ${DATA.ru}`)],
-      [e('What for', 'Для чего'), e('To keep the account, save the progress, check results and protect the account from break-ins.', 'Чтобы вести аккаунт, сохранять прогресс, проверять результаты и защищать аккаунт от взлома.')],
+      [e('What for', 'Для чего'), e('To keep the account, save the progress, check results, show the rating and protect the account from break-ins.', 'Чтобы вести аккаунт, сохранять прогресс, проверять результаты, показывать рейтинг и защищать аккаунт от взлома.')],
       [
         e('What is done', 'Что с ними делают'),
-        e('Collecting, recording, organising, storing, updating, using, handing over to those who keep the servers (Render and Neon, Frankfurt, Germany), blocking, deleting. By computer. I know that the servers are outside Russia.', 'Сбор, запись, систематизация, хранение, уточнение, использование, передача тем, кто содержит серверы (Render и Neon, Франкфурт, Германия), блокирование, удаление. С помощью компьютера. Мне известно, что серверы находятся за пределами России.'),
+        e('Collecting, recording, organising, storing, updating, using, showing the name in the game and the results to visitors of the site, handing over to those who keep the servers (Render and Neon, Frankfurt, Germany), blocking, deleting. By computer. I know that the servers are outside Russia.', 'Сбор, запись, систематизация, хранение, уточнение, использование, показ имени в игре и результатов посетителям сайта, передача тем, кто содержит серверы (Render и Neon, Франкфурт, Германия), блокирование, удаление. С помощью компьютера. Мне известно, что серверы находятся за пределами России.'),
       ],
       [
         e('Until when', 'До какого времени'),
         e('Until I delete the account or take the consent back. Deleting the account on its page does both at once. I can also write to the operator.', 'Пока я не удалю аккаунт или не отзову согласие. Удаление аккаунта на его странице означает и то и другое. Можно и написать оператору.'),
         CONTACT,
-      ],
-    ],
-  },
-  publish: {
-    title: e('Consent to show my data to everybody', 'Согласие на распространение персональных данных'),
-    parts: [
-      [
-        e('It is up to you', 'Это по желанию'),
-        e('This is a separate consent and the game works without it. Then the tables say “a player” instead of your name, and nobody can open your page.', 'Это отдельное согласие, игра работает и без него. Тогда в таблицах вместо имени написано «игрок», а твою страницу никто не откроет.'),
-      ],
-      [
-        e('I agree', 'Я согласен'),
-        e(`I, the player whose name is in this account, allow ${WHO.en} to show the data below to anybody at ${SITE}. I can be reached through the account.`, `Я, игрок, чьё имя указано в этом аккаунте, разрешаю показывать перечисленное ниже всем посетителям ${SITE}. Данные обрабатывает ${WHO.ru}. Связаться со мной можно через аккаунт.`),
-      ],
-      [
-        e('Which data', 'Какие данные'),
-        e('General data: the name in the game. Together with it: lamps and rank, results of shifts of the day, awards with their dates, the month the account was made, missions on the public list. No special or biometric data.', 'Общие данные: имя в игре. Вместе с ним: лампы и звание, результаты смен дня, достижения с датами, месяц создания аккаунта, миссии из общего списка. Специальных и биометрических данных нет.'),
-      ],
-      [e('What for', 'Для чего'), e('For the rating, the table of the day, the page of the player and the name under the missions I have made.', 'Для рейтинга, таблицы дня, страницы игрока и подписи под миссиями, которые я сделал.')],
-      [
-        e('Conditions', 'Условия'),
-        e('I set no further bans or conditions. The data may be read on the site by anybody.', 'Дополнительных запретов и условий не устанавливаю. Читать эти данные на сайте может кто угодно.'),
-      ],
-      [
-        e('Until when', 'До какого времени'),
-        e('Until I take it back: one tick on the page of the account, and the name and the page are hidden at once.', 'Пока я не отзову согласие: одна отметка на странице аккаунта, и имя и страница сразу скрываются.'),
       ],
     ],
   },
