@@ -31,7 +31,6 @@ const WORDS: Record<string, string> = {
 class Failed extends Error {
   constructor(
     readonly code: string,
-    readonly wait = 0,
   ) {
     super(code);
   }
@@ -45,7 +44,7 @@ async function call<T>(path: string, body: object = {}): Promise<T> {
     throw new Failed('net');
   }
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Failed(data.error ?? 'net', data.wait);
+  if (!r.ok) throw new Failed(data.error ?? 'net');
   return data;
 }
 
@@ -56,28 +55,8 @@ let tab: Tab = 'overview';
 let find = '';
 let all = false;
 
-function locked(text = '') {
-  const pass = h('input', { type: 'password', autocomplete: 'current-password', required: true, 'aria-label': 'Пароль' });
-  const go = h('button', { type: 'submit', class: 'key main' }, 'Открыть');
-  const form = h('form', { class: 'lock' }, h('h1', {}, 'Админка'), h('p', {}, 'Введи пароль от аккаунта ещё раз. Через 15 минут без дела админка закроется сама.'), pass, go, error);
-  error.textContent = text;
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    go.disabled = true;
-    error.textContent = '';
-    try {
-      await call('open', { password: pass.value });
-      void show('overview');
-    } catch (e) {
-      const { code, wait } = e as Failed;
-      error.textContent = code === 'wrong' ? 'Пароль не подошёл.' : code === 'wait' ? `Слишком много попыток. Подожди ${Math.ceil(wait / 60)} мин.` : 'Сервер не отвечает, или ты вышел из аккаунта. Войди в игре и обнови страницу.';
-      go.disabled = false;
-      pass.select();
-    }
-  });
-  root.replaceChildren(form);
-  pass.focus();
-}
+/** Once closed, the panel is not there for anybody. It is opened from the account in the game. */
+const leave = () => location.replace('/');
 
 /** Runs something and draws the page again. */
 async function run(what: () => Promise<unknown>) {
@@ -91,7 +70,7 @@ async function run(what: () => Promise<unknown>) {
 
 function fail(e: unknown) {
   const { code } = e as Failed;
-  if (code === 'locked') return locked('Админка закрылась. Введи пароль ещё раз.');
+  if (code === 'method') return leave();
   error.textContent = code === 'refused' ? 'Сервер отказал: этого уже нет или так нельзя.' : 'Не получилось. Обнови страницу.';
 }
 
@@ -236,12 +215,12 @@ async function show(next: Tab) {
       {},
       h('h1', {}, 'Greenjack: админка'),
       h('a', { class: 'mini', href: '/' }, 'в игру'),
-      h('button', { type: 'button', class: 'mini', onclick: () => void call('close').then(() => locked(), fail) }, 'закрыть админку'),
+      h('button', { type: 'button', class: 'mini', onclick: () => void call('close').then(leave, fail) }, 'закрыть админку'),
     ),
     h('nav', {}, ...(Object.keys(TABS) as Tab[]).map((x) => h('button', { type: 'button', 'aria-current': x === next ? 'page' : undefined, onclick: () => void show(x) }, TABS[x]))),
     h('main', {}, error, ...content),
   );
 }
 
-// Perhaps it is still open from before.
-act('overview').then(() => show('overview'), (e) => (e.code === 'locked' ? locked() : locked('Сервер не отвечает.')));
+root.append(error);
+void show('overview');

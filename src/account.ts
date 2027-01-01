@@ -33,8 +33,8 @@ export interface Profile {
   handle: string;
   /** The documents have to be accepted before anything more is stored. */
   asks: boolean;
-  /** Only in the profile of the admin: shows the way to the panel, and opens nothing. */
-  admin?: true;
+  /** Only in the profile of the admin: the address of the panel, which opens nothing without the password. */
+  admin?: string;
   /** What the server has seen with its own eyes: the rating and the awards come from this alone. */
   proofs: Proofs;
   /** When each award was given, in seconds since 1970. */
@@ -449,6 +449,20 @@ export class Account {
 
   async closeOthers() {
     this.learn((await api('POST', 'others', {})).user!);
+  }
+
+  /** Asks for the password again and goes to the panel. */
+  async openPanel(password: string) {
+    const at = this.me!.admin!;
+    let res: Response;
+    try {
+      res = await fetch(`${at}/open`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password }) });
+    } catch {
+      throw new ApiError('offline');
+    }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new ApiError(data.error ?? 'server', data.wait);
+    location.assign(at);
   }
 
   /** The password, or the name if there is no password. */

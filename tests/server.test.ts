@@ -756,7 +756,7 @@ describe.each(stores)('accounts in %s', (_, makeStore) => {
       await browser()('POST', '/api/register', { name: `t3_${unique}`, password: PASS, admin: true, user: { admin: true } });
       expect((await store.byId(thief.id))!.admin).toBe(false);
       expect((await store.byKey(`t3_${unique}`))!.admin).toBe(false);
-      expect((await boss.go('GET', '/api/me')).data.user.admin).toBe(true);
+      expect((await boss.go('GET', '/api/me')).data.user.admin).toBe('/admin');
       expect((await thief.go('GET', '/api/me')).data.user.admin).toBeUndefined();
 
       // For everybody else the panel does not exist, down to the last byte of the answer.
@@ -771,14 +771,26 @@ describe.each(stores)('accounts in %s', (_, makeStore) => {
       }
       for (const path of ['level/judge', 'admin', 'admin/do', 'players', 'journal']) expect((await boss.go('POST', `/api/${path}`, {})).data).toEqual({ error: 'route' });
 
-      // The admin sees the page, but it does nothing before the password.
-      expect((await boss.go('GET', '/admin')).data).toBe('the panel');
+      // Even the admin finds nothing there before the password.
+      const typed = { accept: 'text/html,*/*' };
+      const closed = async (go = boss.go) => {
+        const none = await go('GET', '/no-such-page', undefined, typed);
+        expect(none).toMatchObject({ status: 302, to: '/' });
+        for (const path of paths) {
+          expect(await go('GET', path), path).toMatchObject(nowhere);
+          expect(await go('GET', path, undefined, typed), path).toEqual(none);
+        }
+        const post = await go('POST', '/no-such-page', {}, from());
+        for (const path of ['do', 'close']) expect(await go('POST', `/admin/${path}`, { act: 'players' }, from()), path).toEqual(post);
+      };
+      for (const go of [browser(), thief.go, boss.go]) await closed(go);
       const act = (act: string, rest = {}, headers: Record<string, string> = from()) => boss.go('POST', '/admin/do', { act, ...rest }, headers);
-      expect((await act('players')).data).toEqual({ error: 'locked' });
       expect((await boss.go('POST', '/admin/open', { password: 'guess' }, from())).data).toEqual({ error: 'wrong' });
+      await closed();
       const opened = await boss.go('POST', '/admin/open', { password: PASS }, from());
       expect(opened.status).toBe(200);
       expect(opened.set).toMatch(/HttpOnly; SameSite=Strict/);
+      expect((await boss.go('GET', '/admin')).data).toBe('the panel');
       const list = (await act('players', { find: `T2_${unique}` })).data.players;
       expect(list).toEqual([expect.objectContaining({ id: thief.id, admin: false, lamps: 0 })]);
       expect(JSON.stringify(list)).not.toMatch(/pass|recovery|scrypt/);
@@ -816,13 +828,18 @@ describe.each(stores)('accounts in %s', (_, makeStore) => {
 
       // The key belongs to this session alone: taken elsewhere, or after signing out, it opens nothing.
       const other = browser();
-      await other('POST', '/api/login', { name: `away_${unique}`, password: PASS });
+      const again = await other('POST', '/api/login', { name: `away_${unique}`, password: PASS });
       const key2 = /^admin=([^;]*)/.exec(opened.set!)![1];
-      expect((await other('POST', '/admin/do', { act: 'players' }, from())).data).toEqual({ error: 'locked' });
+      await closed(other);
+      // Both are the admin's: the session of one browser and the key of another.
+      const mixed = { ...from(), cookie: `${/^session=[^;]*/.exec(again.set!)![0]}; admin=${key2}` };
+      expect((await other('GET', '/api/me', undefined, mixed)).data.user.admin).toBe('/admin');
+      expect((await other('GET', '/admin', undefined, mixed)).status).toBe(404);
+      expect((await other('POST', '/admin/do', { act: 'players' }, mixed)).status).toBe(none.status);
       expect((await fetch(`${base}/admin/do`, { method: 'POST', headers: { ...from(), 'content-type': 'application/json', cookie: `admin=${key2}` }, body: '{"act":"players"}' })).status).toBe(none.status);
       expect((await act('players')).status).toBe(200);
       await boss.go('POST', '/admin/close', {}, from());
-      expect((await act('players')).data).toEqual({ error: 'locked' });
+      await closed();
 
       // Guessing the password runs into a wall.
       const tries = [];

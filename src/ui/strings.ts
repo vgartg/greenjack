@@ -420,6 +420,8 @@ export const S = s({
   errBlocked: { en: 'This account has been closed for breaking the agreement.', ru: 'Аккаунт закрыт за нарушение соглашения.' },
   errMuted: { en: 'The name has been hidden by the admin. Write to the author of the game.', ru: 'Имя скрыто администратором. Напиши автору игры.' },
   adminPanel: { en: 'Admin panel', ru: 'Админка' },
+  adminNote: { en: 'Your password once more. The panel closes by itself after 15 quiet minutes.', ru: 'Введи пароль ещё раз. Через 15 минут без дела админка закроется сама.' },
+  adminOpen: { en: 'Open', ru: 'Открыть' },
   errRude: { en: 'Others will see this name. Please pick a decent one.', ru: 'Это имя увидят другие. Выбери приличное.' },
   errLate: { en: 'Too much time has passed. Sign in with GitHub once more.', ru: 'Прошло слишком много времени. Войди через GitHub ещё раз.' },
   asksTitle: { en: 'Documents', ru: 'Документы' },

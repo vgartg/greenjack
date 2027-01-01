@@ -26,8 +26,9 @@ export interface Tools {
 
 /**
  * The panel of the one admin. Returns false for everybody else, and then the server answers as it does
- * to any address that does not exist: same status, same body. Being signed in is not enough to do anything here,
- * the password is asked for once more, and the key for that lives in memory, bound to that one session.
+ * to any address that does not exist: same status, same body. Being signed in as the admin is not enough to see it either:
+ * the password is asked for once more in the window of the account, and the key for that lives in memory, bound to that one session.
+ * Until then the only thing that answers here is `POST /admin/open`, and only to that account.
  */
 export function createAdmin(t: Tools) {
   const { store } = t;
@@ -105,11 +106,13 @@ export function createAdmin(t: Tools) {
       res.end(JSON.stringify(data));
       return true;
     };
+    const opening = req.method === 'POST' && path === '/admin/open';
+    if (!opening && !isOpen(req, session)) return false;
     if (req.method === 'GET') return t.files?.(req, res, path === '/admin' ? '/' : path.slice(6)) ?? false;
     if (req.method !== 'POST' || !fromHere(req)) return false;
     const body = await t.readJson(req);
 
-    if (path === '/admin/open') {
+    if (opening) {
       const wait = t.tries.hit(user.id);
       if (wait) return answer(429, { error: 'wait', wait });
       if (!(await t.checkPassword(user, body.password))) {
@@ -126,7 +129,6 @@ export function createAdmin(t: Tools) {
       await store.note('panel opened', '', '');
       return answer(200, {});
     }
-    if (!isOpen(req, session)) return answer(403, { error: 'locked' });
     if (path === '/admin/close') {
       keys.clear();
       res.setHeader('set-cookie', t.setCookie(t.cookieName, '', 0));

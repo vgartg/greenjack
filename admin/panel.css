@@ -43,7 +43,7 @@ button {
   outline-offset: 2px;
 }
 
-:is(main, .lock) :focus-visible {
+main :focus-visible {
   outline-color: var(--link);
 }
 
@@ -84,24 +84,11 @@ nav button[aria-current] {
   color: var(--ink);
 }
 
-main,
-.lock {
+main {
   padding: 22px 26px 26px;
   border-radius: 0 5px 5px;
   background: var(--plate);
   color: var(--ink);
-}
-
-.lock {
-  display: grid;
-  gap: 14px;
-  max-width: 420px;
-  margin: 12vh auto 0;
-  border-top: 7px solid var(--orange);
-}
-
-.lock p {
-  margin: 0;
 }
 
 input {
@@ -120,11 +107,6 @@ input {
   background: var(--ink);
   color: var(--plate);
   font: 700 20px/1 var(--narrow);
-}
-
-.key.main {
-  background: var(--orange);
-  color: #1d1206;
 }
 
 .mini {

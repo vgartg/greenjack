@@ -12,7 +12,7 @@ import { consentBoxes, docLink, type Boxes } from './legal';
 import { ME } from './names';
 import { fill, S } from './strings';
 
-type Page = 'login' | 'register' | 'recover' | 'me' | 'name' | 'password' | 'newCode' | 'unlink' | 'delete' | 'asks' | 'join';
+type Page = 'login' | 'register' | 'recover' | 'me' | 'name' | 'password' | 'newCode' | 'unlink' | 'delete' | 'asks' | 'join' | 'panel';
 type Key = keyof typeof S;
 type Values = Record<string, string>;
 
@@ -121,6 +121,7 @@ export class SignDialog {
       delete: () => this.viewDelete(),
       asks: () => this.viewAsks(),
       join: () => this.viewJoin(),
+      panel: () => this.viewPanel(),
     };
     const titles: Record<Page, string> = {
       login: t(S.account),
@@ -133,6 +134,7 @@ export class SignDialog {
       unlink: t(S.unlink),
       delete: t(S.remove_),
       asks: t(S.asksTitle),
+      panel: t(S.adminPanel),
       join: t(S.account),
     };
     const notice = this.notice && h('p', { class: `notice${this.notice === 'ghLinked' ? ' good' : ''}`, role: 'status' }, t(S[this.notice]));
@@ -398,8 +400,7 @@ export class SignDialog {
       { class: 'me-page' },
       me.asks ? h('div', { class: 'notice' }, h('p', {}, t(S.asksNote)), h('button', { type: 'button', class: 'key', onclick: () => this.show('asks') }, t(S.asksTitle))) : h('p', { class: `sync ${account.sync}` }, t(S[account.sync])),
       h('a', { class: 'key to-page', href: ME, onclick: () => this.dialog.close() }, t(S.myPage)),
-      // The address answers "not found" to everybody else.
-      me.admin ? h('a', { class: 'key to-page', href: '/admin' }, t(S.adminPanel)) : null,
+      me.admin ? h('button', { type: 'button', class: 'key to-page', onclick: () => this.show('panel') }, t(S.adminPanel)) : null,
       h(
         'div',
         { class: 'record' },
@@ -497,6 +498,10 @@ export class SignDialog {
       }),
       this.back(),
     );
+  }
+
+  private viewPanel() {
+    return h('div', {}, h('p', {}, t(S.adminNote)), this.form([this.oldPassword()], t(S.adminOpen), (v) => this.account.openPanel(v.old)), this.back());
   }
 
   private viewDelete() {

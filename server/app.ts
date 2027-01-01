@@ -202,7 +202,8 @@ export function createApp({ store, production, github, files, adminFiles, refere
     handle: user.handle,
     /** The documents have changed, or were not there yet: nothing more is stored until they are accepted. */
     asks: user.terms !== TERMS,
-    ...(user.admin && { admin: true }),
+    // Where the password is taken. The game itself does not know the address.
+    ...(user.admin && { admin: '/admin' }),
     proofs: recent(user.proofs),
     awards: user.awards,
   });
@@ -725,6 +726,11 @@ export function createApp({ store, production, github, files, adminFiles, refere
       if (await admin(req, res, path)) return;
       if (req.method !== 'GET' && req.method !== 'HEAD') throw new Refuse(405, 'method');
       if (files?.(req, res, path)) return;
+      // Whoever has typed a wrong address is taken to the game. The admin's panel, when closed, ends here too.
+      if (/\btext\/html\b/.test(req.headers.accept ?? '')) {
+        res.writeHead(302, { location: '/', 'cache-control': 'no-store', vary: 'accept' });
+        return res.end();
+      }
       throw new Refuse(404, 'page');
     } catch (e) {
       if (e instanceof Refuse) {

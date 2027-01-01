@@ -83,7 +83,7 @@ DATABASE_URL=postgres://user:password@localhost/greenjack npm start    # http://
 
 It creates its tables on the first start. If you run a copy of your own, rewrite the documents in `src/legal`, they name me as the operator, and put your own name and GitHub number into `OWNER` in `server/main.ts`.
 
-That account is the admin, the only one there can be. Its panel at `/admin` has the missions to check, the players and a journal. To everybody else that address answers like one that does not exist, the panel's code is not in the public build, and the admin has to give the password once more to open it. See `server/admin.ts`.
+That account is the admin, the only one there can be. Its panel at `/admin` has the missions to check, the players and a journal. It is opened from the window of the account, with the password once more. Until then the address answers like one that does not exist, to the admin as well, and the panel's code is not in the public build. See `server/admin.ts`.
 
 An account is a name and a password, there is no e-mail; a recovery code is shown once at sign-up. Passwords are stored as scrypt hashes.
 
