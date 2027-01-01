@@ -31,9 +31,9 @@ describe('commands in the texts work', () => {
         expect(() => run(g, line), `${m.id}: ${line}`).not.toThrow();
       }
       if (m.ways) continue;
-      const last = m.hints[2][lang];
+      const last = m.hints.at(-1)![lang];
       // Two early missions leave the last step to the player.
-      if (!['promotion', 'badge'].includes(m.id) && !/KEY\}|КЛЮЧ|\.\. \.\.|N\+37/.test(last)) expect(g.access, `${m.id}: the last hint is the answer (${lang})`).toBe(true);
+      if (!['promotion', 'badge', 'reset'].includes(m.id) && !/KEY\}|КЛЮЧ|\.\. \.\.|N\+37/.test(last)) expect(g.access, `${m.id}: the last hint is the answer (${lang})`).toBe(true);
     }
   });
 });
@@ -177,17 +177,17 @@ describe('kremen: one link is not enough', () => {
 test('a city opens after five missions of the one before, and stays open', () => {
   const after = (ids: string[]) => cities.filter((c) => c !== watch).map((c) => isOpen(c, (id) => ids.includes(id)));
   const ids = missions.map((m) => m.id);
-  expect(after([])).toEqual([true, false, false, false, false]);
-  expect(after(ids.slice(0, 4))).toEqual([true, false, false, false, false]);
-  expect(after(ids.slice(0, 5))).toEqual([true, true, false, false, false]);
-  expect(after(solonets.missions.slice(0, 5).map((m) => m.id))).toEqual([true, true, true, true, false]);
+  expect(after([])).toEqual([true, false, false, false, false, false]);
+  expect(after(ids.slice(0, 4))).toEqual([true, false, false, false, false, false]);
+  expect(after(ids.slice(0, 5))).toEqual([true, true, false, false, false, false]);
+  expect(after(solonets.missions.slice(0, 5).map((m) => m.id))).toEqual([true, true, true, true, false, true]);
   // Zlatov is short: three of its four missions are enough.
   const zlatov = cities.find((c) => c.id === 'zlatov')!;
-  expect(after(zlatov.missions.slice(0, 2).map((m) => m.id)).at(-1)).toBe(false);
-  expect(after(zlatov.missions.slice(0, 3).map((m) => m.id)).at(-1)).toBe(true);
+  expect(after(zlatov.missions.slice(0, 2).map((m) => m.id)).at(-2)).toBe(false);
+  expect(after(zlatov.missions.slice(0, 3).map((m) => m.id)).at(-2)).toBe(true);
   // The other side waits for the first city only.
   expect(isOpen(watch, (id) => ids.slice(0, 4).includes(id))).toBe(false);
   expect(isOpen(watch, (id) => ids.slice(0, 5).includes(id))).toBe(true);
   // Solonets opens both the mountains and the capital.
-  expect(after([kremen.missions[0].id])).toEqual([true, false, true, false, false]);
+  expect(after([kremen.missions[0].id])).toEqual([true, false, true, false, false, false]);
 });

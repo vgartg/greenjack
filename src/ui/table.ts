@@ -2,6 +2,7 @@ import type { Account, Table } from '../account';
 import { dateOf, endOf, today } from '../daily/days';
 import { h } from './dom';
 import { getLang, t } from './i18n';
+import { nameOf } from './names';
 import { fill, S } from './strings';
 
 const two = (n: number) => String(n).padStart(2, '0');
@@ -39,13 +40,13 @@ export function tableView(account: Account, onSignIn: () => void): HTMLElement {
 function rows(table: Table): HTMLElement {
   if (!table.total) return h('p', {}, t(S.tableEmpty));
   const { me } = table;
-  const line = (place: number, name: string, seconds: number, hints: number, own: boolean) =>
+  const line = (place: number, name: Node | string, seconds: number, hints: number, own: boolean) =>
     h('li', { class: own ? 'me-row' : '' }, h('b', {}, String(place)), h('span', {}, name), h('small', {}, hintsText(hints)), h('time', {}, timeOf(seconds)));
   const far = me?.place && me.seconds !== null && !table.top.some((r) => r.me);
   return h(
     'ol',
     { class: 'rows' },
-    ...table.top.map((r, i) => line(i + 1, r.me ? `${r.name ?? t(S.nameless)} (${t(S.you)})` : (r.name ?? t(S.nameless)), r.seconds, r.hints, r.me)),
+    ...table.top.map((r, i) => line(i + 1, nameOf(r.name, r.handle, r.me), r.seconds, r.hints, r.me)),
     far ? line(me.place!, t(S.you), me.seconds!, me.hints, true) : null,
   );
 }

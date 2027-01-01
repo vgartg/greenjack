@@ -1,15 +1,22 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { isIPv6 } from 'node:net';
-import { missions } from '../src/cities';
-import { isRecent, today } from '../src/daily/days';
+import { given } from '../src/awards';
+import { missions, siteOf } from '../src/cities';
+import { dayOf, isRecent, today } from '../src/daily/days';
 import { shiftOf } from '../src/daily/shift';
-import { leastSeconds, opens } from '../src/daily/trace';
-import { clean } from '../src/marks';
+import { isSlow, readDeed, settle, type Deed, type Finding, type Proofs } from '../src/deeds';
+import { TERMS } from '../src/legal/version';
+import { isLevel, missionOf, readLevel, type Level } from '../src/levels';
+import { clean, lamps } from '../src/marks';
+import type { Mission } from '../src/missions/types';
+import { leastSeconds } from '../src/trace';
+import { isRudeName } from '../src/words';
 import { authorizeUrl, whoIs, type GithubApp, type GithubUser } from './github';
 import { Limit } from './limits';
 import { isObvious } from '../src/passwords';
-import { Busy, checkPassword, hashPassword, hashRecovery, newRecoveryCode, newToken, same, sha256 } from './secrets';
-import type { Store, User } from './store';
+import { atHand, type Referee } from './referee';
+import { Busy, checkPassword, hashPassword, hashRecovery, newHandle, newRecoveryCode, newToken, same, sha256 } from './secrets';
+import type { Agreement, Store, StoredLevel, User } from './store';
 
 export interface Options {
   store: Store;
@@ -17,12 +24,20 @@ export interface Options {
   production: boolean;
   /** Without it there is no way in through GitHub, and the page does not offer one. */
   github?: GithubApp;
+  /** Repeats what players have done. */
+  referee?: Referee;
+  /** GitHub numbers of those who look at missions of players before they go on the list. */
+  moderators?: string[];
   files?: (req: IncomingMessage, res: ServerResponse, path: string) => boolean;
 }
 
 const DAYS = 90;
 const MAX_BODY = 32 * 1024;
+/** A whole run with every turn of a light. */
+const MAX_RUN = 256 * 1024;
 const ids = new Set(missions.map((m) => m.id));
+/** Shifts of days long gone are not kept. */
+const recent = (proofs: Proofs): Proofs => Object.fromEntries(Object.entries(proofs).filter(([id]) => ids.has(id) || isRecent(id)));
 const marksFrom = (raw: unknown) => clean(raw, (id) => ids.has(id) || isRecent(id));
 
 const TOP = 10;
@@ -32,6 +47,14 @@ const RATED = 20;
 const HINT = 300;
 /** A shift begun before midnight may still be finished after it. */
 const LATE = 86400;
+/** Missions of one player. */
+const MADE = 12;
+/** So many different players have to complain before a mission goes down by itself. */
+const COMPLAINTS = 3;
+const WHY = ['rude', 'ad', 'person', 'broken', 'other'];
+const SLUG = /^[a-z0-9]{12}$/;
+/** Time to read the documents after coming back from GitHub. */
+const ARRIVAL = 15 * 60 * 1000;
 
 /** An answer that ends the request. The page translates the code. */
 class Refuse extends Error {
@@ -63,6 +86,8 @@ const NAME = /^[\p{L}\p{N}_.-]{3,24}$/u;
 function readName(v: unknown): string {
   const name = typeof v === 'string' ? v.trim().normalize('NFC') : '';
   if (!NAME.test(name)) throw new Refuse(400, 'name');
+  // Others will read it.
+  if (isRudeName(name)) throw new Refuse(400, 'rude');
   return name;
 }
 
@@ -90,13 +115,20 @@ export function household(ip: string): string {
   return all.slice(0, 4).map((x) => parseInt(x, 16).toString(16)).join(':') + '::/64';
 }
 
-async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
+/** Both documents have to be accepted, each by a tick of its own. To be named is up to the player. */
+function readAgreement(v: unknown): Agreement {
+  const { terms, data, show } = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+  if (terms !== true || data !== true) throw new Refuse(400, 'consent');
+  return { terms: TERMS, listed: show === true };
+}
+
+async function readJson(req: IncomingMessage, most = MAX_BODY): Promise<Record<string, unknown>> {
   if (!/^application\/json\b/i.test(req.headers['content-type'] ?? '')) throw new Refuse(415, 'type');
   const parts: Buffer[] = [];
   let size = 0;
   for await (const part of req) {
     size += part.length;
-    if (size > MAX_BODY) throw new Refuse(413, 'size');
+    if (size > most) throw new Refuse(413, 'size');
     parts.push(part);
   }
   try {
@@ -108,7 +140,7 @@ async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> 
   throw new Refuse(400, 'json');
 }
 
-export function createApp({ store, production, github, files }: Options): Server {
+export function createApp({ store, production, github, files, referee = atHand, moderators = [] }: Options): Server {
   const cookieName = production ? '__Host-session' : 'session';
   const oauthName = production ? '__Host-oauth' : 'oauth';
   const limits = {
@@ -119,6 +151,12 @@ export function createApp({ store, production, github, files }: Options): Server
     account: new Limit(8, 600),
     rename: new Limit(5, 3600),
     shift: new Limit(20, 600),
+    deed: new Limit(400, 600),
+    /** Each of these keeps the server busy for a while. */
+    run: new Limit(60, 600),
+    level: new Limit(10, 3600),
+    report: new Limit(20, 3600),
+    look: new Limit(120, 60),
   };
   const allow = (limit: Limit, key: string) => {
     const wait = limit.hit(key);
@@ -127,6 +165,9 @@ export function createApp({ store, production, github, files }: Options): Server
   // Cloudflare in front of Render always writes this header itself.
   const address = (req: IncomingMessage) =>
     household((production && String(req.headers['cf-connecting-ip'] ?? '')) || req.socket.remoteAddress || '');
+
+  /** Newcomers from GitHub who have not accepted the documents yet. In memory only. */
+  const arrivals = new Map<string, { who: GithubUser; until: number }>();
 
   const setCookie = (name: string, value: string, seconds: number) =>
     `${name}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${seconds}${production ? '; Secure' : ''}`;
@@ -146,6 +187,8 @@ export function createApp({ store, production, github, files }: Options): Server
     res.appendHeader('set-cookie', cookie(token, DAYS));
   }
 
+  const isModerator = (user: User) => !!user.githubId && moderators.includes(user.githubId);
+
   /** What the account page shows. Hashes and GitHub's number stay here. */
   const profile = async (user: User) => ({
     name: user.name,
@@ -154,6 +197,12 @@ export function createApp({ store, production, github, files }: Options): Server
     github: user.githubName,
     sessions: await store.countSessions(user.id),
     listed: user.listed,
+    handle: user.handle,
+    /** The documents have changed, or were not there yet: nothing more is stored until they are accepted. */
+    asks: user.terms !== TERMS,
+    moderator: isModerator(user),
+    proofs: recent(user.proofs),
+    awards: user.awards,
   });
 
   /** The player proves once more who is at the keyboard. */
@@ -171,6 +220,64 @@ export function createApp({ store, production, github, files }: Options): Server
       res.setHeader('set-cookie', cookie(token, DAYS));
     }
     return found.user;
+  }
+
+  /** A player who has accepted the documents as they are now. */
+  async function member(req: IncomingMessage, res: ServerResponse): Promise<User> {
+    const user = await need(req, res);
+    if (user.terms !== TERMS) throw new Refuse(403, 'consent');
+    return user;
+  }
+
+  /** The awards that are new, after something has been done. */
+  async function award(user: User, proofs: Proofs = user.proofs): Promise<string[]> {
+    const awards = given({ proofs, ...(await store.career(user.id)) }, user.awards, Math.floor(Date.now() / 1000));
+    const fresh = Object.keys(awards).filter((id) => !(id in user.awards));
+    if (fresh.length) await store.setAwards(user.id, awards);
+    return fresh;
+  }
+
+  /** A run that was driven by somebody is theirs: nobody else gets anything for it. */
+  async function ownRun(user: User, mission: string, trace: unknown) {
+    if (!(await store.claimRun(sha256(`${mission} ${JSON.stringify(trace)}`), user.id))) throw new Refuse(409, 'copied');
+  }
+
+  const lookInto = async (user: User, mission: Mission, deed: Deed, level?: Level): Promise<Finding> => {
+    allow(limits.run, user.id);
+    return referee({ id: level ? mission.level! : mission.id, ...(level && { level }), deed });
+  };
+
+  /** Plays a mission of a player over again. */
+  async function prove(user: User, slug: string, level: Level, trace: unknown) {
+    const mission = missionOf(level, slug);
+    if (!Array.isArray(trace) || !(await lookInto(user, mission, { do: 'drive', id: mission.id, trace }, level))) throw new Refuse(400, 'trace');
+    // A database may keep the parts in another order.
+    await ownRun(user, JSON.stringify(Object.entries(level).sort()), trace);
+  }
+
+  const readSlug = (v: unknown): string => {
+    if (typeof v !== 'string' || !SLUG.test(v)) throw new Refuse(404, 'gone');
+    return v;
+  };
+  const queryOf = (req: IncomingMessage) => new URL(req.url ?? '/', 'http://x').searchParams;
+
+  /** What others may know about a mission of a player. */
+  const shown = (l: StoredLevel, user: User | null) => ({
+    slug: l.slug,
+    level: l.level,
+    state: l.userId === user?.id || (user && isModerator(user)) ? l.state : undefined,
+    author: l.author,
+    handle: l.handle,
+    wins: l.wins,
+    mine: l.userId === user?.id,
+    ...(user && isModerator(user) && { reports: l.reports }),
+  });
+
+  async function levelFor(req: IncomingMessage, v: unknown, user: User | null): Promise<StoredLevel> {
+    allow(limits.look, address(req));
+    const l = await store.level(readSlug(v));
+    if (!l || (l.state === 'hidden' && l.userId !== user?.id && !(user && isModerator(user)))) throw new Refuse(404, 'gone');
+    return l;
   }
 
   /** The table of the day as one player sees it. Numbers of players stay here. */
@@ -220,9 +327,10 @@ export function createApp({ store, production, github, files }: Options): Server
       const body = await readJson(req);
       const name = readName(body.name);
       const password = readPassword(body.password, name);
+      const agreed = readAgreement(body.accept);
       allow(limits.join, address(req));
       const code = newRecoveryCode();
-      const user = await store.create(name, nameKey(name), await hashPassword(password), hashRecovery(code), marksFrom(body.marks));
+      const user = await store.create(name, nameKey(name), await hashPassword(password), hashRecovery(code), marksFrom(body.marks), agreed);
       if (!user) throw new Refuse(409, 'taken');
       await enter(res, user);
       return { user: await profile(user), marks: marksFrom(user.marks), recovery: code };
@@ -263,9 +371,136 @@ export function createApp({ store, production, github, files }: Options): Server
       return {};
     },
     'PUT /api/marks': async (req, res) => {
-      const user = await need(req, res);
+      const user = await member(req, res);
       const body = await readJson(req);
       return { marks: marksFrom(await store.addMarks(user.id, marksFrom(body.marks))) };
+    },
+    /** The documents are new, or the player is older than they are. */
+    'POST /api/accept': async (req, res) => {
+      const user = await need(req, res);
+      const agreed = readAgreement((await readJson(req)).accept);
+      await store.accept(user.id, agreed);
+      return { user: await profile({ ...user, ...agreed }) };
+    },
+    /** One thing the player has done. What it is worth is decided here and nowhere else. */
+    'POST /api/deed': async (req, res) => {
+      const user = await member(req, res);
+      allow(limits.deed, user.id);
+      const body = await readJson(req, MAX_RUN);
+      const find = (id: string) => missions.find((m) => m.id === id) ?? (isRecent(id) ? shiftOf(dayOf(id)!) : undefined);
+      const deed = readDeed(body.deed, find);
+      if (!deed) throw new Refuse(400, 'deed');
+      const mission = find(deed.id)!;
+      let finding: Finding = null;
+      if (isSlow(deed)) {
+        finding = await lookInto(user, mission, deed);
+        if (!finding) throw new Refuse(400, 'trace');
+        if (deed.do === 'drive') await ownRun(user, mission.id, deed.trace);
+      }
+      const proofs = await store.prove(user.id, (now) => ({ ...recent(now), [mission.id]: settle(mission, Object.hasOwn(now, mission.id) ? now[mission.id] : undefined, deed, finding) }));
+      return { proofs: recent(proofs), fresh: await award(user, proofs) };
+    },
+    /** Anybody may open it, if the player has agreed to that. A page that is closed looks like one that never was. */
+    'GET /api/player': async (req, res) => {
+      allow(limits.look, address(req));
+      const me = await viewer(req, res);
+      const id = queryOf(req).get('id') ?? '';
+      const user = SLUG.test(id) ? await store.byHandle(id) : null;
+      if (!user || (!user.listed && user.id !== me?.id)) throw new Refuse(404, 'gone');
+      const [{ days, sprint, guests, visits }, levels] = await Promise.all([store.career(user.id), store.levels({ by: user.id })]);
+      return {
+        name: user.name,
+        since: user.created.toISOString().slice(0, 7),
+        me: user.id === me?.id,
+        lamps: Object.fromEntries(missions.filter((m) => Object.hasOwn(user.proofs, m.id)).map((m) => [m.id, lamps(user.proofs[m.id], !!(m.fix || m.case))])),
+        awards: user.awards,
+        shifts: { count: days.length, days: days.slice(0, 60), sprint },
+        levels: levels.filter((l) => l.state === 'open').map((l) => shown(l, null)),
+        ...(user.id === me?.id && { guests, visits }),
+      };
+    },
+    'POST /api/handle': async (req, res) => {
+      const user = await member(req, res);
+      allow(limits.rename, user.id);
+      const handle = await store.newHandle(user.id);
+      return { user: await profile({ ...user, handle }) };
+    },
+    /** The list, one's own, and for a moderator those that are waiting. */
+    'GET /api/levels': async (req, res) => {
+      const user = await viewer(req, res);
+      const [open, mine, waiting] = await Promise.all([store.levels('open'), user ? store.levels({ by: user.id }) : [], user && isModerator(user) ? store.levels('waiting') : []]);
+      const see = (list: StoredLevel[]) => list.map((l) => shown(l, user));
+      return { open: see(open), mine: see(mine), ...(user && isModerator(user) && { waiting: see(waiting) }) };
+    },
+    'GET /api/level': async (req, res) => {
+      const user = await viewer(req, res);
+      return shown(await levelFor(req, queryOf(req).get('id'), user), user);
+    },
+    /** Only a mission its author has driven through can be shared. Its text and its parts are checked here again. */
+    'POST /api/level': async (req, res) => {
+      const user = await member(req, res);
+      const body = await readJson(req, MAX_RUN);
+      const level = readLevel(body.level);
+      if (!isLevel(level)) throw new Refuse(400, `level-${level.about}${level.why ? `-${level.why}` : ''}`);
+      allow(limits.level, user.id);
+      // The address is part of the mission, so the run was made before there was one.
+      await prove(user, 'draft', level, body.trace);
+      const slug = newHandle();
+      if (!(await store.addLevel(slug, user.id, level, MADE))) throw new Refuse(409, 'many');
+      return shown((await store.level(slug))!, user);
+    },
+    'POST /api/level/win': async (req, res) => {
+      const user = await member(req, res);
+      const body = await readJson(req, MAX_RUN);
+      const l = await levelFor(req, body.id, user);
+      // Nobody is a guest in their own town.
+      if (l.userId === user.id) return { fresh: [] };
+      await prove(user, l.slug, l.level, body.trace);
+      await store.addWin(l.slug, user.id);
+      const author = l.handle ? await store.byHandle(l.handle) : null;
+      if (author) await award(author);
+      return { fresh: await award(user) };
+    },
+    /** The author would like it on the list. From there on a human decides. */
+    'POST /api/level/ask': async (req, res) => {
+      const user = await member(req, res);
+      const body = await readJson(req);
+      const l = await levelFor(req, body.id, user);
+      if (l.userId !== user.id) throw new Refuse(404, 'gone');
+      if (l.state === 'hidden') throw new Refuse(409, 'hidden');
+      const state = body.on === true ? (l.state === 'open' ? 'open' : 'asked') : 'link';
+      await store.setLevelState(l.slug, state);
+      return shown({ ...l, state }, user);
+    },
+    'POST /api/level/remove': async (req, res) => {
+      const user = await need(req, res);
+      const l = await levelFor(req, (await readJson(req)).id, user);
+      if (l.userId !== user.id && !isModerator(user)) throw new Refuse(404, 'gone');
+      await store.removeLevel(l.slug);
+      return {};
+    },
+    'POST /api/level/report': async (req, res) => {
+      const user = await member(req, res);
+      allow(limits.report, user.id);
+      const body = await readJson(req);
+      const l = await levelFor(req, body.id, user);
+      if (!WHY.includes(body.why as string)) throw new Refuse(400, 'why');
+      if (l.userId === user.id) throw new Refuse(400, 'own');
+      const n = await store.report(l.slug, user.id, body.why as string);
+      // Down until somebody has looked at it. What a moderator has approved stays up.
+      if (n >= COMPLAINTS && l.state !== 'open') await store.setLevelState(l.slug, 'hidden');
+      return {};
+    },
+    'POST /api/level/judge': async (req, res) => {
+      const user = await need(req, res);
+      if (!isModerator(user)) throw new Refuse(404, 'route');
+      const body = await readJson(req);
+      const l = await levelFor(req, body.id, user);
+      if (!['open', 'link', 'hidden'].includes(body.state as string)) throw new Refuse(400, 'state');
+      const state = body.state as StoredLevel['state'];
+      await store.setLevelState(l.slug, state);
+      await store.clearReports(l.slug);
+      return shown({ ...l, state, reports: 0 }, user);
     },
     'POST /api/delete': async (req, res) => {
       const user = await need(req, res);
@@ -278,7 +513,7 @@ export function createApp({ store, production, github, files }: Options): Server
       return {};
     },
     'POST /api/rename': async (req, res) => {
-      const user = await need(req, res);
+      const user = await member(req, res);
       const body = await readJson(req);
       const name = readName(body.name);
       allow(limits.rename, user.id);
@@ -312,34 +547,40 @@ export function createApp({ store, production, github, files }: Options): Server
     'GET /api/rating': async (req, res) => ratingFor(await viewer(req, res)),
     'GET /api/daily': async (req, res) => tableFor(await viewer(req, res)),
     'POST /api/daily/start': async (req, res) => {
-      const user = await need(req, res);
+      const user = await member(req, res);
       allow(limits.shift, user.id);
       await store.startShift(today(), user.id);
       return tableFor(user);
     },
     'POST /api/daily/finish': async (req, res) => {
-      const user = await need(req, res);
+      const user = await member(req, res);
       allow(limits.shift, user.id);
-      const body = await readJson(req);
+      const body = await readJson(req, MAX_RUN);
       const day = Number(body.day);
-      const hints = Number(body.hints);
+      const told = Number(body.hints);
       if (day !== today() && day !== today() - 1) throw new Refuse(400, 'day');
-      if (!Number.isInteger(hints) || hints < 0 || hints > 9) throw new Refuse(400, 'hints');
+      if (!Number.isInteger(told) || told < 0 || told > 9) throw new Refuse(400, 'hints');
       const shift = await store.shift(day, user.id);
       if (!shift) throw new Refuse(409, 'start');
       const took = Math.floor((Date.now() - shift.started.getTime()) / 1000);
       if (shift.seconds === null && took <= LATE) {
-        // The requests are played again here: a result nobody has worked for does not count.
-        if (!opens(shiftOf(day), body.trace)) throw new Refuse(400, 'trace');
-        if (took < leastSeconds(shiftOf(day))) throw new Refuse(400, 'early');
+        const mission = shiftOf(day);
+        if (took < leastSeconds(mission, siteOf(mission))) throw new Refuse(400, 'early');
+        // The run is driven again here: a result nobody has worked for does not count.
+        if (!Array.isArray(body.trace) || !(await lookInto(user, mission, { do: 'drive', id: mission.id, trace: body.trace }))) throw new Refuse(400, 'trace');
+        await ownRun(user, mission.id, body.trace);
+        const hints = Math.max(told, Object.hasOwn(user.proofs, mission.id) ? user.proofs[mission.id].hints : 0);
         await store.endShift(day, user.id, took + hints * HINT, hints);
+        return { ...(await tableFor(user)), fresh: await award(user) };
       }
       return tableFor(user);
     },
     'POST /api/listed': async (req, res) => {
       const user = await need(req, res);
       const listed = (await readJson(req)).on === true;
-      await store.setListed(user.id, listed);
+      if (listed && user.terms !== TERMS) throw new Refuse(403, 'consent');
+      if (listed && isRudeName(user.name)) throw new Refuse(400, 'rude');
+      await store.setListed(user.id, listed, TERMS);
       return { user: await profile({ ...user, listed }) };
     },
     'POST /api/github/start': async (req, res) => {
@@ -365,6 +606,18 @@ export function createApp({ store, production, github, files }: Options): Server
       res.writeHead(303, { location: `/?github=${result}`, 'cache-control': 'no-store' });
       res.end();
       return SENT;
+    },
+    /** A newcomer from GitHub has read the documents. Until then nothing about them is stored. */
+    'POST /api/github/join': async (req, res) => {
+      const agreed = readAgreement((await readJson(req)).accept);
+      const key = readCookie(req, oauthName);
+      const arrival = arrivals.get(key);
+      if (!arrival || arrival.until < Date.now()) throw new Refuse(409, 'late');
+      const user = (await store.byGithub(arrival.who.id)) ?? (await joinFromGithub(req, arrival.who, agreed));
+      arrivals.delete(key);
+      res.appendHeader('set-cookie', setCookie(oauthName, '', 0));
+      await enter(res, user);
+      return { user: await profile(user), marks: marksFrom(user.marks) };
     },
     'POST /api/github/unlink': async (req, res) => {
       const user = await need(req, res);
@@ -400,18 +653,27 @@ export function createApp({ store, production, github, files }: Options): Server
       if (!found) return 'failed';
       return (await store.link(found.user.id, who)) ? 'linked' : 'taken';
     }
-    const user = (await store.byGithub(who.id)) ?? (await joinFromGithub(req, who));
-    await enter(res, user);
-    return 'ok';
+    const user = await store.byGithub(who.id);
+    if (user) {
+      await enter(res, user);
+      return 'ok';
+    }
+    // Somebody new: first the documents, then the account.
+    const now = Date.now();
+    for (const [k, a] of arrivals) if (a.until < now || arrivals.size > 500) arrivals.delete(k);
+    const key = `new.${newToken()}`;
+    arrivals.set(key, { who, until: now + ARRIVAL });
+    res.appendHeader('set-cookie', setCookie(oauthName, key, ARRIVAL / 1000));
+    return 'new';
   }
 
   /** A name that is taken belongs to somebody else, whoever that is on GitHub: the newcomer gets a number. */
-  async function joinFromGithub(req: IncomingMessage, who: GithubUser): Promise<User> {
+  async function joinFromGithub(req: IncomingMessage, who: GithubUser, agreed: Agreement): Promise<User> {
     allow(limits.join, address(req));
     const base = (who.login.length < 3 ? `${who.login}-gh` : who.login).slice(0, 19);
     for (const tail of ['', '-2', '-3', `-${who.id.slice(-4)}`, ...Array.from({ length: 5 }, () => `-${1000 + Math.floor(Math.random() * 9000)}`)]) {
       const name = base + tail;
-      const user = (await store.create(name, nameKey(name), '', '', {}, who)) ?? (await store.byGithub(who.id));
+      const user = (await store.create(name, nameKey(name), '', '', {}, isRudeName(name) ? { ...agreed, listed: false } : agreed, who)) ?? (await store.byGithub(who.id));
       if (user) return user;
     }
     throw new Refuse(409, 'taken');

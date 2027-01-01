@@ -1,0 +1,244 @@
+import { load, store } from '../storage';
+
+type Voice = { to: AudioNode; at: number };
+
+/**
+ * All of it is made on the spot from noise and a few oscillators, as a control room would sound: relays, a radio,
+ * a town behind the window. Off until the player asks for it.
+ */
+export class Sound {
+  on = load('sound') === 'on';
+  private ctx: AudioContext | null = null;
+  private out!: GainNode;
+  private noise!: AudioBuffer;
+  private town!: GainNode;
+  private siren!: { gain: GainNode; tone: BiquadFilterNode };
+  private last = new Map<string, number>();
+
+  constructor() {
+    // A browser plays nothing before the first key or click, even if the player wanted sound last time.
+    const wake = () => {
+      if (this.on) this.start();
+    };
+    addEventListener('pointerdown', wake);
+    addEventListener('keydown', wake);
+    document.addEventListener('visibilitychange', () => {
+      if (!this.ctx || !this.on) return;
+      void (document.hidden ? this.ctx.suspend() : this.ctx.resume());
+    });
+  }
+
+  toggle() {
+    this.on = !this.on;
+    store('sound', this.on ? 'on' : '');
+    if (this.on) {
+      this.start();
+      this.relay();
+    } else if (this.ctx) {
+      this.out.gain.setTargetAtTime(0, this.ctx.currentTime, 0.04);
+      window.setTimeout(() => !this.on && void this.ctx!.suspend(), 250);
+    }
+  }
+
+  private start() {
+    if (!this.ctx) this.build();
+    const ctx = this.ctx!;
+    if (ctx.state === 'suspended' && !document.hidden) void ctx.resume();
+    this.out.gain.setTargetAtTime(0.55, ctx.currentTime, 0.08);
+  }
+
+  private build() {
+    const ctx = (this.ctx = new AudioContext());
+    // Nothing may ever jump at the player.
+    const limit = ctx.createDynamicsCompressor();
+    limit.threshold.value = -20;
+    limit.ratio.value = 8;
+    this.out = ctx.createGain();
+    this.out.gain.value = 0;
+    this.out.connect(limit).connect(ctx.destination);
+
+    this.noise = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate);
+    const data = this.noise.getChannelData(0);
+    let brown = 0;
+    for (let i = 0; i < data.length; i++) {
+      // Between white and brown: soft without booming.
+      brown = (brown + 0.06 * (Math.random() * 2 - 1)) / 1.02;
+      data[i] = brown * 2.4 + (Math.random() * 2 - 1) * 0.08;
+    }
+
+    // The town: tyres far away, slowly coming and going.
+    this.town = ctx.createGain();
+    this.town.gain.value = 0;
+    const wash = this.play(this.noise, 0, true);
+    const dull = this.filter('lowpass', 420, 0.3);
+    const swell = ctx.createOscillator();
+    const depth = ctx.createGain();
+    swell.frequency.value = 0.07;
+    depth.gain.value = 120;
+    swell.connect(depth).connect(dull.frequency);
+    swell.start();
+    wash.connect(dull).connect(this.town).connect(this.out);
+
+    // One siren for all patrols, streets away: what is heard is how near they are.
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    const tone = this.filter('lowpass', 500, 0.5);
+    const horn = ctx.createOscillator();
+    const second = ctx.createOscillator();
+    const wail = ctx.createOscillator();
+    const range = ctx.createGain();
+    horn.type = second.type = 'triangle';
+    horn.frequency.value = 620;
+    second.frequency.value = 623;
+    wail.frequency.value = 0.28;
+    range.gain.value = 170;
+    wail.connect(range);
+    range.connect(horn.frequency);
+    range.connect(second.frequency);
+    horn.connect(tone);
+    second.connect(tone);
+    tone.connect(gain).connect(this.out);
+    for (const o of [horn, second, wail]) o.start();
+    this.siren = { gain, tone };
+  }
+
+  private filter(type: BiquadFilterType, hz: number, q = 0.7) {
+    const f = this.ctx!.createBiquadFilter();
+    f.type = type;
+    f.frequency.value = hz;
+    f.Q.value = q;
+    return f;
+  }
+
+  private play(buffer: AudioBuffer, at = 0, loop = false, seconds?: number) {
+    const s = this.ctx!.createBufferSource();
+    s.buffer = buffer;
+    s.loop = loop;
+    s.start(at || this.ctx!.currentTime, Math.random() * 2, seconds);
+    return s;
+  }
+
+  /** A gain that rises and falls once. */
+  private swell({ to, at }: Voice, peak: number, attack: number, fall: number) {
+    const g = this.ctx!.createGain();
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(peak, at + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + attack + fall);
+    g.connect(to);
+    return g;
+  }
+
+  private tone(hz: number, v: Voice, peak: number, attack: number, fall: number, type: OscillatorType = 'sine', end = hz) {
+    const o = this.ctx!.createOscillator();
+    o.type = type;
+    o.frequency.setValueAtTime(hz, v.at);
+    if (end !== hz) o.frequency.exponentialRampToValueAtTime(end, v.at + attack + fall);
+    o.connect(this.swell(v, peak, attack, fall));
+    o.start(v.at);
+    o.stop(v.at + attack + fall + 0.05);
+  }
+
+  private hiss(hz: number, q: number, v: Voice, peak: number, attack: number, fall: number, type: BiquadFilterType = 'bandpass') {
+    const f = this.filter(type, hz, q);
+    this.play(this.noise, v.at, false, attack + fall + 0.05).connect(f).connect(this.swell(v, peak, attack, fall));
+  }
+
+  /** Null while there is nothing to play or the same has just been played. */
+  private voice(name: string, rest = 0.05, delay = 0): Voice | null {
+    const { ctx } = this;
+    if (!this.on || !ctx || ctx.state !== 'running') return null;
+    const now = ctx.currentTime;
+    if (now - (this.last.get(name) ?? -9) < rest) return null;
+    this.last.set(name, now);
+    return { to: this.out, at: now + 0.005 + delay };
+  }
+
+  /** A light obeys: a contactor in a grey cabinet, closing and settling. */
+  relay() {
+    const v = this.voice('relay');
+    if (!v) return;
+    const pitch = 0.94 + Math.random() * 0.12;
+    for (const [delay, loud] of [[0, 1], [0.034, 0.45]]) {
+      const w = { to: v.to, at: v.at + delay };
+      this.hiss(2300 * pitch, 2.5, w, 1.5 * loud, 0.001, 0.022);
+      this.tone(190 * pitch, w, 0.3 * loud, 0.001, 0.045, 'sine', 90);
+    }
+  }
+
+  /** Something obeys for the first time: a radio opens, two low pips, and it closes. */
+  access() {
+    const v = this.voice('access', 0.4);
+    if (!v) return;
+    this.hiss(1700, 0.9, v, 0.7, 0.008, 0.11);
+    this.tone(587, { ...v, at: v.at + 0.13 }, 0.1, 0.008, 0.1);
+    this.tone(880, { ...v, at: v.at + 0.25 }, 0.1, 0.008, 0.18);
+    this.hiss(1500, 0.9, { ...v, at: v.at + 0.46 }, 0.45, 0.004, 0.06);
+  }
+
+  /** The car pulls away. */
+  leave() {
+    const v = this.voice('leave', 0.5);
+    if (!v) return;
+    this.hiss(260, 0.8, v, 1.1, 0.25, 0.9, 'lowpass');
+    this.tone(58, v, 0.16, 0.2, 0.9, 'triangle', 96);
+  }
+
+  /** Home: three quiet bells, one after another. */
+  home() {
+    const v = this.voice('home', 0.5);
+    if (!v) return;
+    [392, 493.88, 587.33].forEach((hz, i) => this.bell(hz, { ...v, at: v.at + i * 0.13 }, 0.15));
+  }
+
+  private bell(hz: number, v: Voice, peak: number) {
+    this.tone(hz, v, peak, 0.006, 1.5);
+    this.tone(hz * 2.01, v, peak * 0.28, 0.004, 0.7);
+    this.tone(hz * 3.9, v, peak * 0.1, 0.002, 0.22);
+  }
+
+  /** It did not work out: tyres, and a door shut. No trumpet. */
+  fail() {
+    const v = this.voice('fail', 0.5);
+    if (!v) return;
+    this.hiss(900, 3, v, 0.6, 0.03, 0.22);
+    this.tone(105, { ...v, at: v.at + 0.2 }, 0.34, 0.003, 0.22, 'sine', 52);
+  }
+
+  /** A wrong answer, a key that does nothing yet. */
+  no() {
+    const v = this.voice('no', 0.12);
+    if (v) this.tone(150, v, 0.2, 0.003, 0.09, 'sine', 100);
+  }
+
+  /** The bell of a bridge before it goes up. */
+  bridge() {
+    const v = this.voice('bridge', 1);
+    if (v) for (let i = 0; i < 4; i++) this.bell(i % 2 ? 660 : 698, { ...v, at: v.at + i * 0.32 }, 0.07);
+  }
+
+  /** A motor and a chain: garage, substation, lorry. */
+  motor() {
+    const v = this.voice('motor', 0.6);
+    if (!v) return;
+    this.tone(74, v, 0.16, 0.12, 0.8, 'triangle', 62);
+    for (let i = 0; i < 7; i++) this.hiss(1300, 4, { ...v, at: v.at + 0.1 + i * 0.1 }, 0.35, 0.002, 0.03);
+  }
+
+  /** An award: a coin of enamel put down on glass. */
+  award() {
+    const v = this.voice('award', 0.5);
+    if (!v) return;
+    this.bell(783.99, v, 0.12);
+    this.bell(1174.66, { ...v, at: v.at + 0.1 }, 0.1);
+  }
+
+  /** Once a frame. `near`: 0 no patrol, 1 right behind. Nothing is heard while the town waits or is out of sight. */
+  live(shown: boolean, near: number, siren: boolean) {
+    const { ctx } = this;
+    if (!this.on || !ctx || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    this.town.gain.setTargetAtTime(shown ? 0.16 : 0, now, 0.6);
+    this.siren.gain.gain.setTargetAtTime(shown && siren ? 0.012 + 0.07 * near * near : 0, now, 0.35);
+    this.siren.tone.frequency.setTargetAtTime(380 + 1500 * near, now, 0.35);
+  }
+}

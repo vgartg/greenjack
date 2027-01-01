@@ -1,6 +1,9 @@
-import type { Step } from './daily/trace';
+import { missions } from './cities';
 import { today } from './daily/days';
-import type { Marks } from './marks';
+import type { Deed, Proofs } from './deeds';
+import type { Level } from './levels';
+import { lamps, type Marks } from './marks';
+import type { Entry } from './trace';
 import { cleanMarks, type Progress } from './progress';
 
 /** `none`: this copy of the game is hosted without a server. */
@@ -26,20 +29,70 @@ export interface Profile {
   sessions: number;
   /** Do others see the name in the tables? */
   listed: boolean;
+  /** The end of the address of the player's page. */
+  handle: string;
+  /** The documents have to be accepted before anything more is stored. */
+  asks: boolean;
+  /** May put missions of players on the list and take them off. */
+  moderator: boolean;
+  /** What the server has seen with its own eyes: the rating and the awards come from this alone. */
+  proofs: Proofs;
+  /** When each award was given, in seconds since 1970. */
+  awards: Record<string, number>;
+}
+
+/** What is ticked in the form. The first two are needed, the third is up to the player. */
+export interface Ticks {
+  terms: boolean;
+  data: boolean;
+  show: boolean;
+}
+
+/** A mission made by a player, as others see it. */
+export interface Shown {
+  slug: string;
+  level: Level;
+  /** Only for the author and a moderator. */
+  state?: 'link' | 'asked' | 'open' | 'hidden';
+  author: string | null;
+  handle: string | null;
+  wins: number;
+  mine: boolean;
+  reports?: number;
+}
+
+export interface Shelf {
+  open: Shown[];
+  mine: Shown[];
+  waiting?: Shown[];
+}
+
+/** The page of a player. */
+export interface Card {
+  name: string;
+  since: string;
+  me: boolean;
+  lamps: Record<string, [boolean, boolean, boolean]>;
+  awards: Record<string, number>;
+  shifts: { count: number; days: number[]; sprint: number | null };
+  levels: Shown[];
+  /** Only on one's own page. */
+  guests?: number;
+  visits?: number;
 }
 
 /** The shift of the day: the fastest players and how this one is doing. */
 export interface Table {
   day: number;
   total: number;
-  top: { name: string | null; seconds: number; hints: number; me: boolean }[];
+  top: { name: string | null; handle: string | null; seconds: number; hints: number; me: boolean }[];
   /** `running`: seconds since the start, null before it and after the end. */
   me: { place: number | null; seconds: number | null; hints: number; running: number | null; streak: number } | null;
 }
 
 /** Players with the most lamps. Only those in it and the player at the keyboard are known here. */
 export interface Rating {
-  top: { name: string | null; lamps: number; me: boolean }[];
+  top: { name: string | null; handle: string | null; lamps: number; me: boolean }[];
   me: { place: number | null; lamps: number } | null;
 }
 
@@ -50,6 +103,8 @@ interface Reply {
   url?: string;
   marks?: Marks;
   recovery?: string;
+  proofs?: Proofs;
+  fresh?: string[];
 }
 
 async function api<T = Reply>(method: string, path: string, body?: unknown, keepalive = false): Promise<T> {
@@ -92,6 +147,12 @@ export class Account {
   private began = 0;
   private timer = 0;
   private dirty = false;
+  private sending = false;
+  private again = 0;
+  /** New awards, once each. */
+  onAward: (ids: string[]) => void = () => {};
+  /** The server has not accepted a run. */
+  onRefused: (deed: Deed) => void = () => {};
 
   constructor(
     private progress: Progress,
@@ -103,7 +164,10 @@ export class Account {
     progress.onEarn = () => {
       if (this.state === 'in') this.later(PAUSE);
     };
-    addEventListener('online', () => this.dirty && this.later(0));
+    addEventListener('online', () => {
+      if (this.dirty) this.later(0);
+      void this.sendDeeds();
+    });
     // Closing the tab right after a mission must not lose it.
     addEventListener('pagehide', () => {
       if (this.state === 'in' && this.dirty) void api('PUT', 'marks', { marks: progress.marks }, true).catch(() => {});
@@ -111,6 +175,59 @@ export class Account {
     const back = new URLSearchParams(location.search).get('github');
     if (back) history.replaceState(null, '', location.pathname);
     void this.greet(back);
+  }
+
+  /** Something has been done. Sooner or later the server hears of it, in this order. */
+  report(deed: Deed) {
+    if (this.state === 'none') return;
+    this.progress.report(deed);
+    void this.sendDeeds();
+  }
+
+  private async sendDeeds() {
+    const { progress } = this;
+    clearTimeout(this.again);
+    if (this.sending) return;
+    this.sending = true;
+    try {
+      while (this.state === 'in' && !this.me!.asks && progress.deeds.length) {
+        const deed = progress.deeds[0];
+        const { name } = this;
+        const at = () => this.state === 'in' && this.name === name && progress.deeds[0] === deed;
+        try {
+          const { proofs, fresh } = await api('POST', 'deed', { deed });
+          if (!at()) continue;
+          progress.reported();
+          Object.assign(this.me!, { proofs });
+          // The awards come with their dates.
+          if (fresh?.length) {
+            const now = Math.floor(Date.now() / 1000);
+            this.me!.awards = { ...Object.fromEntries(fresh.map((id) => [id, now])), ...this.me!.awards };
+            this.onAward(fresh);
+          }
+          if (this.rating) void this.loadRating();
+        } catch (e) {
+          const code = e instanceof ApiError ? e.code : 'server';
+          if (!['deed', 'trace', 'copied', 'size'].includes(code)) {
+            const wait = e instanceof ApiError ? e.wait * 1000 : 0;
+            if (code !== 'session' && code !== 'consent') this.again = window.setTimeout(() => void this.sendDeeds(), Math.max(RETRY, wait));
+            break;
+          }
+          // It will not get better by asking again.
+          if (!at()) continue;
+          progress.reported();
+          this.onRefused(deed);
+        }
+      }
+    } finally {
+      this.sending = false;
+    }
+    if (this.state === 'in') this.onChange();
+  }
+
+  /** Lamps the server has seen being lit. */
+  get proven(): number {
+    return missions.filter((m) => this.me && Object.hasOwn(this.me.proofs, m.id)).reduce((n, m) => n + lamps(this.me!.proofs[m.id], !!(m.fix || m.case)).filter(Boolean).length, 0);
   }
 
   /** Seconds since the shift of today was opened, or null if the clock stands still. */
@@ -121,12 +238,13 @@ export class Account {
   private async askTable(method: string, path: string, body?: unknown) {
     const { state } = this;
     try {
-      const table = await api<Table>(method, path, body);
+      const { fresh, ...table } = await api<Table & { fresh?: string[] }>(method, path, body);
       // Somebody may have signed in or out meanwhile.
       if (state !== this.state) return;
       this.table = table;
       this.tableFailed = false;
       if (table.me?.running != null) this.began = Date.now() - table.me.running * 1000;
+      return fresh;
     } catch (e) {
       this.tableFailed = true;
       throw e;
@@ -167,10 +285,11 @@ export class Account {
   }
 
   /** False if the result does not count, for whatever reason. */
-  async endShift(day: number, hints: number, trace: Step[]): Promise<boolean> {
+  async endShift(day: number, hints: number, trace: Entry[]): Promise<boolean> {
     for (let i = 0; i < 3 && this.state === 'in'; i++) {
       try {
-        await this.askTable('POST', 'daily/finish', { day, hints, trace });
+        const fresh = await this.askTable('POST', 'daily/finish', { day, hints, trace });
+        if (fresh?.length) await this.reload(fresh);
         return true;
       } catch (e) {
         if (e instanceof ApiError && e.code !== 'offline' && e.code !== 'server') return false;
@@ -178,6 +297,14 @@ export class Account {
       }
     }
     return false;
+  }
+
+  /** What the server knows about the player now. */
+  private async reload(fresh: string[] = []) {
+    const { user } = await api('GET', 'me');
+    if (!user || this.state !== 'in') return;
+    this.learn(user);
+    if (fresh.length) this.onAward(fresh);
   }
 
   async setListed(on: boolean) {
@@ -212,7 +339,8 @@ export class Account {
     this.table = null;
     this.rating = null;
     this.ratingFailed = false;
-    if (JSON.stringify(this.progress.marks) !== before) this.later(0);
+    if (!me.asks && JSON.stringify(this.progress.marks) !== before) this.later(0);
+    void this.sendDeeds();
     this.onChange();
   }
 
@@ -232,10 +360,42 @@ export class Account {
   }
 
   /** Returns the recovery code. The server keeps only its hash, so this is the one chance to show it. */
-  async register(name: string, password: string): Promise<string> {
-    const r = await api('POST', 'register', { name, password, marks: this.carry(name) });
+  async register(name: string, password: string, accept: Ticks): Promise<string> {
+    const r = await api('POST', 'register', { name, password, accept, marks: this.carry(name) });
     this.enter(r.user!, r.marks);
     return r.recovery!;
+  }
+
+  /** The last step for somebody new from GitHub. */
+  async joinGithub(accept: Ticks) {
+    const r = await api('POST', 'github/join', { accept });
+    this.enter(r.user!, r.marks);
+  }
+
+  async accept(accept: Ticks) {
+    const { user } = await api('POST', 'accept', { accept });
+    this.learn(user!);
+    this.later(0);
+    void this.sendDeeds();
+  }
+
+  async newHandle() {
+    this.learn((await api('POST', 'handle', {})).user!);
+  }
+
+  player = (handle: string) => api<Card>('GET', `player?id=${encodeURIComponent(handle)}`);
+  shelf = () => api<Shelf>('GET', 'levels');
+  level = (slug: string) => api<Shown>('GET', `level?id=${encodeURIComponent(slug)}`);
+  publish = (level: Level, trace: Entry[]) => api<Shown>('POST', 'level', { level, trace });
+  askOpen = (id: string, on: boolean) => api<Shown>('POST', 'level/ask', { id, on });
+  removeLevel = (id: string) => api('POST', 'level/remove', { id });
+  complain = (id: string, why: string) => api('POST', 'level/report', { id, why });
+  judge = (id: string, state: string) => api<Shown>('POST', 'level/judge', { id, state });
+
+  /** Got through a mission of somebody else. */
+  async guestWin(id: string, trace: Entry[]) {
+    const { fresh } = await api('POST', 'level/win', { id, trace });
+    if (fresh?.length) await this.reload(fresh);
   }
 
   async recover(name: string, code: string, password: string): Promise<string> {
@@ -246,9 +406,13 @@ export class Account {
 
   async logout() {
     clearTimeout(this.timer);
-    // Nothing leaves this browser until the server has it.
-    if (this.dirty) await this.push();
-    if (this.dirty) throw new ApiError('offline');
+    if (!this.me!.asks) {
+      // Nothing leaves this browser until the server has it.
+      if (this.dirty) await this.push();
+      void this.sendDeeds();
+      for (let i = 0; i < 60 && this.sending; i++) await new Promise((ok) => setTimeout(ok, 500));
+      if (this.dirty || this.progress.deeds.length) throw new ApiError('offline');
+    }
     await api('POST', 'logout', {});
     this.leave(false);
   }
@@ -299,6 +463,7 @@ export class Account {
 
   private leave(keep: boolean) {
     clearTimeout(this.timer);
+    clearTimeout(this.again);
     this.progress.release(keep);
     this.state = 'guest';
     this.sync = 'saved';
@@ -329,7 +494,11 @@ export class Account {
     } catch (e) {
       if (this.state !== 'in') return;
       this.dirty = true;
-      if (e instanceof ApiError && e.code === 'session') {
+      if (e instanceof ApiError && e.code === 'consent') {
+        // Waits until the documents are accepted.
+        this.sync = 'waiting';
+        void this.reload().catch(() => {});
+      } else if (e instanceof ApiError && e.code === 'session') {
         // Signed out elsewhere: the marks stay here and wait for the same player.
         this.state = 'guest';
         this.me = null;

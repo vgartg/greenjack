@@ -104,6 +104,14 @@ export function merge(a: Marks, b: Marks): Marks {
   return out;
 }
 
+/** One more hint is open. */
+export function hinted(mark: Mark, index: number, way?: string): Partial<Mark> {
+  const was = way ? (mark.ways?.[way] ?? { hints: 0, done: false }) : mark;
+  if (opened(was) & (1 << index)) return {};
+  const change = { hints: was.hints + 1, seen: opened(was) | (1 << index) };
+  return way ? { hints: mark.hints + 1, ways: { ...mark.ways, [way]: { done: false, ...was, ...change } } } : change;
+}
+
 /** What a finished run adds: which ways it has taken and whether any was found without its hints. */
 export function finished(mission: Mission, mark: Mark, used: ReadonlySet<Tool>): { found: Way[]; change: Partial<Mark> } {
   if (!mission.ways) return { found: [], change: { alone: mark.alone || (!mark.solved && !mark.hints) } };
@@ -134,10 +142,10 @@ export const RANKS: { from: number; name: Text }[] = [
   { from: 0, name: { en: 'Trainee', ru: 'Стажёр' } },
   { from: 6, name: { en: 'Observer', ru: 'Наблюдатель' } },
   { from: 15, name: { en: 'Dispatcher', ru: 'Диспетчер' } },
-  { from: 28, name: { en: 'Shift lead', ru: 'Старший смены' } },
-  { from: 48, name: { en: 'Signal engineer', ru: 'Инженер светофоров' } },
-  { from: 78, name: { en: 'Chief engineer', ru: 'Главный инженер' } },
-  { from: 135, name: { en: 'Greenjacker', ru: 'Хозяин города' } },
+  { from: 30, name: { en: 'Shift lead', ru: 'Старший смены' } },
+  { from: 54, name: { en: 'Signal engineer', ru: 'Инженер светофоров' } },
+  { from: 92, name: { en: 'Chief engineer', ru: 'Главный инженер' } },
+  { from: 156, name: { en: 'Greenjacker', ru: 'Хозяин города' } },
 ];
 
 export const rankOf = (count: number) => RANKS.findLast((r) => count >= r.from)!;

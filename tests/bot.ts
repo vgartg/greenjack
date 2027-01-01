@@ -40,7 +40,7 @@ export function follow(game: Game, plan: Step[], lead = 0): Run {
 export function drive(game: Game, lead: number, block = true, each?: () => void): Run {
   const lanes = game.map.routeLanes(game.mission.route);
   const { world } = game;
-  world.launch();
+  game.launch();
   for (let step = 0; world.running && step < 120 / DT; step++) {
     world.step(DT);
     if (step % 8) continue;

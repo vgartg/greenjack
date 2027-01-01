@@ -1,4 +1,4 @@
-import type { CityMap, Lane } from './map';
+import { dist, type CityMap, type Lane } from './map';
 import type { Car } from './traffic';
 
 const none = new Set<string>();
@@ -8,20 +8,20 @@ export function toward(map: CityMap, lane: Lane, goal: string, closed: ReadonlyS
   const gate = map.nodes.get(goal)?.gate;
   const usable = (l: Lane) => !closed.has(l.key) && (!map.nodes.get(l.to)!.gate || (gate && l.to === goal));
   const out = map.lanesFrom.get(lane.to)!.filter((l) => l.to !== lane.from && usable(l));
-  const dist = new Map<string, number>([[lane.to, 0]]);
+  const far = new Map<string, number>([[lane.to, 0]]);
   const first = new Map<string, Lane>();
   const queue = [lane.to];
   const done = new Set<string>();
   while (queue.length) {
-    queue.sort((a, b) => dist.get(a)! - dist.get(b)!);
+    queue.sort((a, b) => far.get(a)! - far.get(b)!);
     const at = queue.shift()!;
     if (at === goal) break;
     if (done.has(at)) continue;
     done.add(at);
     for (const l of at === lane.to ? out : map.lanesFrom.get(at)!.filter(usable)) {
-      const d = dist.get(at)! + l.len + 2;
-      if (d >= (dist.get(l.to) ?? Infinity)) continue;
-      dist.set(l.to, d);
+      const d = far.get(at)! + l.len + 2;
+      if (d >= (far.get(l.to) ?? Infinity)) continue;
+      far.set(l.to, d);
       first.set(l.to, at === lane.to ? l : first.get(at)!);
       queue.push(l.to);
     }
@@ -44,5 +44,5 @@ export function hunt(map: CityMap, lane: Lane, target: Car, closed: ReadonlySet<
 
 /** The closest way off the map. */
 export function exitFor(map: CityMap, x: number, y: number): string {
-  return map.gates.reduce((a, b) => (Math.hypot(b.x - x, b.y - y) < Math.hypot(a.x - x, a.y - y) ? b : a)).id;
+  return map.gates.reduce((a, b) => (dist(b.x - x, b.y - y) < dist(a.x - x, a.y - y) ? b : a)).id;
 }

@@ -1,4 +1,4 @@
-import { Account } from '../account';
+import { Account, ApiError, type Shown } from '../account';
 import { Desk } from '../cases/desk';
 import { spend } from '../cases/night';
 import { Replay } from '../cases/replay';
@@ -11,23 +11,35 @@ import { Traffic } from '../city/traffic';
 import { COUNTDOWN, type Run } from '../city/world';
 import { Game } from '../game';
 import type { Mission } from '../missions/types';
-import { answered, finished, opened } from '../marks';
+import type { Entry } from '../trace';
+import { awards } from '../awards';
+import { unaided, type Deed } from '../deeds';
+import { isLevel, missionOf, readLevel } from '../levels';
+import { answered, finished, hinted, opened, type Mark } from '../marks';
 import { Progress } from '../progress';
 import { copyFrom } from './answer';
+import { badge } from './badges';
 import { Board } from './board';
 import { Console } from './console';
 import type { Hit } from './devices';
+import { debriefView } from './debrief';
+import { DocPage } from './docpage';
 import { h, refs, type Uses } from './dom';
 import { fixView } from './fix';
 import { GearBar } from './gearbar';
 import { getLang, setLang, t } from './i18n';
 import { lampList, lampRow } from './lamps';
+import { EDITOR, EditorPage, levelBanner, levelHash, LevelsPage, SHELF, slugIn } from './levels';
 import { Logs } from './logs';
+import { ME } from './names';
+import { toCity } from './page';
 import { patchView } from './patch';
+import { PlayerPage } from './player';
 import { countLamps, lampsOf, lampWords, numberOf, Region, townOf } from './region';
 import { RatingView } from './rating';
 import { RequestForm } from './request';
 import { SignDialog } from './sign';
+import { Sound } from './sound';
 import { splitter } from './splitter';
 import { fill, S } from './strings';
 import { Strip } from './strip';
@@ -41,6 +53,13 @@ const CASE_TABS: Tab[] = ['task', 'logs', 'patch'];
 
 const STEP = 1 / 30;
 const CELLS = 20;
+/** A town nobody touches starts again after so many steps: the server repeats all of them with every run. */
+const STALE = 15 * 60 * 30;
+const PACES = [
+  [0.5, '½×', S.paceHalf],
+  [1, '1×', S.paceOne],
+  [2, '2×', S.paceTwo],
+] as const;
 
 const AIMED: Tool[] = ['light', 'radio', 'truck'];
 const GOT = {
@@ -59,10 +78,15 @@ export class App {
   private game!: Game;
   private tab: Tab = 'task';
   private tried: number[] = [];
+  /** The answer about the hole has gone to the server. */
+  private sentFix = false;
   /** A second go for the third lamp: hints opened in it, one bit each, per way. */
   private byHeart: { seen: Record<string, number>; done: boolean } | null = null;
   private order: number[] = [];
-  private slow = false;
+  private speed = 1;
+  private sound = new Sound();
+  /** The mission of a player that is open. */
+  private guest: Shown | null = null;
   private clock = 0;
   private last = 0;
   private shown = '';
@@ -102,6 +126,24 @@ export class App {
     () => this.sign.show(),
   );
   private rating = new RatingView(this.account, () => this.sign.show());
+  private editor = new EditorPage(
+    this.account,
+    (m) => this.open(m),
+    () => this.sign.show(),
+  );
+  private pages = [
+    this.rating,
+    new DocPage(),
+    new PlayerPage(
+      this.account,
+      this.progress,
+      (m) => this.open(m),
+      () => this.sign.show(),
+    ),
+    new LevelsPage(this.account),
+    this.editor,
+  ];
+  private page: (typeof this.pages)[number] | null = null;
   private main!: HTMLElement;
   /** Ticks above the task while a shift of the day is open. */
   private timer = h('p', { class: 'timer' });
@@ -111,7 +153,8 @@ export class App {
   private pane = h('div', { class: 'pane', role: 'tabpanel', id: 'pane', tabindex: '-1' });
   private verdict = h('div', { class: 'verdict', role: 'status' });
   private launch = h('button', { type: 'button', class: 'launch', onclick: () => (this.desk ? this.night() : this.start()) });
-  private pace = h('button', { type: 'button', class: 'pace', onclick: () => this.togglePace() });
+  private pace = h('div', { class: 'pace', role: 'group' });
+  private toast = h('div', { class: 'toast', role: 'status' });
   private status = h('p', { class: 'status' });
   private gauge = h('div', { class: 'gauge', role: 'meter', 'aria-valuemin': '0', 'aria-valuemax': '100' });
   private mood = h('span', {});
@@ -151,7 +194,9 @@ export class App {
       splitter(),
       h('section', { class: 'desk' }, this.tabs, this.pane),
     );
-    root.append(this.head, this.main, this.rating.page);
+    root.append(this.head, this.main, ...this.pages.map((p) => p.el), this.toast);
+    this.account.onAward = (ids) => this.showAwards(ids);
+    this.account.onRefused = (deed) => deed.do === 'drive' && this.console.print(t(S.refused), 'echo');
     addEventListener('hashchange', () => this.route());
     this.open(this.unsolved() ?? missions[0]);
     this.route(true);
@@ -165,24 +210,59 @@ export class App {
     if (import.meta.env.DEV) Object.assign(window, { app: this });
   }
 
-  /** The rating is a page of its own, so the browser's Back leads out of it. */
+  /** Every page has an address, so the browser's Back leads out of it. */
   private route(first = false) {
-    const away = this.rating.open && this.account.state !== 'none';
-    const was = this.main.hidden;
-    this.main.hidden = away;
-    this.rating.page.hidden = !away;
-    if (away === was && !first) return;
-    this.renderHead();
-    if (away) {
-      this.rating.close();
-      void this.account.loadRating();
-      this.rating.fillPage();
+    const { hash } = location;
+    const slug = slugIn(hash);
+    if (slug && this.mission.level !== slug) void this.openLevel(slug);
+    const page = this.pages.find((p) => p.match(hash)) ?? null;
+    const was = this.page;
+    this.page = page;
+    this.main.hidden = !!page;
+    for (const p of this.pages) p.el.hidden = p !== page;
+    if (!page && !was && !first) return;
+    if (page !== was || first) this.renderHead();
+    if (page) {
+      page.enter();
       scrollTo(0, 0);
-      if (!first) this.rating.page.querySelector('h2')!.focus();
+      if (!first) page.el.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true });
     } else if (!first) {
       this.rating.left();
-      this.head.querySelector<HTMLElement>('.top-key')?.focus();
+      this.head.querySelector<HTMLElement>('.town')?.focus();
     }
+  }
+
+  /** A mission made by a player, by its address. */
+  private async openLevel(slug: string) {
+    try {
+      const shown = await this.account.level(slug);
+      if (slugIn(location.hash) !== slug) return;
+      // Looked at once more: the browser does not take anybody's word for it either.
+      const level = readLevel(shown.level);
+      if (!isLevel(level)) throw new ApiError('gone');
+      this.open(missionOf(level, slug), false, shown);
+    } catch (e) {
+      const gone = e instanceof ApiError && e.code === 'gone';
+      if (slugIn(location.hash) === slug) this.say(t(S.levels), t(gone ? S.levelGone : S.errOffline));
+    }
+  }
+
+  private report(deed: Deed) {
+    if (!this.mission.level) this.account.report(deed);
+  }
+
+  /** One after another, each for a few seconds. */
+  private showAwards(ids: string[]) {
+    const list = awards.filter((a) => ids.includes(a.id));
+    const next = () => {
+      const a = list.shift();
+      this.toast.classList.toggle('open', !!a);
+      if (!a) return;
+      this.toast.replaceChildren(h('a', { href: ME }, badge(a.id, 72), h('span', {}, h('small', {}, t(S.awardNew)), h('b', {}, t(a.name)), h('span', {}, t(a.how)))));
+      this.sound.award();
+      setTimeout(next, 6000);
+    };
+    next();
   }
 
   private get city() {
@@ -203,10 +283,13 @@ export class App {
     // Signed in with a shift of the day already open: the clock starts now.
     const isIn = this.account.state === 'in';
     if (isIn && !this.wasIn) this.startShift();
+    // Accounts from before there were documents, and after they have changed.
+    if (isIn && !this.wasIn && this.account.me!.asks) queueMicrotask(() => this.sign.show('asks'));
     this.wasIn = isIn;
     this.renderHead();
     if (this.sign.open) this.sign.refresh();
     if (this.region.open) this.region.refresh();
+    this.page?.refresh();
     this.rating.refresh();
     // Marks from another device change the hints and the fix, but the console stays as it is.
     if (this.tab === 'task' || this.tab === 'fix') this.show(this.tab);
@@ -240,15 +323,24 @@ export class App {
     };
   }
 
-  private open(mission: Mission, byHeart = false) {
+  private open(mission: Mission, byHeart = false, shown: Shown | null = null) {
     this.mission = mission;
+    if (shown || mission.level !== this.guest?.slug) this.guest = shown;
+    // The address says what is on the board.
+    if (this.game && (this.page || (slugIn(location.hash) && slugIn(location.hash) !== mission.level))) {
+      if (mission.level && mission.level !== 'draft') location.hash = levelHash(mission.level);
+      else toCity();
+    }
+    if (byHeart) this.report({ do: 'again', id: mission.id });
     this.byHeart = byHeart ? { seen: {}, done: false } : null;
+    this.sentFix = false;
     this.tried = [];
     this.order = (mission.fix?.options ?? []).map((_, i) => i);
     if (byHeart) this.order.sort(() => Math.random() - 0.5);
     this.news = '';
     this.game = new Game(mission, siteOf(mission), {
       access: (tool, id) => {
+        this.sound.access();
         // After the answer to the command that did it.
         queueMicrotask(() => this.console.print(fill(t(GOT[tool]), { id }), 'good'));
         if (this.game.map.nodes.has(id)) this.board.ping(id);
@@ -337,6 +429,8 @@ export class App {
     this.game.note({ sent: `found ${n}`, got: '' });
     if (this.desk!.question) return;
     this.progress.update(this.mission.id, { solved: true });
+    const { found, logs } = this.desk!;
+    this.report({ do: 'lines', id: this.mission.id, lines: found.map((row) => logs[row.log].indexOf(row)) });
     this.hideVerdict();
     this.shown = '';
     this.renderHead();
@@ -377,6 +471,8 @@ export class App {
         night.quiet ? lampList(this.mission, this.progress.get(this.mission.id)) : undefined,
       );
       this.verdict.classList.toggle('good', night.quiet);
+      if (night.quiet) this.sound.home();
+      else this.sound.fail();
     };
   }
 
@@ -391,6 +487,7 @@ export class App {
       this.game.note({ sent: 'quiet', got: '' });
     }
     this.progress.update(mission.id, { solved: true, ...change });
+    this.report({ do: 'night', id: mission.id, patch: { ...desk.patch } });
     this.renderHead();
   }
 
@@ -449,6 +546,8 @@ export class App {
         ? '[aria-pressed=true]'
         : active!.closest('.theme')
           ? '.theme'
+        : active!.closest('.sound')
+          ? '.sound'
         : active!.closest('.town')
           ? '.town'
           : active!.closest('.leaf')
@@ -461,10 +560,8 @@ export class App {
     document.documentElement.lang = getLang();
     document.title = t(S.title);
     this.board.el.setAttribute('aria-label', t(S.board));
-    this.pace.textContent = '½×';
-    this.pace.title = t(S.slow);
-    this.pace.setAttribute('aria-label', t(S.slow));
-    this.pace.setAttribute('aria-pressed', String(this.slow));
+    this.pace.setAttribute('aria-label', t(S.pace));
+    this.pace.replaceChildren(...PACES.map(([n, text, name]) => h('button', { type: 'button', title: t(name), 'aria-label': t(name), 'aria-pressed': String(this.speed === n), onclick: () => this.setSpeed(n) }, text)));
     this.gauge.setAttribute('aria-label', t(S.attention));
     this.head.replaceChildren(
       h('div', { class: 'name' }, h('h1', {}, t(S.title)), h('p', {}, t(S.subtitle))),
@@ -477,6 +574,7 @@ export class App {
           h('button', { type: 'button', 'aria-pressed': String(getLang() === l), onclick: () => this.switchLang(l) }, l.toUpperCase()),
         ),
       ),
+      this.soundKey(),
       this.themeKey(),
     );
     if (refocus) this.focusIn(this.head, refocus);
@@ -498,11 +596,18 @@ export class App {
     return h('button', { type: 'button', class: 'theme', 'aria-label': label, title: label, onclick: () => (switchTheme(), this.renderHead()) });
   }
 
+  private soundKey() {
+    const { on } = this.sound;
+    const label = t(on ? S.soundOff : S.soundOn);
+    return h('button', { type: 'button', class: `sound${on ? ' on' : ''}`, 'aria-label': label, title: label, 'aria-pressed': String(on), onclick: () => (this.sound.toggle(), this.renderHead()) }, h('i', {}));
+  }
+
   private accountKey() {
-    const { state, sync, name } = this.account;
+    const { state, sync, name, me } = this.account;
+    const deeds = this.progress.deeds.length > 2;
     return h(
       'button',
-      { type: 'button', class: `me ${state === 'in' ? sync : ''}`, title: state === 'in' ? t(S[sync]) : undefined, onclick: () => this.sign.show() },
+      { type: 'button', class: `me ${state === 'in' ? (me!.asks || deeds ? 'waiting' : sync) : ''}`, title: state === 'in' ? t(S[sync]) : undefined, onclick: () => this.sign.show() },
       state === 'in' ? name : t(S.signIn),
     );
   }
@@ -525,6 +630,7 @@ export class App {
     this.shown = '';
     this.renderHead();
     this.show(this.tab);
+    this.page?.refresh();
     this.rating.refresh();
   }
 
@@ -577,6 +683,7 @@ export class App {
           onNight: () => this.night(),
           onNext: () => this.next(),
           toLogs: () => this.show('logs'),
+          debrief: () => debriefView(mission, this.game),
         },
       );
     }
@@ -587,17 +694,36 @@ export class App {
     if (tab === 'task') {
       return taskView(this.game, mark, this.byHeart, {
         use: this.uses(),
-        banner: mission.day ? this.timer : undefined,
+        banner: mission.day ? this.timer : this.levelNote(),
         onHint: (index, way) => this.openHint(index, way),
         onByHeart: () => this.open(mission, true),
       });
     }
+    const ways = Object.keys(mark.ways ?? {}).filter((id) => mark.ways![id].done);
+    // The server has seen the run but not the answer: it is asked once more, for the rating.
+    const proof = this.account.state === 'in' && !mission.level && !this.sentFix ? this.account.me!.proofs[mission.id] : undefined;
+    const owed = !!proof?.solved && !proof.fixed && !proof.missed && !this.progress.deeds.some((d) => d.do === 'answer' && d.id === mission.id);
     return fixView(
       mission,
-      { solved: this.byHeart ? this.byHeart.done : mark.solved, fixed: mark.fixed, missed: !!mark.missed && !this.byHeart, order: this.order, ways: Object.keys(mark.ways ?? {}).filter((id) => mark.ways![id].done), tried: this.tried, last: !mission.day && this.allDone, next: mission.day ? S.toTable : S.next, news: this.news },
+      {
+        solved: this.byHeart ? this.byHeart.done : mark.solved,
+        fixed: mark.fixed && !owed,
+        missed: !!mark.missed && !this.byHeart && !owed,
+        order: this.order,
+        ways,
+        tried: this.tried,
+        last: !mission.day && !mission.level && this.allDone,
+        next: mission.day ? S.toTable : mission.level === 'draft' ? S.edBack : mission.level ? S.levels : S.next,
+        news: this.news,
+      },
       (i) => {
-        const change = answered(this.progress.get(mission.id), !!mission.fix!.options[i].ok, !this.tried.length, !!this.byHeart);
+        const right = !!mission.fix!.options[i].ok;
+        const change = answered(this.progress.get(mission.id), right, !this.tried.length, !!this.byHeart);
+        if (!this.tried.length) this.report({ do: 'answer', id: mission.id, i });
+        this.sentFix = true;
         this.tried.push(i);
+        if (!right) this.sound.no();
+        else this.sound.relay();
         if (Object.keys(change).length) {
           this.progress.update(mission.id, change);
           this.renderHead();
@@ -605,7 +731,14 @@ export class App {
         this.show('fix');
       },
       () => this.next(),
+      () => debriefView(mission, this.game, ways),
     );
+  }
+
+  private levelNote() {
+    const { mission } = this;
+    if (mission.level === 'draft') return h('div', { class: 'timer by-player' }, h('span', {}, t(S.edBanner)), h('a', { href: EDITOR }, t(S.edBack)));
+    return this.guest ? levelBanner(this.guest, this.account) : undefined;
   }
 
   private get allDone() {
@@ -613,22 +746,21 @@ export class App {
   }
 
   private openHint(index: number, way?: string) {
-    const bit = 1 << index;
+    this.report({ do: 'hint', id: this.mission.id, i: index, ...(way && { way }) });
     if (this.byHeart) {
       const { seen } = this.byHeart;
-      seen[way ?? ''] = (seen[way ?? ''] ?? 0) | bit;
-    } else {
-      const now = this.progress.get(this.mission.id);
-      const was = way ? (now.ways?.[way] ?? { hints: 0, done: false }) : now;
-      const change = { hints: was.hints + 1, seen: opened(was) | bit };
-      this.progress.update(this.mission.id, way ? { hints: now.hints + 1, ways: { ...now.ways, [way]: { done: false, ...was, ...change } } } : change);
-    }
+      seen[way ?? ''] = (seen[way ?? ''] ?? 0) | (1 << index);
+    } else this.progress.update(this.mission.id, hinted(this.progress.get(this.mission.id), index, way));
     this.show('task');
   }
 
   /** On to the next number, then to the next open city, then to whatever is left. */
   private next() {
     if (this.mission.day) return this.region.show(this.mission, true);
+    if (this.mission.level) {
+      location.hash = this.mission.level === 'draft' ? EDITOR : SHELF;
+      return;
+    }
     const list = this.city.missions;
     const after = list[list.indexOf(this.mission) + 1];
     const town = cities[cities.indexOf(this.city) + 1];
@@ -644,6 +776,11 @@ export class App {
   private pick({ tool, id, axis }: Hit) {
     if (this.desk) return this.say(t(S.watchOnly), t(S.watchOnlyText));
     const outcome = this.game.fire(tool, id, axis);
+    if (outcome !== 'done') this.sound.no();
+    else if (tool === 'light' || tool === 'sign') this.sound.relay();
+    else if (tool === 'bridge') this.sound.bridge();
+    else if (tool === 'radio') this.sound.access();
+    else this.sound.motor();
     if (outcome === 'busy') this.console.print(fill(t(S.notNow), { id }), 'echo');
     else if (outcome === 'done' && this.game.map.nodes.has(id)) this.board.ping(id);
     else if (outcome === 'locked') {
@@ -658,17 +795,26 @@ export class App {
     this.hideVerdict();
     this.follow(true);
     this.scroll.scrollIntoView({ block: 'nearest' });
-    this.game.world.launch();
+    this.refreshTown();
+    this.game.launch();
+    this.sound.leave();
   }
 
-  private togglePace() {
-    this.slow = !this.slow;
-    this.pace.setAttribute('aria-pressed', String(this.slow));
+  private refreshTown() {
+    const { world } = this.game;
+    if (this.desk || world.ticks < STALE || !world.calm) return;
+    this.game.anew();
+  }
+
+  private setSpeed(n: number) {
+    this.speed = n;
+    this.pace.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', String(PACES[i][0] === n)));
   }
 
   private finish(run: Run) {
     const { access, mission } = this.game;
     const again = h('button', { type: 'button', class: 'key', onclick: () => this.start() }, t(S.again));
+    if (run.state !== 'arrived') this.sound.fail();
     if (run.state === 'stopped') {
       this.say(fill(t(S.stopped), { id: run.at }), t(access ? S.stoppedText : S.stoppedLocked), again);
     } else if (run.state === 'caught') {
@@ -686,7 +832,13 @@ export class App {
       const mark = this.progress.get(mission.id);
       const closed = cities.filter((c) => !isOpen(c, this.progress.solved));
       const { found, change } = finished(mission, mark, this.game.world.used);
-      if (this.byHeart && this.unaided(found.map((w) => w.id))) change.alone = true;
+      this.sound.home();
+      const trace = structuredClone(this.game.trace.list);
+      if (mission.level === 'draft') this.editor.finish(trace);
+      else if (mission.level) void this.guestWin(mission.level, trace);
+      // The shift of today has a door of its own, which also stops the clock.
+      else if (!this.counts || this.account.state !== 'in') this.reportDrive(mark, trace);
+      if (this.byHeart && unaided(this.byHeart.seen, found.map((w) => w.id))) change.alone = true;
       if (this.byHeart) this.byHeart.done = true;
       this.progress.update(mission.id, { solved: true, quiet: Math.min(mark.quiet, peak), ...change });
       const ways = !mission.ways
@@ -715,7 +867,7 @@ export class App {
     if (account.state !== 'in' || (table?.day === mission.day && table?.me?.seconds != null)) return;
     const line = h('p', { class: 'place' });
     this.verdict.querySelector('div')!.append(line);
-    void account.endShift(mission.day!, hints, this.game.trace.steps).then((ok) => {
+    void account.endShift(mission.day!, hints, structuredClone(this.game.trace.list)).then((ok) => {
       const { table } = account;
       if (ok && table?.me?.seconds != null && table.day === mission.day) line.textContent = fill(t(S.placed), { place: table.me.place ?? '', all: table.total, time: timeOf(table.me.seconds) });
     });
@@ -727,10 +879,21 @@ export class App {
     return this.mission.gear ? S.gearHelpless : S.stoppedLocked;
   }
 
-  /** Driven from memory without opening a hint again. */
-  private unaided(found: string[]) {
-    const { seen } = this.byHeart!;
-    return found.length ? found.some((id) => !seen[id]) : !Object.keys(seen).length;
+  /** Hints opened before the server kept count are told along, or an old run with hints would pass for one without. */
+  private reportDrive(mark: Mark, trace: Entry[]) {
+    const { id } = this.mission;
+    const { me } = this.account;
+    const told = (me && Object.hasOwn(me.proofs, id)) || this.progress.deeds.some((d) => d.id === id);
+    if (!told && !mark.alone) {
+      const list: [string | undefined, { hints: number; seen?: number }][] = this.mission.ways ? Object.entries(mark.ways ?? {}) : [[undefined, mark]];
+      for (const [way, m] of list) for (let i = 0; i < 8; i++) if (opened(m) & (1 << i)) this.report({ do: 'hint', id, i, ...(way && { way }) });
+    }
+    this.report({ do: 'drive', id, trace });
+  }
+
+  private async guestWin(slug: string, trace: Entry[]) {
+    if (this.account.state !== 'in') return;
+    await this.account.guestWin(slug, trace).catch(() => {});
   }
 
   private say(title: string, text: string, action?: HTMLElement, lamps?: HTMLElement) {
@@ -753,7 +916,9 @@ export class App {
     // A background tab must not fast-forward the city when it comes back.
     const dt = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
-    this.clock += this.slow ? dt / 2 : dt;
+    this.clock += dt * this.speed;
+    const { world } = this.game;
+    this.sound.live(!this.main.hidden, Number.isFinite(world.danger) ? Math.max(0, Math.min(1, 1 - (world.danger - 2) / 22)) : 0, world.running && world.patrols.length > 0);
     if (this.main.hidden) {
       // Nobody sees the city: it waits.
       this.clock = 0;
@@ -765,6 +930,7 @@ export class App {
       this.game.world.step(STEP);
       this.clock -= STEP;
     }
+    if (!world.running) this.refreshTown();
     this.board.draw(dt, now / 1000);
     this.strip.update();
     this.gear.update();

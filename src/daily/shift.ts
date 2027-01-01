@@ -12,11 +12,11 @@ import type { Text } from '../ui/i18n';
 import { dateOf, dayId } from './days';
 import { deal, Dice } from './dice';
 import { door, signOf } from './doors';
-import { holes } from './holes';
+import { holes, type Hole } from './holes';
 
-const TOWNS: City[] = [veresk, solonets, kremen, zlatov, zaton];
+export const TOWNS: City[] = [veresk, solonets, kremen, zlatov, zaton];
 
-const PLACES: [PlaceKind, Text][] = [
+export const PLACES: [PlaceKind, Text][] = [
   ['hotel', { en: 'Hotel', ru: 'Гостиница' }],
   ['bank', { en: 'Bank', ru: 'Банк' }],
   ['office', { en: 'Office', ru: 'Контора' }],
@@ -139,27 +139,33 @@ export function shiftOf(day: number): Mission {
   return m;
 }
 
-function make(day: number): Mission {
-  const d = new Dice(day);
-  const city = TOWNS[deal(day, TOWNS.length, 5)];
-  const hole = holes[deal(day, holes.length, 31)];
-  const owner = OWNERS[deal(day, OWNERS.length, 77)];
-  const site: Site = { id: city.id, name: city.name, map: city.map, look: { ...city.look, light: d.pick(['day', 'dusk', 'night'] as const) } };
-  const [from, to] = d.shuffle(PLACES).map(([kind, name]): Place => ({ kind, name }));
-  const route = findRoute(site, d, from, to);
-  const host = `${owner.sub}.${city.id}.test`;
+/** A town, a route and a hole put together into a mission. */
+export function assemble(x: {
+  d: Dice;
+  id: string;
+  sub: string;
+  site: Site;
+  route: string[];
+  from: Place;
+  to: Place;
+  hole: Hole;
+  /** Taken after the hole is built, or every shift so far would change. */
+  seed: () => number;
+  title: Text;
+  brief: Text;
+}): Mission {
+  const { d, site, route, hole } = x;
+  const host = `${x.sub}.${site.id}.test`;
   const base = `http://${host}`;
   const { area, pages, hint } = door(d, base);
-  const first = city.map.routeNeeds(route)[0];
+  const first = site.map.routeNeeds(route)[0];
   const { page, start, hints } = hole.build({ d, url: base + area, area, id: first.id, axis: first.axis });
-  const date = dateOf(day);
   const service = text(200, [signOf(area), ...page].join('\n'));
   return {
-    id: dayId(day),
-    day,
-    title: { en: `The shift of ${date.en}`, ru: `Смена за ${date.ru}` },
+    id: x.id,
+    title: x.title,
     weakness: hole.weakness,
-    brief: owner.brief,
+    brief: x.brief,
     known: [
       { en: `The site: {{${base}/}}`, ru: `Сайт: {{${base}/}}` },
       { en: 'Somewhere on it is a service page that explains itself', ru: 'Где-то на нём есть служебная страница, и она сама всё о себе расскажет' },
@@ -167,9 +173,9 @@ function make(day: number): Mission {
     hints: [hint, ...hints],
     site,
     route,
-    from,
-    to,
-    seed: d.int(1, 9999),
+    from: x.from,
+    to: x.to,
+    seed: x.seed(),
     lesson: hole.lesson,
     fix: { ask: hole.ask, options: d.shuffle(hole.options) },
     create: () => {
@@ -186,4 +192,18 @@ function make(day: number): Mission {
       };
     },
   };
+}
+
+function make(day: number): Mission {
+  const d = new Dice(day);
+  const city = TOWNS[deal(day, TOWNS.length, 5)];
+  const hole = holes[deal(day, holes.length, 31)];
+  const owner = OWNERS[deal(day, OWNERS.length, 77)];
+  const site: Site = { id: city.id, name: city.name, map: city.map, look: { ...city.look, light: d.pick(['day', 'dusk', 'night'] as const) } };
+  const [from, to] = d.shuffle(PLACES).map(([kind, name]): Place => ({ kind, name }));
+  const route = findRoute(site, d, from, to);
+  const date = dateOf(day);
+  const title = { en: `The shift of ${date.en}`, ru: `Смена за ${date.ru}` };
+  const m = assemble({ d, id: dayId(day), sub: owner.sub, site, route, from, to, hole, seed: () => d.int(1, 9999), title, brief: owner.brief });
+  return { ...m, day };
 }

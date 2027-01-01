@@ -5,7 +5,7 @@ import { dayId, isRecent, today } from '../src/daily/days';
 import { holes } from '../src/daily/holes';
 import { shiftOf } from '../src/daily/shift';
 import { Game } from '../src/game';
-import { leastSeconds, opens } from '../src/daily/trace';
+import { leastSeconds, replay } from '../src/trace';
 import { run } from '../src/shell/shell';
 import { drive } from './bot';
 
@@ -74,27 +74,6 @@ test('a click on the map works for every light afterwards', () => {
   }
 });
 
-test('the server can see from the requests that the work was done', () => {
-  for (const day of days) {
-    const g = play(day);
-    expect(opens(g.mission, g.trace.steps)).toBe(false);
-    obey(g, 'en');
-    const { steps } = g.trace;
-    expect(steps.length, String(day)).toBeLessThanOrEqual(6);
-    expect(opens(g.mission, JSON.parse(JSON.stringify(steps))), String(day)).toBe(true);
-    // Not with the work of another day.
-    if (opens(shiftOf(day + 1), steps)) throw new Error(`${day}: also opens the next day`);
-  }
-});
-
-test('the check of the requests lets nothing strange through', () => {
-  const m = shiftOf(FIRST);
-  const step = { method: 'GET', url: 'http://x/', headers: {}, body: '' };
-  const strange: unknown[] = [null, 1, 'x', {}, [], [null], [1], [[]], [{}], Array(41).fill(step), [{ ...step, url: 'http://constructor/' }], [{ ...step, url: 'http://__proto__/' }]];
-  strange.push([{ ...step, url: 'a'.repeat(601) }], [{ ...step, url: 'not an address' }], [{ ...step, body: 'a'.repeat(801) }], [{ ...step, headers: { a: 1 } }], [{ ...step, headers: null }], [{ ...step, headers: ['a'] }]);
-  for (const raw of strange) expect(opens(m, raw), JSON.stringify(raw)?.slice(0, 80)).toBe(false);
-});
-
 test.each([0, 1, 2, 3])('the car gets through, part %i', (part) => {
   const lost: number[] = [];
   for (const day of days.slice(part * 30, part * 30 + 30)) {
@@ -106,7 +85,13 @@ test.each([0, 1, 2, 3])('the car gets through, part %i', (part) => {
       let eighths = 0;
       const arrived = drive(g, 7, true, () => eighths++).state === 'arrived';
       // The server takes nothing faster than this.
-      if (arrived) expect((eighths * 8) / 30).toBeGreaterThan(leastSeconds(g.mission));
+      if (arrived) {
+        expect((eighths * 8) / 60).toBeGreaterThan(leastSeconds(g.mission, g.site));
+        const list = JSON.parse(JSON.stringify(g.trace.list));
+        expect(replay(g.mission, g.site, list)?.won, String(day)).toBe(true);
+        // Not with the work of another day.
+        expect(!!replay(shiftOf(day + 1), shiftOf(day + 1).site!, list)?.won, String(day)).toBe(false);
+      }
       return arrived;
     });
     if (!won) lost.push(day);

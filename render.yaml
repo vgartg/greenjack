@@ -23,3 +23,7 @@ services:
       # That takes all 750 free hours of the workspace, so give it a workspace of its own.
       - key: KEEP_AWAKE
         sync: false
+      # Numbers of the GitHub accounts that may put missions of players on the list, separated by commas.
+      # Left empty: that of the author, see server/main.ts.
+      - key: MODERATORS
+        sync: false

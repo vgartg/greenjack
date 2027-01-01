@@ -4,12 +4,13 @@ import { kremen } from './kremen';
 import { solonets } from './solonets';
 import type { City, Site } from './types';
 import { veresk } from './veresk';
+import { zarnitsa } from './zarnitsa';
 import { zaton } from './zaton';
 import { zlatov } from './zlatov';
 
-export { kremen, solonets, veresk, watch, zaton, zlatov };
+export { kremen, solonets, veresk, watch, zarnitsa, zaton, zlatov };
 
-export const cities: City[] = [veresk, solonets, kremen, zlatov, zaton, watch];
+export const cities: City[] = [veresk, solonets, kremen, zlatov, zaton, zarnitsa, watch];
 
 export const missions: Mission[] = cities.flatMap((c) => c.missions);
 

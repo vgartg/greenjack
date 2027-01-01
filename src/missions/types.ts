@@ -12,6 +12,8 @@ export interface Ctx {
   /** Returns false if there is no such junction. */
   force(id: string, axis: Axis): boolean;
   has(id: string): boolean;
+  /** Seconds since the mission was opened. */
+  now(): number;
   /** Boards, radio, bridges, power, trucks and the garage. */
   act(tool: Exclude<Tool, 'light'>, id: string): Outcome;
 }
@@ -108,5 +110,7 @@ export interface Mission {
   case?: Case;
   /** A mission made for one day, counted from 1970. */
   day?: number;
+  /** Made by a player: the end of its address. */
+  level?: string;
   create(): Backend;
 }

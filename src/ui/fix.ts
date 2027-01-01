@@ -27,6 +27,8 @@ export function fixView(
   state: FixState,
   onTry: (index: number) => void,
   onNext: () => void,
+  /** Comes after the answer, or it would give it away. */
+  debrief: () => HTMLElement | null = () => null,
 ): HTMLElement {
   if (!state.solved) return h('div', { class: 'fix' }, h('p', { class: 'brief' }, t(S.fixLocked)));
   const { fix, weakness } = mission;
@@ -64,6 +66,7 @@ export function fixView(
     done && state.news ? h('p', { class: 'goal' }, state.news) : null,
     done && !state.last ? h('button', { type: 'button', class: 'key', onclick: onNext }, t(state.next)) : null,
     done && state.last ? h('p', { class: 'goal' }, t(S.allDone)) : null,
+    done ? debrief() : null,
   );
 }
 

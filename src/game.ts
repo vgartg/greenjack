@@ -1,9 +1,9 @@
 import type { Site } from './cities/types';
 import type { Axis, CityMap } from './city/map';
-import { Trace } from './daily/trace';
 import { findLane, placeBridge, placeSign, toolsOf, type Tool } from './city/gear';
 import { plots, type Placed } from './city/places';
 import { World, type Devices, type Run } from './city/world';
+import { Trace } from './trace';
 import { Steps, type Act } from './missions/steps';
 import type { Backend, Ctx, Mission } from './missions/types';
 import type { Req, Res } from './net/http';
@@ -33,7 +33,7 @@ const HISTORY = 50;
 
 /** One attempt at one mission: the city, the servers and what the player has so far. */
 export class Game {
-  readonly world: World;
+  world: World;
   readonly map: CityMap;
   readonly places: Placed[];
   readonly needs: { id: string; axis: Axis }[];
@@ -41,10 +41,14 @@ export class Game {
   history: Sent[] = [];
   /** Cookies the servers have set. */
   jar: Record<string, string> = {};
-  /** What the server needs to see that a shift of the day was really hacked. */
+  /** What the server needs to repeat all this. */
   readonly trace = new Trace();
   /** While a tool sends thousands of requests, the history stays readable. */
   quiet = false;
+  /** Steps the city had made before it started again. */
+  past = 0;
+  /** The request that has opened something, for the debrief. */
+  hit: Req | null = null;
   private templates: Partial<Record<Tool, Template>> = {};
   /** The same for junctions the player controls by right. It opens nothing else. */
   private mine: Template | null = null;
@@ -61,20 +65,8 @@ export class Game {
   ) {
     const { map } = site;
     this.map = map;
-    const { places, power, garage } = plots(site, mission);
-    this.places = places;
-    const gear = mission.gear ?? {};
-    const devices: Devices = {
-      signs: (gear.signs ?? []).map((s) => placeSign(site, s)),
-      bridges: (gear.bridges ?? []).map((b) => placeBridge(site, b)),
-      power: power && { id: gear.power!.id, plot: power, feeds: gear.power!.feeds, out: 0, rest: 0 },
-      garage: garage && { id: gear.garage!.id, plot: garage, open: 0, inside: 0, leaving: 0 },
-      radio: !!gear.radio,
-      trucks: gear.trucks ?? 0,
-      flood: gear.flood ? findLane(site, gear.flood).key : null,
-    };
-    this.world = new World(map, mission.route, mission.seed, mission.chase ?? null, places, devices, mission.limit);
-    this.world.onRunEnd = (run) => this.events.runEnd?.(run);
+    this.places = plots(site, mission).places;
+    this.world = this.build();
     this.needs = map.routeNeeds(mission.route);
     this.backend = mission.create();
     this.steps = new Map(
@@ -92,17 +84,62 @@ export class Game {
         return outcome;
       },
       has: (id) => this.world.signals.has(id),
+      now: () => this.now / 30,
     };
+  }
+
+  private build(): World {
+    const { site, mission } = this;
+    const { places, power, garage } = plots(site, mission);
+    const gear = mission.gear ?? {};
+    const devices: Devices = {
+      signs: (gear.signs ?? []).map((s) => placeSign(site, s)),
+      bridges: (gear.bridges ?? []).map((b) => placeBridge(site, b)),
+      power: power && { id: gear.power!.id, plot: power, feeds: gear.power!.feeds, out: 0, rest: 0 },
+      garage: garage && { id: gear.garage!.id, plot: garage, open: 0, inside: 0, leaving: 0 },
+      radio: !!gear.radio,
+      trucks: gear.trucks ?? 0,
+      flood: gear.flood ? findLane(site, gear.flood).key : null,
+    };
+    const world = new World(site.map, mission.route, mission.seed, mission.chase ?? null, places, devices, mission.limit);
+    world.onRunEnd = (run) => this.events.runEnd?.(run);
+    return world;
+  }
+
+  /** Steps since the mission was opened. */
+  get now() {
+    return this.past + this.world.ticks;
+  }
+
+  launch() {
+    if (this.world.running) return;
+    this.trace.add([this.now, 'go']);
+    this.world.launch();
+  }
+
+  /** The city from its first second, with the servers as they are. */
+  anew() {
+    this.past = this.now;
+    this.trace.anew(this.past);
+    this.world = this.build();
   }
 
   /** Returns null if the host does not exist as far as the player can see. */
   request(req: Req): Res | null {
-    const res = this.send(req);
+    return this.together(req, 1)[0];
+  }
+
+  /** The same request several times in the same instant. */
+  together(req: Req, times: number): (Res | null)[] {
+    const crowd = {};
+    const all = Array.from({ length: times }, () => this.send(times > 1 ? { ...req, crowd } : req));
+    const res = all.find((r) => r && r.status < 400) ?? all[0];
+    this.trace.request(this.now, req, res, !!this.forced, this.quiet, times);
     if (!this.quiet) this.history = [{ req, status: res?.status ?? 0 }, ...this.history].slice(0, HISTORY);
     this.note({ sent: written(req), got: res ? `HTTP ${res.status}\n${lines(res.headers)}\n\n${res.body}` : '', unseen: this.quiet });
     const hit = this.takeForced();
     if (hit) this.gain({ kind: 'http', req, id: hit.id }, hit);
-    return res;
+    return all;
   }
 
   sniff(): string | null {
@@ -112,6 +149,7 @@ export class Game {
   sendFrame(frame: number[]): string | null {
     const { bus } = this.backend;
     if (!bus) return null;
+    this.trace.add([this.now, 'bus', frame]);
     const answer = bus.send(frame, this.ctx);
     const hit = this.takeForced();
     if (hit) this.gain({ kind: 'bus', frame }, hit);
@@ -152,6 +190,7 @@ export class Game {
   fire(tool: Tool, id: string, axis: Axis = 'NS'): 'locked' | 'busy' | 'done' {
     const tpl = this.templates[tool] ?? (this.obeys(tool, id) ? this.mine : null);
     if (!tpl) return 'locked';
+    this.trace.add([this.now, 'use', tool, id, axis]);
     if (tpl.kind === 'bus') {
       const bus = this.backend.bus!;
       const answer = bus.send(bus.aim(tpl.frame, id, axis), this.ctx);
@@ -173,7 +212,6 @@ export class Game {
     const whole = { ...req, headers: cookie ? { ...req.headers, cookie } : req.headers };
     const res = host(whole, this.ctx);
     const set = /^([^=;]+)=([^;]*)/.exec(res.headers['set-cookie'] ?? '');
-    if (this.mission.day) this.trace.add(whole, res, !!this.forced);
     if (set) this.jar[set[1]] = set[2];
     return res;
   }
@@ -193,6 +231,7 @@ export class Game {
     }
     const first = !this.templates[tool];
     this.templates[tool] = template;
+    if (template.kind === 'http') this.hit = template.req;
     if (first) this.events.access?.(tool, id);
   }
 }

@@ -1,4 +1,4 @@
-import { ApiError, type Account } from '../account';
+import { ApiError, type Account, type Ticks } from '../account';
 import { cities } from '../cities';
 import { rankOf } from '../marks';
 import { isObvious } from '../passwords';
@@ -8,9 +8,11 @@ import { Dialog } from './dialog';
 import { h } from './dom';
 import { getLang, t } from './i18n';
 import { countLamps } from './region';
+import { consentBoxes, docLink, type Boxes } from './legal';
+import { ME } from './names';
 import { fill, S } from './strings';
 
-type Page = 'login' | 'register' | 'recover' | 'me' | 'name' | 'password' | 'newCode' | 'unlink' | 'delete';
+type Page = 'login' | 'register' | 'recover' | 'me' | 'name' | 'password' | 'newCode' | 'unlink' | 'delete' | 'asks' | 'join';
 type Key = keyof typeof S;
 type Values = Record<string, string>;
 
@@ -19,7 +21,10 @@ const ERRORS: Record<string, [Key, string?]> = {
   name: ['errName', 'name'],
   password: ['errPassword', 'password'],
   obvious: ['errObvious', 'password'],
+  rude: ['errRude', 'name'],
   taken: ['errTaken', 'name'],
+  consent: ['errConsent'],
+  late: ['errLate'],
   login: ['errLogin'],
   code: ['errCode'],
   wrong: ['errWrong', 'old'],
@@ -69,7 +74,7 @@ export class SignDialog {
     return this.dialog.open;
   }
 
-  show(page: Page = this.account.state === 'in' ? 'me' : this.account.progressIsHere() ? 'register' : 'login') {
+  show(page: Page = this.account.state === 'in' ? (this.account.me!.asks ? 'asks' : 'me') : this.account.progressIsHere() ? 'register' : 'login') {
     this.page = page;
     this.notice = '';
     this.render();
@@ -80,6 +85,7 @@ export class SignDialog {
 
   /** What came of the trip to GitHub. */
   tell(result: string) {
+    if (result === 'new') return this.show('join');
     this.show();
     this.notice = NOTICES[result] ?? 'ghFailed';
     this.render();
@@ -88,9 +94,10 @@ export class SignDialog {
   /** Something has changed elsewhere. A form that is being filled in stays as it is. */
   refresh() {
     const { state } = this.account;
-    const outside = ['login', 'register', 'recover'].includes(this.page);
+    const outside = ['login', 'register', 'recover', 'join'].includes(this.page);
     if (this.code) return;
-    if (state === 'in' && (this.page === 'me' || outside)) this.page = 'me';
+    if (this.page === 'asks' && state === 'in' && this.account.me!.asks) return;
+    if (state === 'in' && (this.page === 'me' || this.page === 'asks' || outside)) this.page = this.account.me!.asks ? 'asks' : 'me';
     else if (state === 'in' || outside) return;
     else this.page = 'login';
     const ticking = document.activeElement?.matches('.me-page input');
@@ -111,6 +118,8 @@ export class SignDialog {
       newCode: () => this.viewNewCode(),
       unlink: () => this.viewUnlink(),
       delete: () => this.viewDelete(),
+      asks: () => this.viewAsks(),
+      join: () => this.viewJoin(),
     };
     const titles: Record<Page, string> = {
       login: t(S.account),
@@ -122,6 +131,8 @@ export class SignDialog {
       newCode: t(S.newCode),
       unlink: t(S.unlink),
       delete: t(S.remove_),
+      asks: t(S.asksTitle),
+      join: t(S.account),
     };
     const notice = this.notice && h('p', { class: `notice${this.notice === 'ghLinked' ? ' good' : ''}`, role: 'status' }, t(S[this.notice]));
     this.dialog.show(titles[this.page], notice || null, views[this.page]());
@@ -136,10 +147,10 @@ export class SignDialog {
   }
 
   /** Checks the fields itself: the browser would speak its own language in its own bubble. */
-  private form(fields: Field[], button: string, run: (v: Values) => Promise<void>, danger = false) {
+  private form(fields: Field[], button: string, run: (v: Values, ticks: Ticks) => Promise<void>, danger = false, boxes: Boxes | null = null) {
     const error = h('p', { class: 'error', role: 'alert' });
     const go = h('button', { type: 'submit', class: `key${danger ? ' danger' : ''}` }, button);
-    const form = h('form', { novalidate: true }, ...fields.map((f) => f.el), error, go);
+    const form = h('form', { novalidate: true }, ...fields.map((f) => f.el), boxes?.el ?? null, error, go);
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (go.disabled) return;
@@ -150,14 +161,16 @@ export class SignDialog {
         f.say(wrong ? t(S[wrong]) : '');
         if (wrong) bad ??= f;
       }
+      const ticks = boxes ? boxes.read() : { terms: false, data: false, show: false };
       if (bad) return bad.input.focus();
+      if (!ticks) return;
       go.disabled = true;
       go.style.minWidth = `${go.offsetWidth}px`;
       go.textContent = t(S.moment);
       // A free server may need a minute to wake up. Say so instead of looking frozen.
       const slow = setTimeout(() => (error.textContent = t(S.waking)), 3000);
       try {
-        await run(Object.fromEntries(fields.map((f) => [f.name, f.input.value])));
+        await run(Object.fromEntries(fields.map((f) => [f.name, f.input.value])), ticks);
       } catch (err) {
         clearTimeout(slow);
         const { code, wait } = err instanceof ApiError ? err : new ApiError('server');
@@ -277,7 +290,34 @@ export class SignDialog {
       h('p', {}, t(S.registerNote)),
       this.github(t(S.ghRegister)),
       this.or(),
-      this.form([name, this.newPassword(() => name.input.value)], t(S.register), async (v) => this.showCode(await this.account.register(v.name, v.password))),
+      this.form([name, this.newPassword(() => name.input.value)], t(S.register), async (v, ticks) => this.showCode(await this.account.register(v.name, v.password, ticks)), false, consentBoxes()),
+    );
+  }
+
+  /** Back from GitHub for the first time: nothing is stored yet. */
+  private viewJoin() {
+    return h(
+      'div',
+      {},
+      h('p', {}, t(S.asksNew)),
+      this.form([], t(S.goOn), async (_, ticks) => {
+        await this.account.joinGithub(ticks);
+        this.dialog.close();
+      }, false, consentBoxes()),
+      this.back('login'),
+    );
+  }
+
+  private viewAsks() {
+    return h(
+      'div',
+      {},
+      h('p', {}, t(S.asksNote)),
+      this.form([], t(S.accept), async (_, ticks) => {
+        await this.account.accept(ticks);
+        this.dialog.close();
+      }, false, consentBoxes()),
+      this.back('me'),
     );
   }
 
@@ -346,16 +386,17 @@ export class SignDialog {
       error.textContent = '';
       try {
         await account.setListed(tick.checked);
-      } catch {
+      } catch (e) {
         tick.checked = me.listed;
-        error.textContent = t(S.errOffline);
+        error.textContent = t(e instanceof ApiError && e.code === 'rude' ? S.errRude : e instanceof ApiError && e.code === 'consent' ? S.asksNote : S.errOffline);
       }
     });
     const since = new Date(me.since).toLocaleDateString(getLang() === 'ru' ? 'ru-RU' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
     return h(
       'div',
       { class: 'me-page' },
-      h('p', { class: `sync ${account.sync}` }, t(S[account.sync])),
+      me.asks ? h('div', { class: 'notice' }, h('p', {}, t(S.asksNote)), h('button', { type: 'button', class: 'key', onclick: () => this.show('asks') }, t(S.asksTitle))) : h('p', { class: `sync ${account.sync}` }, t(S[account.sync])),
+      h('a', { class: 'key to-page', href: ME, onclick: () => this.dialog.close() }, t(S.myPage)),
       h(
         'div',
         { class: 'record' },
@@ -387,7 +428,7 @@ export class SignDialog {
                   : null,
             )
           : null,
-        h('div', {}, h('dt', {}, t(S.listed)), h('dd', {}, h('label', {}, tick, t(S.listMe)))),
+        h('div', {}, h('dt', {}, t(S.listed)), h('dd', { class: 'stack' }, h('label', {}, tick, t(S.listMe)), docLink('publish', t(S.tickShowDoc)))),
         row(t(S.devices), String(me.sessions), me.sessions > 1 ? act('mini', t(S.closeOthers), () => account.closeOthers(), 'errOffline') : null),
         row(t(S.since), since),
       ),
@@ -403,6 +444,7 @@ export class SignDialog {
         h('button', { type: 'button', class: 'plain', onclick: () => this.show('delete') }, t(S.remove_)),
       ),
       h('p', { class: 'fine-print' }, t(S.logoutNote)),
+      h('p', { class: 'fine-print doc-links' }, docLink('terms'), docLink('privacy'), docLink('consent')),
     );
   }
 

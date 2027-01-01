@@ -10,6 +10,7 @@ export interface PatchActions {
   onNight: () => void;
   onNext: () => void;
   toLogs: () => void;
+  debrief: () => HTMLElement | null;
 }
 
 /** The code of the server with places to change, and how the night went with it. */
@@ -58,6 +59,7 @@ export function patchView(desk: Desk, state: { solved: boolean; fixed: boolean; 
     !!shut && state.news && h('p', { class: 'goal' }, state.news),
     !!shut && state.last && h('p', { class: 'goal' }, t(S.allDone)),
     (!!shut || state.fixed) && h('button', { type: 'button', class: 'key', onclick: act.onNext }, t(S.nextCase)),
+    (!!shut || state.fixed) && act.debrief(),
   );
 }
 

@@ -62,4 +62,11 @@ export function newRecoveryCode(): string {
   return out.join('').replace(/(.{4})(?=.)/g, '$1-');
 }
 
+/** The end of a public address, about 59 random bits: says nothing about its owner and cannot be counted through. */
+export function newHandle(): string {
+  let out = '';
+  while (out.length < 12) for (const b of randomBytes(24)) if (b < 240 && out.length < 12) out += LETTERS[b % 30];
+  return out.toLowerCase();
+}
+
 export const hashRecovery = (code: string) => sha256(code.toUpperCase().replace(/[^A-Z0-9]/g, ''));

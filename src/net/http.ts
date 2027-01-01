@@ -8,6 +8,8 @@ export interface Req {
   /** Names are lower case. */
   headers: Record<string, string>;
   body: string;
+  /** Shared by requests that arrive in the same instant: each of them sees what the others have read, not what they have written. */
+  crowd?: Record<string, unknown>;
 }
 
 export interface Res {
@@ -22,6 +24,7 @@ const REASONS: Record<number, string> = {
   400: 'Bad Request',
   401: 'Unauthorized',
   403: 'Forbidden',
+  429: 'Too Many Requests',
   404: 'Not Found',
   402: 'Payment Required',
   405: 'Method Not Allowed',

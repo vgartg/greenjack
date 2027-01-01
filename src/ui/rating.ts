@@ -5,6 +5,7 @@ import { Dialog } from './dialog';
 import { h } from './dom';
 import { t } from './i18n';
 import { lampWord } from './lamps';
+import { nameOf } from './names';
 import { fill, S } from './strings';
 
 const SHORT = 5;
@@ -14,7 +15,7 @@ export const RATING = '#rating';
 export class RatingView {
   private dialog = new Dialog('rating');
   /** The page. Stands in place of the board and the desk. */
-  readonly page = h('section', { class: 'rating-page' });
+  readonly el = h('section', { class: 'page rating-page' });
 
   /** From the board, so Back leads there. */
   private came = false;
@@ -24,8 +25,16 @@ export class RatingView {
     private onSignIn: () => void,
   ) {}
 
+  match = (hash: string) => hash === RATING && this.account.state !== 'none';
+
   get open() {
     return location.hash === RATING;
+  }
+
+  enter() {
+    this.close();
+    void this.account.loadRating();
+    this.fillPage();
   }
 
   show() {
@@ -68,14 +77,14 @@ export class RatingView {
   fillPage() {
     const { rating } = this.account;
     const back = h('button', { type: 'button', class: 'key', onclick: () => this.leave() }, t(S.ratingBack));
-    const held = this.page.contains(document.activeElement) ? document.activeElement!.tagName : '';
-    this.page.replaceChildren(
+    const held = this.el.contains(document.activeElement) ? document.activeElement!.tagName : '';
+    this.el.replaceChildren(
       h('div', { class: 'top' }, h('h2', { tabindex: '-1' }, t(S.ratingFull)), back),
       h('p', { class: 'note' }, fill(t(S.ratingHow), { all: missions.length * 3 })),
       this.list(20),
       h('div', { class: 'table-foot' }, rating && this.own(rating)),
     );
-    if (held) this.page.querySelector<HTMLElement>(held.toLowerCase())?.focus({ preventScroll: true });
+    if (held) this.el.querySelector<HTMLElement>(held.toLowerCase())?.focus({ preventScroll: true });
   }
 
   private go() {
@@ -97,12 +106,12 @@ export class RatingView {
     return h(
       'ol',
       { class: 'rows' },
-      ...rating.top.slice(0, size).map(({ name, lamps, me }, i) =>
+      ...rating.top.slice(0, size).map(({ name, handle, lamps, me }, i) =>
         h(
           'li',
           { class: me ? 'me-row' : '' },
           h('b', {}, String(i + 1)),
-          h('span', {}, (name ?? t(S.nameless)) + (me ? ` (${t(S.you)})` : '')),
+          h('span', {}, nameOf(name, handle, me)),
           h('small', {}, t(rankOf(lamps).name)),
           h('strong', {}, lampWord(lamps)),
         ),

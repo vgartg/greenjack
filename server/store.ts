@@ -1,6 +1,10 @@
 import pg from 'pg';
 import { merge, type Marks } from '../src/marks';
+import type { Career } from '../src/awards';
+import type { Proofs } from '../src/deeds';
+import type { Level } from '../src/levels';
 import { countLamps } from './lamps';
+import { newHandle } from './secrets';
 
 export interface Github {
   id: string;
@@ -13,12 +17,21 @@ export interface User {
   /** Empty for a player who only ever came through GitHub. The same goes for the recovery code. */
   pass: string;
   recovery: string;
+  /** As the browser says. Opens cities and remembers hints, but counts for nothing in front of others. */
   marks: Marks;
+  /** What the server has seen for itself. */
+  proofs: Proofs;
+  /** Awards and when they were given, in seconds since 1970. */
+  awards: Record<string, number>;
+  /** The end of the address of the player's page. Says nothing about the player and can be changed. */
+  handle: string;
+  /** Version of the documents the player has agreed to, or empty. */
+  terms: string;
   /** GitHub's own number for the player, and the name it had when it was linked. */
   githubId: string | null;
   githubName: string | null;
   created: Date;
-  /** Wants to be named in the rating and in the table of the day. */
+  /** Has agreed to be named in the tables and to have a page others can open. */
   listed: boolean;
 }
 
@@ -33,22 +46,72 @@ export interface Shift {
 
 export interface Place {
   userId: string;
-  /** Null if the player would rather not be named. */
+  /** Both are null if the player would rather not be named. */
   name: string | null;
+  handle: string | null;
   seconds: number;
   hints: number;
 }
 
 export interface Rated {
   userId: string;
-  /** Null if the player would rather not be named. */
+  /** Both are null if the player would rather not be named. */
   name: string | null;
+  handle: string | null;
   lamps: number;
+}
+
+/**
+ * `link`: whoever has the address can play it. `asked`: the author would like it on the list. `open`: on the list.
+ * `hidden`: taken down, by reports or by a moderator.
+ */
+export type LevelState = 'link' | 'asked' | 'open' | 'hidden';
+
+export interface StoredLevel {
+  slug: string;
+  userId: string;
+  /** The author, if the author may be named. */
+  author: string | null;
+  handle: string | null;
+  level: Level;
+  state: LevelState;
+  created: Date;
+  /** Others who have got through. */
+  wins: number;
+  reports: number;
+}
+
+/** What the player has agreed to, with the version of the text. */
+export interface Agreement {
+  terms: string;
+  listed: boolean;
 }
 
 export interface Store {
   /** Null if the name or the GitHub account is taken. */
-  create(name: string, key: string, pass: string, recovery: string, marks: Marks, github?: Github): Promise<User | null>;
+  create(name: string, key: string, pass: string, recovery: string, marks: Marks, agreed: Agreement, github?: Github): Promise<User | null>;
+  byHandle(handle: string): Promise<User | null>;
+  /** A new address for the page. The old one leads nowhere. */
+  newHandle(id: string): Promise<string>;
+  accept(id: string, agreed: Agreement): Promise<void>;
+  /** Changes what has been proved, one change after another even if two devices report at once. */
+  prove(id: string, change: (now: Proofs) => Proofs): Promise<Proofs>;
+  /** False if somebody else has already shown this very run. */
+  claimRun(hash: string, id: string): Promise<boolean>;
+  setAwards(id: string, awards: Record<string, number>): Promise<void>;
+  career(id: string): Promise<Omit<Career, 'proofs'>>;
+  /** False if the player has as many as allowed. */
+  addLevel(slug: string, id: string, level: Level, most: number): Promise<boolean>;
+  level(slug: string): Promise<StoredLevel | null>;
+  /** One player's own, those on the list, or those waiting for a moderator. */
+  levels(which: { by: string } | 'open' | 'waiting'): Promise<StoredLevel[]>;
+  setLevelState(slug: string, state: LevelState): Promise<void>;
+  /** A moderator has looked: earlier complaints are settled. */
+  clearReports(slug: string): Promise<void>;
+  removeLevel(slug: string): Promise<void>;
+  addWin(slug: string, id: string): Promise<void>;
+  /** Counts each player once. Returns how many there are. */
+  report(slug: string, id: string, why: string): Promise<number>;
   byGithub(githubId: string): Promise<User | null>;
   /** False if the name is taken. */
   rename(id: string, name: string, key: string): Promise<boolean>;
@@ -65,7 +128,7 @@ export interface Store {
   /** Signs out every device but this one. */
   closeOthers(id: string, hash: string): Promise<void>;
   countSessions(id: string): Promise<number>;
-  setListed(id: string, listed: boolean): Promise<void>;
+  setListed(id: string, listed: boolean, terms: string): Promise<void>;
   /** Starts the clock, or returns the one that is running. */
   startShift(day: number, id: string): Promise<Shift>;
   shift(day: number, id: string): Promise<Shift | null>;
@@ -86,14 +149,16 @@ export const MAX_SESSIONS = 20;
 /** For development and tests: forgets everything on exit. */
 export class MemoryStore implements Store {
   private users = new Map<string, User & { key: string; lamps: number; since: number }>();
+  private runs = new Map<string, string>();
+  private made = new Map<string, Omit<StoredLevel, 'author' | 'handle' | 'wins' | 'reports'> & { won: Set<string>; told: Set<string> }>();
   private ticks = 0;
   private sessions = new Map<string, { id: string; expires: number }>();
   private last = 0;
   private shifts = new Map<string, Shift & { day: number }>();
 
-  async create(name: string, key: string, pass: string, recovery: string, marks: Marks, github?: Github) {
+  async create(name: string, key: string, pass: string, recovery: string, marks: Marks, agreed: Agreement, github?: Github) {
     if ((await this.byKey(key)) || (github && (await this.byGithub(github.id)))) return null;
-    const user = { id: String(++this.last), name, key, pass, recovery, marks, githubId: github?.id ?? null, githubName: github?.login ?? null, created: new Date(), listed: false, lamps: countLamps(marks), since: ++this.ticks };
+    const user = { id: String(++this.last), name, key, pass, recovery, marks, proofs: {}, awards: {}, handle: newHandle(), ...agreed, githubId: github?.id ?? null, githubName: github?.login ?? null, created: new Date(), lamps: 0, since: ++this.ticks };
     this.users.set(user.id, user);
     return user;
   }
@@ -121,13 +186,87 @@ export class MemoryStore implements Store {
   async addMarks(id: string, marks: Marks) {
     const user = this.users.get(id)!;
     user.marks = merge(user.marks, marks);
-    const lamps = countLamps(user.marks);
-    if (lamps !== user.lamps) Object.assign(user, { lamps, since: ++this.ticks });
     return user.marks;
+  }
+  async byHandle(handle: string) {
+    return [...this.users.values()].find((u) => u.handle === handle) ?? null;
+  }
+  async newHandle(id: string) {
+    return (this.users.get(id)!.handle = newHandle());
+  }
+  async accept(id: string, agreed: Agreement) {
+    Object.assign(this.users.get(id)!, agreed);
+  }
+  async prove(id: string, change: (now: Proofs) => Proofs) {
+    const user = this.users.get(id)!;
+    user.proofs = change(user.proofs);
+    const lamps = countLamps(user.proofs);
+    if (lamps !== user.lamps) Object.assign(user, { lamps, since: ++this.ticks });
+    return user.proofs;
+  }
+  async claimRun(hash: string, id: string) {
+    if (!this.runs.has(hash)) this.runs.set(hash, id);
+    return this.runs.get(hash) === id;
+  }
+  async setAwards(id: string, awards: Record<string, number>) {
+    const user = this.users.get(id)!;
+    user.awards = { ...awards, ...user.awards };
+  }
+  async career(id: string) {
+    const done = [...this.shifts.values()].filter((s) => s.userId === id && s.seconds !== null);
+    const fast = done.filter((s) => !s.hints).map((s) => s.seconds!);
+    const levels = [...this.made.values()];
+    return {
+      days: await this.daysOf(id),
+      sprint: fast.length ? Math.min(...fast) : null,
+      guests: new Set(levels.filter((l) => l.userId === id).flatMap((l) => [...l.won])).size,
+      visits: levels.filter((l) => l.won.has(id)).length,
+    };
+  }
+  private told(slug: string): StoredLevel | null {
+    const l = this.made.get(slug);
+    if (!l) return null;
+    const { won, told, ...rest } = l;
+    const by = this.users.get(l.userId)!;
+    return { ...rest, author: by.listed ? by.name : null, handle: by.listed ? by.handle : null, wins: won.size, reports: told.size };
+  }
+  async addLevel(slug: string, id: string, level: Level, most: number) {
+    if ([...this.made.values()].filter((l) => l.userId === id).length >= most) return false;
+    this.made.set(slug, { slug, userId: id, level, state: 'link', created: new Date(), won: new Set(), told: new Set() });
+    return true;
+  }
+  async level(slug: string) {
+    return this.told(slug);
+  }
+  async levels(which: { by: string } | 'open' | 'waiting') {
+    const all = [...this.made.keys()].map((s) => this.told(s)!).reverse();
+    if (typeof which === 'object') return all.filter((l) => l.userId === which.by);
+    return which === 'open' ? all.filter((l) => l.state === 'open').sort((a, b) => b.wins - a.wins).slice(0, 60) : all.filter((l) => l.state === 'asked' || l.reports > 0);
+  }
+  async setLevelState(slug: string, state: LevelState) {
+    this.made.get(slug)!.state = state;
+  }
+  async clearReports(slug: string) {
+    this.made.get(slug)!.told.clear();
+  }
+  async removeLevel(slug: string) {
+    this.made.delete(slug);
+  }
+  async addWin(slug: string, id: string) {
+    this.made.get(slug)!.won.add(id);
+  }
+  async report(slug: string, id: string) {
+    return this.made.get(slug)!.told.add(id).size;
   }
   async remove(id: string) {
     this.users.delete(id);
     for (const [key, s] of this.shifts) if (s.userId === id) this.shifts.delete(key);
+    for (const [hash, by] of this.runs) if (by === id) this.runs.delete(hash);
+    for (const [slug, l] of this.made) {
+      if (l.userId === id) this.made.delete(slug);
+      l.won.delete(id);
+      l.told.delete(id);
+    }
     await this.closeAll(id);
   }
   async openSession(hash: string, id: string, days: number) {
@@ -172,8 +311,8 @@ export class MemoryStore implements Store {
   async table(day: number, size: number, id: string | null) {
     const all = [...this.shifts.values()].filter((s) => s.day === day && s.seconds !== null).sort((a, b) => a.seconds! - b.seconds! || Number(a.userId) - Number(b.userId));
     const top = all.slice(0, size).map(({ userId, seconds, hints }) => {
-      const { name, listed } = this.users.get(userId)!;
-      return { userId, name: listed ? name : null, seconds: seconds!, hints };
+      const { name, handle, listed } = this.users.get(userId)!;
+      return { userId, name: listed ? name : null, handle: listed ? handle : null, seconds: seconds!, hints };
     });
     const at = all.findIndex((s) => s.userId === id);
     return { top, total: all.length, place: at < 0 ? null : at + 1 };
@@ -182,7 +321,7 @@ export class MemoryStore implements Store {
     const all = [...this.users.values()].filter((u) => u.lamps > 0).sort((a, b) => b.lamps - a.lamps || a.since - b.since);
     const at = all.findIndex((u) => u.id === id);
     return {
-      top: all.slice(0, size).map(({ id: userId, name, listed, lamps }) => ({ userId, name: listed ? name : null, lamps })),
+      top: all.slice(0, size).map(({ id: userId, name, handle, listed, lamps }) => ({ userId, name: listed ? name : null, handle: listed ? handle : null, lamps })),
       place: at < 0 ? null : at + 1,
       lamps: all[at]?.lamps ?? 0,
     };
@@ -223,10 +362,56 @@ const SCHEMA = `
   CREATE INDEX IF NOT EXISTS shifts_user ON shifts (user_id);
   ALTER TABLE users ADD COLUMN IF NOT EXISTS lamps integer;
   ALTER TABLE users ADD COLUMN IF NOT EXISTS lamps_at timestamptz NOT NULL DEFAULT now();
-  CREATE INDEX IF NOT EXISTS users_rating ON users (lamps DESC, lamps_at, id) WHERE lamps > 0;
+  DROP INDEX IF EXISTS users_rating;
+  ALTER TABLE users ADD COLUMN IF NOT EXISTS proofs jsonb NOT NULL DEFAULT '{}';
+  ALTER TABLE users ADD COLUMN IF NOT EXISTS awards jsonb NOT NULL DEFAULT '{}';
+  ALTER TABLE users ADD COLUMN IF NOT EXISTS proven integer NOT NULL DEFAULT 0;
+  ALTER TABLE users ADD COLUMN IF NOT EXISTS proven_at timestamptz NOT NULL DEFAULT now();
+  ALTER TABLE users ADD COLUMN IF NOT EXISTS handle text UNIQUE;
+  ALTER TABLE users ADD COLUMN IF NOT EXISTS terms text NOT NULL DEFAULT '';
+  -- Ticked before there was a document to agree to: asked again together with the others.
+  UPDATE users SET listed = false WHERE listed AND terms = '';
+  CREATE INDEX IF NOT EXISTS users_proven ON users (proven DESC, proven_at, id) WHERE proven > 0;
+  -- Who has agreed to what and when: the law asks the site to be able to show it.
+  CREATE TABLE IF NOT EXISTS agreements (
+    user_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
+    what text NOT NULL,
+    version text NOT NULL,
+    given boolean NOT NULL,
+    at timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE INDEX IF NOT EXISTS agreements_user ON agreements (user_id);
+  CREATE TABLE IF NOT EXISTS runs (
+    hash text PRIMARY KEY,
+    user_id bigint NOT NULL REFERENCES users ON DELETE CASCADE
+  );
+  CREATE INDEX IF NOT EXISTS runs_user ON runs (user_id);
+  CREATE TABLE IF NOT EXISTS levels (
+    slug text PRIMARY KEY,
+    user_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
+    level jsonb NOT NULL,
+    state text NOT NULL DEFAULT 'link',
+    created timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE INDEX IF NOT EXISTS levels_user ON levels (user_id);
+  CREATE INDEX IF NOT EXISTS levels_state ON levels (state) WHERE state <> 'link';
+  CREATE TABLE IF NOT EXISTS wins (
+    slug text NOT NULL REFERENCES levels ON DELETE CASCADE,
+    user_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
+    PRIMARY KEY (slug, user_id)
+  );
+  CREATE INDEX IF NOT EXISTS wins_user ON wins (user_id);
+  CREATE TABLE IF NOT EXISTS reports (
+    slug text NOT NULL REFERENCES levels ON DELETE CASCADE,
+    user_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
+    why text NOT NULL,
+    at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (slug, user_id)
+  );
+  CREATE INDEX IF NOT EXISTS reports_user ON reports (user_id);
 `;
 
-const COLUMNS = 'users.id::text, name, pass, recovery, marks, github_id AS "githubId", github_name AS "githubName", created, listed';
+const COLUMNS = 'users.id::text, name, pass, recovery, marks, proofs, awards, handle, terms, github_id AS "githubId", github_name AS "githubName", created, listed';
 /** Postgres refuses a second row with the same name or GitHub account. */
 const isTaken = (e: unknown) => (e as { code?: string }).code === '23505';
 
@@ -266,18 +451,109 @@ export class PgStore implements Store {
 
   private async prepare() {
     await this.pool.query(SCHEMA);
-    // Players from before there was a rating.
-    const { rows } = await this.pool.query<{ id: string; marks: Marks }>('SELECT id::text, marks FROM users WHERE lamps IS NULL');
-    for (const { id, marks } of rows) await this.pool.query('UPDATE users SET lamps = $2, lamps_at = created WHERE id = $1 AND lamps IS NULL', [id, countLamps(marks)]);
+    // Players from before there were pages.
+    const { rows } = await this.pool.query<{ id: string }>('SELECT id::text FROM users WHERE handle IS NULL');
+    for (const { id } of rows) await this.pool.query('UPDATE users SET handle = $2 WHERE id = $1 AND handle IS NULL', [id, newHandle()]);
   }
 
-  async create(name: string, key: string, pass: string, recovery: string, marks: Marks, github?: Github) {
+  async create(name: string, key: string, pass: string, recovery: string, marks: Marks, { terms, listed }: Agreement, github?: Github) {
     const { rows } = await this.query<User>(
-      `INSERT INTO users (name, key, pass, recovery, marks, github_id, github_name, lamps) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-       ON CONFLICT DO NOTHING RETURNING ${COLUMNS}`,
-      [name, key, pass, recovery, JSON.stringify(marks), github?.id ?? null, github?.login ?? null, countLamps(marks)],
+      `WITH made AS (
+         INSERT INTO users (name, key, pass, recovery, marks, github_id, github_name, handle, terms, listed) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+         ON CONFLICT DO NOTHING RETURNING *
+       ), noted AS (
+         INSERT INTO agreements (user_id, what, version, given) SELECT id, what, $9, what <> 'public' OR $10 FROM made, unnest(ARRAY['terms', 'data', 'public']) AS what
+       ) SELECT ${COLUMNS.replace('users.', '')} FROM made`,
+      [name, key, pass, recovery, JSON.stringify(marks), github?.id ?? null, github?.login ?? null, newHandle(), terms, listed],
     );
     return rows[0] ?? null;
+  }
+  async byHandle(handle: string) {
+    const { rows } = await this.query<User>(`SELECT ${COLUMNS} FROM users WHERE handle = $1`, [handle]);
+    return rows[0] ?? null;
+  }
+  async newHandle(id: string) {
+    const handle = newHandle();
+    await this.query('UPDATE users SET handle = $2 WHERE id = $1', [id, handle]);
+    return handle;
+  }
+  async accept(id: string, { terms, listed }: Agreement) {
+    await this.query(
+      `WITH now AS (UPDATE users SET terms = $2, listed = $3 WHERE id = $1 RETURNING id)
+       INSERT INTO agreements (user_id, what, version, given) SELECT id, what, $2, what <> 'public' OR $3 FROM now, unnest(ARRAY['terms', 'data', 'public']) AS what`,
+      [id, terms, listed],
+    );
+  }
+  async prove(id: string, change: (now: Proofs) => Proofs) {
+    return this.locked(async (client) => {
+      const { rows } = await client.query<{ proofs: Proofs }>('SELECT proofs FROM users WHERE id = $1 FOR UPDATE', [id]);
+      const proofs = change(rows[0]?.proofs ?? {});
+      await client.query('UPDATE users SET proofs = $2, proven = $3, proven_at = CASE WHEN proven = $3 THEN proven_at ELSE now() END WHERE id = $1', [id, JSON.stringify(proofs), countLamps(proofs)]);
+      return proofs;
+    });
+  }
+  async claimRun(hash: string, id: string) {
+    await this.query('INSERT INTO runs (hash, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [hash, id]);
+    const { rows } = await this.query<{ by: string }>('SELECT user_id::text AS by FROM runs WHERE hash = $1', [hash]);
+    return rows[0]?.by === id;
+  }
+  async setAwards(id: string, awards: Record<string, number>) {
+    await this.query('UPDATE users SET awards = $2::jsonb || awards WHERE id = $1', [id, JSON.stringify(awards)]);
+  }
+  async career(id: string) {
+    const [days, { rows }] = await Promise.all([
+      this.daysOf(id),
+      this.query<Omit<Career, 'proofs' | 'days'>>(
+        `SELECT (SELECT min(seconds) FROM shifts WHERE user_id = $1 AND hints = 0) AS sprint,
+           (SELECT count(DISTINCT wins.user_id)::int FROM wins JOIN levels USING (slug) WHERE levels.user_id = $1) AS guests,
+           (SELECT count(*)::int FROM wins WHERE user_id = $1) AS visits`,
+        [id],
+      ),
+    ]);
+    return { days, ...rows[0] };
+  }
+  async addLevel(slug: string, id: string, level: Level, most: number) {
+    return this.locked(async (client) => {
+      // The player's row is the lock: two at once must not get past the limit.
+      await client.query('SELECT 1 FROM users WHERE id = $1 FOR UPDATE', [id]);
+      const { rowCount } = await client.query('INSERT INTO levels (slug, user_id, level) SELECT $1, $2, $3 WHERE (SELECT count(*) FROM levels WHERE user_id = $2) < $4', [slug, id, JSON.stringify(level), most]);
+      return rowCount === 1;
+    });
+  }
+  private async pick(rest: string, args: unknown[] = []) {
+    const { rows } = await this.query<StoredLevel>(
+      `SELECT slug, levels.user_id::text AS "userId", CASE WHEN listed THEN name END AS author, CASE WHEN listed THEN handle END AS handle, level, state, levels.created,
+         (SELECT count(*)::int FROM wins WHERE wins.slug = levels.slug) AS wins, (SELECT count(*)::int FROM reports WHERE reports.slug = levels.slug) AS reports
+       FROM levels JOIN users ON users.id = levels.user_id ${rest}`,
+      args,
+    );
+    return rows;
+  }
+  async level(slug: string) {
+    return (await this.pick('WHERE slug = $1', [slug]))[0] ?? null;
+  }
+  levels(which: { by: string } | 'open' | 'waiting') {
+    if (typeof which === 'object') return this.pick('WHERE levels.user_id = $1 ORDER BY levels.created DESC', [which.by]);
+    return which === 'open'
+      ? this.pick(`WHERE state = 'open' ORDER BY wins DESC, levels.created DESC LIMIT 60`)
+      : this.pick(`WHERE state = 'asked' OR slug IN (SELECT slug FROM reports) ORDER BY levels.created LIMIT 100`);
+  }
+  async setLevelState(slug: string, state: LevelState) {
+    await this.query('UPDATE levels SET state = $2 WHERE slug = $1', [slug, state]);
+  }
+  async clearReports(slug: string) {
+    await this.query('DELETE FROM reports WHERE slug = $1', [slug]);
+  }
+  async removeLevel(slug: string) {
+    await this.query('DELETE FROM levels WHERE slug = $1', [slug]);
+  }
+  async addWin(slug: string, id: string) {
+    await this.query('INSERT INTO wins (slug, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [slug, id]);
+  }
+  async report(slug: string, id: string, why: string) {
+    await this.query('INSERT INTO reports (slug, user_id, why) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [slug, id, why]);
+    const { rows } = await this.query<{ n: number }>('SELECT count(*)::int AS n FROM reports WHERE slug = $1', [slug]);
+    return rows[0].n;
   }
   async byKey(key: string) {
     const { rows } = await this.query<User>(`SELECT ${COLUMNS} FROM users WHERE key = $1`, [key]);
@@ -307,16 +583,22 @@ export class PgStore implements Store {
     await this.query('UPDATE users SET pass = $2, recovery = $3 WHERE id = $1', [id, pass, recovery]);
   }
   async addMarks(id: string, marks: Marks) {
+    // Two devices may save at once: the row stays locked while the marks are joined.
+    return this.locked(async (client) => {
+      const { rows } = await client.query<{ marks: Marks }>('SELECT marks FROM users WHERE id = $1 FOR UPDATE', [id]);
+      const joined = merge(rows[0]?.marks ?? {}, marks);
+      await client.query('UPDATE users SET marks = $2 WHERE id = $1', [id, JSON.stringify(joined)]);
+      return joined;
+    });
+  }
+  private async locked<T>(work: (client: pg.PoolClient) => Promise<T>): Promise<T> {
     await this.query('SELECT 1');
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
-      // Two devices may save at once: the row stays locked while the marks are joined.
-      const { rows } = await client.query<{ marks: Marks }>('SELECT marks FROM users WHERE id = $1 FOR UPDATE', [id]);
-      const joined = merge(rows[0]?.marks ?? {}, marks);
-      await client.query('UPDATE users SET marks = $2, lamps = $3, lamps_at = CASE WHEN lamps = $3 THEN lamps_at ELSE now() END WHERE id = $1', [id, JSON.stringify(joined), countLamps(joined)]);
+      const out = await work(client);
       await client.query('COMMIT');
-      return joined;
+      return out;
     } catch (e) {
       await client.query('ROLLBACK').catch(() => {});
       throw e;
@@ -363,8 +645,12 @@ export class PgStore implements Store {
     const { rows } = await this.query<{ n: number }>('SELECT count(*)::int AS n FROM sessions WHERE user_id = $1 AND expires > now()', [id]);
     return rows[0].n;
   }
-  async setListed(id: string, listed: boolean) {
-    await this.query('UPDATE users SET listed = $2 WHERE id = $1', [id, listed]);
+  async setListed(id: string, listed: boolean, terms: string) {
+    await this.query(
+      `WITH now AS (UPDATE users SET listed = $2 WHERE id = $1 RETURNING id)
+       INSERT INTO agreements (user_id, what, version, given) SELECT id, 'public', $3, $2 FROM now`,
+      [id, listed, terms],
+    );
   }
   async startShift(day: number, id: string) {
     await this.query('INSERT INTO shifts (day, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [day, id]);
@@ -380,25 +666,25 @@ export class PgStore implements Store {
   async table(day: number, size: number, id: string | null) {
     const { rows } = await this.query<Place & { place: number; total: number }>(
       `SELECT * FROM (
-         SELECT user_id::text AS "userId", CASE WHEN listed THEN name END AS name, seconds, hints,
+         SELECT user_id::text AS "userId", CASE WHEN listed THEN name END AS name, CASE WHEN listed THEN handle END AS handle, seconds, hints,
            (row_number() OVER (ORDER BY seconds, user_id))::int AS place, (count(*) OVER ())::int AS total
          FROM shifts JOIN users ON users.id = user_id WHERE day = $1 AND seconds IS NOT NULL
        ) t WHERE place <= $2 OR "userId" = $3 ORDER BY place`,
       [day, size, id],
     );
-    const top = rows.filter((r) => r.place <= size).map(({ userId, name, seconds, hints }) => ({ userId, name, seconds, hints }));
+    const top = rows.filter((r) => r.place <= size).map(({ userId, name, handle, seconds, hints }) => ({ userId, name, handle, seconds, hints }));
     return { top, total: rows[0]?.total ?? 0, place: rows.find((r) => r.userId === id)?.place ?? null };
   }
   async rating(size: number, id: string | null) {
     const { rows } = await this.query<Rated & { place: number }>(
       `SELECT * FROM (
-         SELECT id::text AS "userId", CASE WHEN listed THEN name END AS name, lamps, (row_number() OVER (ORDER BY lamps DESC, lamps_at, id))::int AS place
-         FROM users WHERE lamps > 0
+         SELECT id::text AS "userId", CASE WHEN listed THEN name END AS name, CASE WHEN listed THEN handle END AS handle, proven AS lamps, (row_number() OVER (ORDER BY proven DESC, proven_at, id))::int AS place
+         FROM users WHERE proven > 0
        ) t WHERE place <= $1 OR "userId" = $2 ORDER BY place`,
       [size, id],
     );
     const own = rows.find((r) => r.userId === id);
-    return { top: rows.filter((r) => r.place <= size).map(({ userId, name, lamps }) => ({ userId, name, lamps })), place: own?.place ?? null, lamps: own?.lamps ?? 0 };
+    return { top: rows.filter((r) => r.place <= size).map(({ userId, name, handle, lamps }) => ({ userId, name, handle, lamps })), place: own?.place ?? null, lamps: own?.lamps ?? 0 };
   }
   async daysOf(id: string) {
     const { rows } = await this.query<{ day: number }>('SELECT day FROM shifts WHERE user_id = $1 AND seconds IS NOT NULL ORDER BY day DESC LIMIT 400', [id]);

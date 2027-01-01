@@ -21,6 +21,6 @@ export default defineConfig(({ isSsrBuild }) => ({
   // Relative base, so the build works under /greenjack/ on GitHub Pages too.
   base: './',
   plugins: [policy],
-  build: isSsrBuild ? { outDir: 'build', target: 'node22' } : {},
+  build: isSsrBuild ? { outDir: 'build', target: 'node22', rollupOptions: { input: { main: 'server/main.ts', 'referee-thread': 'server/referee-thread.ts' } } } : {},
   server: { proxy: { '/api': 'http://localhost:8787' } },
 }));

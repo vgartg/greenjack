@@ -141,6 +141,9 @@ export class CityMap {
   }
 }
 
+/** Unlike Math.hypot, a square root is rounded the same way everywhere: a run can be repeated on the server to the last step. */
+export const dist = (x: number, y: number) => Math.sqrt(x * x + y * y);
+
 const turns = new WeakMap<Lane, Map<Lane, Turn>>();
 
 export function turn(a: Lane, b: Lane): Turn {
@@ -155,7 +158,7 @@ function makeTurn(a: Lane, b: Lane): Turn {
   const { x1: ax, y1: ay } = a;
   const { x0: bx, y0: by } = b;
   if (a.axis === b.axis) {
-    const len = Math.hypot(bx - ax, by - ay);
+    const len = dist(bx - ax, by - ay);
     const angle = Math.atan2(a.dy, a.dx);
     return { len, at: (s) => [ax + a.dx * s, ay + a.dy * s, angle] };
   }
@@ -174,7 +177,7 @@ function makeTurn(a: Lane, b: Lane): Turn {
   let len = 0;
   for (let i = 1, p = point(0); i <= 12; i++) {
     const q = point(i / 12);
-    len += Math.hypot(q[0] - p[0], q[1] - p[1]);
+    len += dist(q[0] - p[0], q[1] - p[1]);
     p = q;
   }
   return { len, at: (s) => point(Math.min(1, s / len)) };

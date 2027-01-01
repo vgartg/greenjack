@@ -3,7 +3,7 @@ import { h } from './dom';
 export type Kind = 'cmd' | 'opt' | 'str' | 'url' | 'var' | 'hot';
 
 const TOKENS =
-  /(?<str>'[^']*'?|"(?:\\[\s\S]|[^"\\])*"?)|(?<hot>\bFUZZ\b)|(?<var>\$\(|\$\{?\w+\}?|^[A-Za-z_]\w*(?==))|(?<url>\bhttps?:\/\/[^\s"'<>]+)|(?<opt>(?<=\s)--?[A-Za-z][\w-]*)|(?<cmd>\b(?:curl|jwt|fuzz|b64|url|bus|crc|xor|sniff|route|echo|help|vars|cookies|clear)\b)/gm;
+  /(?<str>'[^']*'?|"(?:\\[\s\S]|[^"\\])*"?)|(?<hot>\bFUZZ\b)|(?<var>\$\(|\$\{?\w+\}?|^[A-Za-z_]\w*(?==))|(?<url>\bhttps?:\/\/[^\s"'<>]+)|(?<opt>(?<=\s)--?[A-Za-z][\w-]*)|(?<cmd>\b(?:curl|jwt|fuzz|together|each|b64|url|bus|crc|xor|sniff|route|echo|help|vars|cookies|clear)\b)/gm;
 
 /** A command in colours: a quote that is not closed shows at once. */
 export function paint(text: string): (Node | string)[] {

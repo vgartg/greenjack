@@ -9,7 +9,14 @@ import { MAX_SESSIONS, MemoryStore, PgStore, secured, type Store } from '../serv
 import { missions } from '../src/cities';
 import { dayId, today } from '../src/daily/days';
 import { shiftOf } from '../src/daily/shift';
-import { leastSeconds } from '../src/daily/trace';
+import { leastSeconds } from '../src/trace';
+import { settle, type Proofs } from '../src/deeds';
+import { TERMS } from '../src/legal/version';
+import { missionOf } from '../src/levels';
+import { caseRows } from './case-answers';
+import { drive } from './bot';
+import { sample } from './level-sample';
+import { byId, play, solutions } from './solutions';
 import { Game } from '../src/game';
 import { run } from '../src/shell/shell';
 import { CODE, RUNNABLE } from '../src/ui/dom';
@@ -85,6 +92,10 @@ const stores: [string, () => Store][] = [['memory', () => new MemoryStore()]];
 const { TEST_DATABASE_URL } = process.env;
 if (TEST_DATABASE_URL) stores.push(['postgres', () => new PgStore(TEST_DATABASE_URL)]);
 
+/** All three documents, as ticked in the form. */
+const YES = { terms: true, data: true };
+const agreed = { terms: TERMS, listed: false };
+
 describe.each(stores)('accounts in %s', (_, makeStore) => {
   const store = makeStore();
   let app = createApp({ store, production: false });
@@ -95,6 +106,7 @@ describe.each(stores)('accounts in %s', (_, makeStore) => {
   function browser() {
     const jar = new Map<string, string>();
     return async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
+      if (path === '/api/register' && body) body = { accept: YES, ...body };
       const res = await fetch(base + path, {
         method,
         redirect: 'manual',
@@ -113,7 +125,7 @@ describe.each(stores)('accounts in %s', (_, makeStore) => {
   /** Limits live in the server, so a fresh one starts with none used. */
   async function restart(github?: GithubApp) {
     app.close();
-    app = createApp({ store, production: false, github });
+    app = createApp({ store, production: false, github, moderators: ['77'] });
     await new Promise<void>((ok) => app.listen(0, '127.0.0.1', ok));
     base = `http://127.0.0.1:${(app.address() as AddressInfo).port}`;
   }
@@ -186,7 +198,7 @@ describe.each(stores)('accounts in %s', (_, makeStore) => {
     const name = `${unique}_acc`;
     const [one, two] = [browser(), browser()];
     const first = (await one('POST', '/api/register', { name, password: 'first password' })).data;
-    expect(first.user).toEqual({ name, since: expect.stringMatching(/^20\d\d-.*Z$/), password: true, github: null, sessions: 1, listed: false });
+    expect(first.user).toEqual({ name, since: expect.stringMatching(/^20\d\d-.*Z$/), password: true, github: null, sessions: 1, listed: false, asks: false, handle: expect.stringMatching(/^[a-z0-9]{12}$/), moderator: false, proofs: {}, awards: {} });
     await two('POST', '/api/login', { name, password: 'first password' });
     expect((await one('GET', '/api/me')).data.user.sessions).toBe(2);
 
@@ -243,7 +255,16 @@ describe.each(stores)('accounts in %s', (_, makeStore) => {
     async function go(b: Browser, code: string, link = false) {
       const { data } = await b('POST', '/api/github/start', { link });
       const state = new URL(data.url).searchParams.get('state')!;
-      return b('GET', `/api/github/callback?code=${encodeURIComponent(code)}&state=${state}`, undefined, { 'sec-fetch-site': 'cross-site' });
+      const back = await b('GET', `/api/github/callback?code=${encodeURIComponent(code)}&state=${state}`, undefined, { 'sec-fetch-site': 'cross-site' });
+      // Somebody new reads the documents first.
+      if (back.to === '/?github=new') {
+        expect((await b('GET', '/api/me')).data.user).toBeNull();
+        expect((await b('POST', '/api/github/join', {})).data.error).toBe('consent');
+        const joined = await b('POST', '/api/github/join', { accept: YES });
+        expect(joined.status).toBe(200);
+        expect((await b('POST', '/api/github/join', { accept: YES })).data.error).toBe('late');
+      }
+      return back;
     }
 
     test('is offered only if the server has an app', async () => {
@@ -265,7 +286,7 @@ describe.each(stores)('accounts in %s', (_, makeStore) => {
       expect(start.data.url).not.toContain('app-secret');
 
       const back = await go(one, `${num}/${unique}-cat`);
-      expect([back.status, back.to]).toEqual([303, '/?github=ok']);
+      expect([back.status, back.to]).toEqual([303, '/?github=new']);
       const { user } = (await one('GET', '/api/me')).data;
       expect(user).toMatchObject({ name: `${unique}-cat`, password: false, github: `${unique}-cat` });
       const token = asked.find((a) => a.url.includes('access_token'))!;
@@ -274,7 +295,7 @@ describe.each(stores)('accounts in %s', (_, makeStore) => {
 
       // The same person with a new name on GitHub.
       const two = browser();
-      await go(two, `${num}/${unique}-dog`);
+      expect((await go(two, `${num}/${unique}-dog`)).to).toBe('/?github=ok');
       expect((await two('GET', '/api/me')).data.user).toMatchObject({ name: `${unique}-cat`, sessions: 2 });
     });
 
@@ -282,7 +303,7 @@ describe.each(stores)('accounts in %s', (_, makeStore) => {
       const name = `${unique}-own`;
       await browser()('POST', '/api/register', { name, password: 'long enough', marks: { cabinet: mark({ solved: true }) } });
       const stranger = browser();
-      expect((await go(stranger, `${num + 1}/${name}`)).to).toBe('/?github=ok');
+      expect((await go(stranger, `${num + 1}/${name}`)).to).toBe('/?github=new');
       const { user, marks } = (await stranger('GET', '/api/me')).data;
       expect(user.name).toBe(`${name}-2`);
       expect(marks).toEqual({});
@@ -386,10 +407,16 @@ describe.each(stores)('accounts in %s', (_, makeStore) => {
   });
 
   describe('shift of the day', () => {
+    /** Hacks and drives the shift of a day, each time a little later. */
+    let late = 0;
     const work = (day: number) => {
       const g = new Game(shiftOf(day), shiftOf(day).site!);
       for (const code of g.mission.hints.flatMap((x) => x.en.split(CODE).filter((c, i) => i % 2 && RUNNABLE.test(c)))) run(g, code.startsWith('http:') ? `curl "${code}"` : code);
-      return g.trace.steps;
+      for (let i = 0; i < 400 + late; i++) g.world.step(1 / 30);
+      late++;
+      for (let i = 0; i < 9 && drive(g, 7).state !== 'arrived'; i++) for (let k = 0; k < 150; k++) g.world.step(1 / 30);
+      expect(g.world.run.state).toBe('arrived');
+      return g.trace.list;
     };
     /** As if the shift had been opened earlier. */
     const earlier = async (day: number, id: string, seconds: number) => {
@@ -421,7 +448,7 @@ describe.each(stores)('accounts in %s', (_, makeStore) => {
 
       for (const bad of [{ day: day + 1 }, { day: day - 2 }, { day: 'x' }, { hints: -1 }, { hints: 1.5 }, { hints: 99 }, { trace: [] }, { trace: undefined }, { trace: work(day - 1) }])
         expect((await end(bad)).status, JSON.stringify(bad)).toBeGreaterThanOrEqual(400);
-      await earlier(day, a.id, leastSeconds(shiftOf(day)) - 3);
+      await earlier(day, a.id, leastSeconds(shiftOf(day), shiftOf(day).site!) - 3);
       expect((await end({})).data).toEqual({ error: 'early' });
 
       await earlier(day, a.id, 200);
@@ -434,7 +461,9 @@ describe.each(stores)('accounts in %s', (_, makeStore) => {
       const b = await join('d2');
       await b.go('POST', '/api/daily/start', {});
       await earlier(day, b.id, 90);
-      const second = (await b.go('POST', '/api/daily/finish', { day, hints: 0, trace })).data;
+      // The work of somebody else is not one's own.
+      expect((await b.go('POST', '/api/daily/finish', { day, hints: 0, trace })).data.error).toBe('copied');
+      const second = (await b.go('POST', '/api/daily/finish', { day, hints: 0, trace: work(day) })).data;
       expect(second.total).toBe(before.total + 2);
       expect(second.me.place).toBeLessThan((await a.go('GET', '/api/daily')).data.me.place);
       const mine = second.top.find((r: { me: boolean }) => r.me);
@@ -473,11 +502,14 @@ describe.each(stores)('accounts in %s', (_, makeStore) => {
       const count = (n: number) => countLamps(full(n));
       // More than anybody else in this database can have.
       const all = missions.length;
-      const save = (p: { go: ReturnType<typeof browser> }, marks: object) => p.go('PUT', '/api/marks', { marks });
+      const save = (p: { id: string }, proofs: object) => store.prove(p.id, (now) => ({ ...now, ...(proofs as Proofs) }));
       const own = async (p: { go: ReturnType<typeof browser> }) => (await p.go('GET', '/api/rating')).data;
       const [a, b, c] = [await join('r1'), await join('r2'), await join('r3')];
       expect((await own(a)).me).toEqual({ place: null, lamps: 0 });
-      // Shifts of the day and made-up missions count for nothing.
+      // What a browser says about itself counts for nothing.
+      expect((await a.go('PUT', '/api/marks', { marks: full(all) })).status).toBe(200);
+      expect((await own(a)).me.lamps).toBe(0);
+      // Neither do shifts of the day and made-up missions.
       await save(c, { [dayId(day)]: mark({ solved: true }), nonsense: mark({ solved: true }) });
       expect((await own(c)).me.lamps).toBe(0);
 
@@ -487,7 +519,7 @@ describe.each(stores)('accounts in %s', (_, makeStore) => {
       const places = async () => [(await own(a)).me.place, (await own(b)).me.place, (await own(c)).me.place];
       expect(await places()).toEqual([2, 1, 3]);
       expect((await own(b)).me.lamps).toBe(count(all));
-      // Saving the same again does not cost the place, a smaller save takes nothing away.
+      // Proving the same again does not cost the place.
       await save(a, full(all - 1));
       await save(a, full(1));
       expect(await places()).toEqual([2, 1, 3]);
@@ -496,13 +528,14 @@ describe.each(stores)('accounts in %s', (_, makeStore) => {
 
       const guest = async () => (await browser()('GET', '/api/rating')).data;
       expect(await guest()).toMatchObject({ me: null });
-      expect((await guest()).top[0]).toEqual({ name: null, lamps: count(all), me: false });
+      expect((await guest()).top[0]).toEqual({ name: null, handle: null, lamps: count(all), me: false });
       await b.go('POST', '/api/listed', { on: true });
       expect((await guest()).top[0].name).toBe(b.name);
       expect((await own(b)).top[0].me).toBe(true);
 
       // Twenty and nobody else.
-      const crowd = await Promise.all(Array.from({ length: 20 }, (_, i) => store.create(`${unique}_c${i}`, `${unique}_c${i}`.toLowerCase(), '', '', full(all - 1) as never)));
+      const crowd = await Promise.all(Array.from({ length: 20 }, (_, i) => store.create(`${unique}_c${i}`, `${unique}_c${i}`.toLowerCase(), '', '', {}, agreed)));
+      for (const u of crowd) await save(u!, full(all - 1));
       const d = await join('r4');
       await save(d, full(1));
       const far = await own(d);
@@ -512,7 +545,6 @@ describe.each(stores)('accounts in %s', (_, makeStore) => {
       expect(JSON.stringify(far)).not.toContain('userId');
       for (const u of crowd) await store.remove(u!.id);
       for (const p of [a, b, c, d]) await p.go('POST', '/api/delete', { password: 'long enough' });
-      if (store instanceof PgStore) expect((await store['query']('SELECT 1 FROM users WHERE lamps IS NULL')).rows).toEqual([]);
     });
 
     test('only for players, and marks of recent days are kept', async () => {
@@ -525,13 +557,176 @@ describe.each(stores)('accounts in %s', (_, makeStore) => {
     });
   });
 
+  describe('what the server has seen itself', () => {
+    const join = async (tag: string, accept: object = YES) => {
+      const go = browser();
+      const name = `${unique}-${tag}`;
+      const made = await go('POST', '/api/register', { name, password: 'long enough', accept });
+      return { go, name, made, handle: made.data.user?.handle as string, id: (await store.byKey(name.toLowerCase()))?.id ?? '' };
+    };
+    const leave = async (...all: { go: ReturnType<typeof browser> }[]) => {
+      for (const p of all) await p.go('POST', '/api/delete', { password: 'long enough' });
+    };
+    /** An honest run through a mission. `late` makes it different from others. */
+    const win = (m = byId('cabinet'), hack: (g: Game) => void = solutions[m.id], late = 0) => {
+      const g = m.level ? new Game(m, m.site!) : play(m);
+      hack(g);
+      for (let i = 0; i < 300 + late; i++) g.world.step(1 / 30);
+      for (let i = 0; i < 12 && drive(g, 7).state !== 'arrived'; i++) for (let k = 0; k < 170; k++) g.world.step(1 / 30);
+      expect(g.world.run.state).toBe('arrived');
+      return g.trace.list;
+    };
+    const RIGHT = byId('cabinet').fix!.options.findIndex((o) => o.ok);
+
+    test('both documents are needed, and being named is a choice of its own', async () => {
+      await restart();
+      for (const accept of [undefined, {}, { terms: true }, { data: true }, { terms: 'yes', data: true }, 'all']) expect((await browser()('POST', '/api/register', { name: `${unique}-no`, password: 'long enough', accept: accept ?? null })).data.error).toBe('consent');
+      const [a, b] = [await join('c1'), await join('c2', { ...YES, show: true })];
+      expect([a.made.data.user.listed, b.made.data.user.listed]).toEqual([false, true]);
+      expect(a.made.data.user.asks).toBe(false);
+      expect((await a.go('POST', '/api/rename', { name: 'хуй-77' })).data.error).toBe('rude');
+      if (store instanceof PgStore) {
+        const { rows } = await store['query']('SELECT what, version, given FROM agreements WHERE user_id = $1 ORDER BY what', [b.id]);
+        expect(rows).toEqual(['data', 'public', 'terms'].map((what) => ({ what, version: TERMS, given: true })));
+      }
+      await leave(a, b);
+    });
+
+    test('a player from before the documents is asked, and until then nothing new is stored', async () => {
+      await restart();
+      const a = await join('c3');
+      await store.accept(a.id, { terms: '2020-01-01', listed: true });
+      expect((await a.go('GET', '/api/me')).data.user.asks).toBe(true);
+      for (const [method, path] of [['PUT', 'marks'], ['POST', 'deed'], ['POST', 'daily/start'], ['POST', 'level'], ['POST', 'rename'], ['POST', 'listed']]) expect((await a.go(method, `/api/${path}`, { on: true })).data.error, path).toBe('consent');
+      // Leaving, taking the name away and accepting are always possible.
+      expect((await a.go('POST', '/api/listed', { on: false })).status).toBe(200);
+      expect((await a.go('POST', '/api/accept', { accept: { terms: true } })).data.error).toBe('consent');
+      expect((await a.go('POST', '/api/accept', { accept: YES })).data.user).toMatchObject({ asks: false, listed: false });
+      await leave(a);
+    });
+
+    test('lamps are given for deeds, never for words', async () => {
+      await restart();
+      const [a, b] = [await join('e1'), await join('e2')];
+      const deed = (p: typeof a, d: object) => p.go('POST', '/api/deed', { deed: d });
+      const lampsNow = async (p: typeof a) => (await p.go('GET', '/api/rating')).data.me.lamps;
+      expect((await browser()('POST', '/api/deed', { deed: {} })).status).toBe(401);
+      await a.go('PUT', '/api/marks', { marks: { cabinet: mark({ solved: true, fixed: true, alone: true }) } });
+      expect(await lampsNow(a)).toBe(0);
+      for (const d of [null, { do: 'win', id: 'cabinet' }, { do: 'drive', id: 'nowhere', trace: [] }]) expect((await deed(a, d as object)).data.error).toBe('deed');
+      const trace = win();
+      // An answer before the car is home, and runs that did not happen.
+      await deed(a, { do: 'answer', id: 'cabinet', i: RIGHT });
+      for (const bad of [[], trace.slice(0, 3), trace.filter((e) => e[1] !== 'use'), win(byId('neighbour'))]) expect((await deed(a, { do: 'drive', id: 'cabinet', trace: bad })).data.error).toBe('trace');
+      expect(await lampsNow(a)).toBe(0);
+
+      const first = await deed(a, { do: 'drive', id: 'cabinet', trace });
+      expect(first.data.proofs.cabinet).toMatchObject({ solved: true, alone: true, fixed: false, tools: ['light'] });
+      expect(first.data.fresh).toEqual(['first']);
+      await deed(a, { do: 'answer', id: 'cabinet', i: RIGHT });
+      expect(await lampsNow(a)).toBe(3);
+      // The same run does not count for somebody else, a run of one's own does.
+      expect((await deed(b, { do: 'drive', id: 'cabinet', trace })).data.error).toBe('copied');
+      await deed(b, { do: 'hint', id: 'cabinet', i: 0 });
+      await deed(b, { do: 'drive', id: 'cabinet', trace: win(byId('cabinet'), solutions.cabinet, 31) });
+      await deed(b, { do: 'answer', id: 'cabinet', i: (RIGHT + 1) % 3 });
+      await deed(b, { do: 'answer', id: 'cabinet', i: RIGHT });
+      expect(await lampsNow(b)).toBe(1);
+
+      const { lines, patch } = caseRows(byId('loud'));
+      await deed(b, { do: 'night', id: 'loud', patch });
+      expect(await lampsNow(b)).toBe(1);
+      await deed(b, { do: 'lines', id: 'loud', lines });
+      await deed(b, { do: 'night', id: 'loud', patch });
+      expect(await lampsNow(b)).toBe(4);
+      await leave(a, b);
+    });
+
+    test('a page of one’s own: only with consent, at an address that can be changed', async () => {
+      await restart();
+      const a = await join('p1', { ...YES, show: true });
+      await store.prove(a.id, () => ({ cabinet: settle(byId('cabinet'), undefined, { do: 'drive', id: 'cabinet', trace: [] }, { drive: { won: true, used: ['light'], peak: 9, t: 40 } }) }));
+      const page = async (id: string, by = browser()) => by('GET', `/api/player?id=${encodeURIComponent(id)}`);
+      const seen = (await page(a.handle)).data;
+      expect(seen).toMatchObject({ name: a.name, me: false, lamps: { cabinet: [true, false, true] }, levels: [] });
+      expect(Object.keys(seen).sort()).toEqual(['awards', 'lamps', 'levels', 'me', 'name', 'shifts', 'since']);
+      expect(a.handle).toMatch(/^[a-z0-9]{12}$/);
+      for (const id of ['', a.id, a.name, '../me', "x' OR 1=1", 'a'.repeat(12), a.handle.toUpperCase()]) expect((await page(id)).data).toEqual({ error: 'gone' });
+      const { handle } = (await a.go('POST', '/api/handle', {})).data.user;
+      expect((await page(a.handle)).status).toBe(404);
+      expect((await page(handle)).status).toBe(200);
+      await a.go('POST', '/api/listed', { on: false });
+      expect((await page(handle)).data).toEqual({ error: 'gone' });
+      expect((await page(handle, a.go)).data.me).toBe(true);
+      await leave(a);
+    });
+
+    test('missions of players: driven by the author, checked, and on the list only after a human', async () => {
+      await restart();
+      const [a, b, c, d, mod] = [await join('m1', { ...YES, show: true }), await join('m2'), await join('m3'), await join('m4'), await join('m5')];
+      await store.link(mod.id, { id: '77', login: 'mod' });
+      const hack = (g: Game) => {
+        for (const code of g.mission.hints.flatMap((x) => x.en.split(CODE).filter((_, i) => i % 2 && RUNNABLE.test(_)))) run(g, code.startsWith('http:') ? `curl "${code}"` : code);
+      };
+      const trace = win(missionOf(sample, 'draft'), hack);
+      const make = (level: object, t: unknown = trace) => a.go('POST', '/api/level', { level, trace: t });
+      expect((await make({ ...sample, title: 'Заходи на casino.ru' })).data.error).toBe('level-title-link');
+      expect((await make({ ...sample, route: ['W0'] })).data.error).toBe('level-route');
+      for (const bad of [[], null, trace.filter((e) => e[1] !== 'use')]) expect((await make(sample, bad)).data.error).toBe('trace');
+      // The run was made on another mission.
+      expect((await make({ ...sample, hole: 'login' })).data.error).toBe('trace');
+      const made = (await make(sample)).data;
+      expect(made).toMatchObject({ state: 'link', author: a.name, mine: true, wins: 0, level: sample });
+
+      const look = async (p: ReturnType<typeof browser>) => (await p('GET', `/api/level?id=${made.slug}`)).data;
+      expect((await look(browser())).state).toBeUndefined();
+      const list = async (p = browser()) => (await p('GET', '/api/levels')).data;
+      expect((await list()).open.some((l: { slug: string }) => l.slug === made.slug)).toBe(false);
+
+      const guest = (p: typeof a, t: unknown) => p.go('POST', '/api/level/win', { id: made.slug, trace: t });
+      expect((await guest(b, trace)).data.error).toBe('copied');
+      expect((await guest(b, win(missionOf(sample, made.slug), hack, 41))).status).toBe(200);
+      expect((await guest(a, trace)).status).toBe(200);
+      expect((await look(a.go)).wins).toBe(1);
+
+      // Nobody but the author and a moderator decides anything.
+      for (const path of ['ask', 'remove']) expect((await b.go('POST', `/api/level/${path}`, { id: made.slug, on: true })).status).toBe(404);
+      expect((await b.go('POST', '/api/level/judge', { id: made.slug, state: 'open' })).status).toBe(404);
+      expect((await a.go('POST', '/api/level/judge', { id: made.slug, state: 'open' })).status).toBe(404);
+      expect((await a.go('POST', '/api/level/ask', { id: made.slug, on: true })).data.state).toBe('asked');
+      expect((await list()).open.some((l: { slug: string }) => l.slug === made.slug)).toBe(false);
+      expect((await list(mod.go)).waiting.map((l: { slug: string }) => l.slug)).toContain(made.slug);
+      expect((await list(b.go)).waiting).toBeUndefined();
+
+      // Three complaints of three people take it down, and a moderator can put it up again.
+      const complain = (p: typeof a, why = 'rude') => p.go('POST', '/api/level/report', { id: made.slug, why });
+      expect((await complain(a)).data.error).toBe('own');
+      expect((await complain(b, 'x')).data.error).toBe('why');
+      for (let i = 0; i < 3; i++) await complain(b);
+      await complain(c);
+      expect((await look(browser())).error).toBeUndefined();
+      await complain(d);
+      expect((await look(browser())).error).toBe('gone');
+      expect((await look(a.go)).state).toBe('hidden');
+      expect((await a.go('POST', '/api/level/ask', { id: made.slug, on: true })).data.error).toBe('hidden');
+      expect((await mod.go('POST', '/api/level/judge', { id: made.slug, state: 'open' })).data.state).toBe('open');
+      const row = (await list()).open.find((l: { slug: string }) => l.slug === made.slug);
+      expect(row).toMatchObject({ author: a.name, handle: a.handle, mine: false });
+      expect(JSON.stringify(row)).not.toContain('userId');
+      // The author goes, and the mission with them.
+      await leave(a);
+      expect((await look(browser())).error).toBe('gone');
+      await leave(b, c, d, mod);
+    });
+  });
+
   test('strange names are nobody, not an error', async () => {
     for (const name of ['ab\u0000cd', "x' OR 1=1 --", { $ne: 1 }, null, 'x'.repeat(5000), '__proto__'])
       expect((await browser()('POST', '/api/login', { name, password: 'long-enough-1' })).status).toBe(401);
   });
 
   test('old sessions give way to new ones', async () => {
-    const user = (await store.create('many', `many-${unique}`, 'x', 'y', {}))!;
+    const user = (await store.create('many', `many-${unique}`, 'x', 'y', {}, agreed))!;
     for (let i = 0; i <= MAX_SESSIONS; i++) await store.openSession(`${unique}-${i}`, user.id, 1 + i / 1000);
     expect(await store.session(`${unique}-0`)).toBe(null);
     expect(await store.session(`${unique}-${MAX_SESSIONS}`)).not.toBe(null);
@@ -562,7 +757,7 @@ test('production: secure cookie, HSTS, and the proxy address counts only there',
   const res = await fetch(`${base}/api/register`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ name: 'secure', password: 'long enough' }),
+    body: JSON.stringify({ name: 'secure', password: 'long enough', accept: YES }),
   });
   expect(res.headers.get('set-cookie')).toMatch(/^__Host-session=.*; Secure$/);
   expect(res.headers.get('strict-transport-security')).toBeTruthy();

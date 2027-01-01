@@ -7,19 +7,10 @@ import { Replay } from '../src/cases/replay';
 import { siteOf } from '../src/cities';
 import { Game } from '../src/game';
 import { spotsOf, type Patch } from '../src/cases/types';
+import { good } from './case-answers';
 import { CODE } from '../src/ui/dom';
 
 const ids = (m: (typeof watch.missions)[number]) => m.site!.map.junctions.map((j) => j.id);
-
-/** Every patch that holds. All the others have to fail at night. */
-const good: Record<string, Patch[]> = {
-  loud: [{ check: 3 }],
-  spray: [{ guard: 3 }],
-  surname: [{ query: 4 }],
-  clocks: [{ address: 3, hops: 0 }, { address: 3, hops: 1 }],
-  twins: [{ cookie: 0, session: 0, show: 2 }, { cookie: 1, session: 0, show: 2 }],
-  forged: [{ line: 3, door: 3 }],
-};
 
 const all = (m: (typeof watch.missions)[number]) =>
   spotsOf(m.case!).reduce<Patch[]>((list, spot) => list.flatMap((p) => spot.variants.map((_, i) => ({ ...p, [spot.id]: i }))), [{}]);

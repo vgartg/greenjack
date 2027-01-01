@@ -48,6 +48,7 @@ export class Stage {
         return true;
       },
       act: () => 'none',
+      now: () => this.now,
     };
     this.hosts = kase.hosts(patch, this);
   }

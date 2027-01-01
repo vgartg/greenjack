@@ -15,6 +15,8 @@ const HELP: Text = {
        cookies are kept between requests, see: /cookies
   fuzz 0000..9999 COMMAND        repeat with every number in place of FUZZ
   fuzz a,b,c|@paths|@words COMMAND       the same with words
+  together 5 curl ...            the same request 5 times in one instant
+  each 00..99 TEXT               TEXT again and again with numbers in place of FUZZ, for $( )
 
 Text and tokens
   b64 encode|decode TEXT         url encode|decode TEXT
@@ -44,6 +46,8 @@ Everything runs inside this page. Nothing is sent anywhere.`,
        cookie сохраняются между запросами, посмотреть: /cookies
   fuzz 0000..9999 КОМАНДА        повторить с каждым числом вместо FUZZ
   fuzz a,b,c|@paths|@words КОМАНДА       то же со словами
+  together 5 curl ...            тот же запрос 5 раз в одно мгновение
+  each 00..99 ТЕКСТ              текст раз за разом с числами вместо FUZZ, для $( )
 
 Текст и токены
   b64 encode|decode ТЕКСТ        url encode|decode ТЕКСТ
@@ -144,6 +148,30 @@ function fuzz(game: Game, line: string): string {
   return shown.join('\n');
 }
 
+/** Everything arrives before anything is written down. */
+function together(game: Game, args: string[]): string {
+  const [n, cmd, ...rest] = args;
+  const times = Number(n);
+  if (cmd !== 'curl' || !Number.isInteger(times) || times < 2 || times > 20) throw new Error('usage: together 2..20 curl ...');
+  const { req, show } = parseCurl(rest);
+  return game
+    .together(req, times)
+    .map((res, i) => {
+      if (!res) throw new Error(`curl: could not resolve host: ${req.host}`);
+      return `#${i + 1}  ${formatRes(res, show).replace('\n\n', '\n')}`;
+    })
+    .join('\n');
+}
+
+function each(args: string[]): string {
+  const [list, ...rest] = args;
+  const text = rest.join(' ');
+  if (!list || !text.includes('FUZZ')) throw new Error('usage: each 00..99 TEXT with the word FUZZ');
+  const values = tries(list);
+  if (values.length * text.length > 60000) throw new Error('each: that would be too long');
+  return values.map((v) => text.replaceAll('FUZZ', v)).join(' ');
+}
+
 function parseJson(s: string): object {
   try {
     const v = JSON.parse(s);
@@ -207,6 +235,10 @@ function exec(game: Game, line: string, nested: boolean): string {
       return t(HELP);
     case 'curl':
       return curl(game, args, nested);
+    case 'together':
+      return together(game, args);
+    case 'each':
+      return each(args);
     case 'jwt':
       return jwt(args);
     case 'route':

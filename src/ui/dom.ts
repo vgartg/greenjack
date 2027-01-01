@@ -19,7 +19,7 @@ export function h<K extends keyof HTMLElementTagNameMap>(
 }
 
 /** Commands with something to run. A bare `xor` in a sentence is just its name. */
-export const RUNNABLE = /^(http:|sniff$|[A-Z]=|(curl|jwt|bus|crc|fuzz|b64|xor) .*[^A-Z ])/;
+export const RUNNABLE = /^(http:|sniff$|[A-Z]=|(curl|jwt|bus|crc|fuzz|together|b64|xor) .*[^A-Z ])/;
 
 /** A marker ends at `}}`, unless the braces belong to JSON inside the command. */
 export const CODE = /\{\{(.+?)\}\}(?![}'])/;

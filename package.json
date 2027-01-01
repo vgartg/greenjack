@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "server": "vite build --ssr server/main.ts && node build/main.js",
-    "build": "tsc --noEmit && vite build && vite build --ssr server/main.ts",
+    "server": "vite build --ssr && node build/main.js",
+    "build": "tsc --noEmit && vite build && vite build --ssr",
     "start": "node build/main.js",
     "preview": "vite preview",
     "test": "vitest run"

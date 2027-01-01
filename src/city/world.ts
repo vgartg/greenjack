@@ -1,7 +1,7 @@
 import type { Bridge, Garage, Power, Sign, Tool } from './gear';
 import { exitFor, hunt, toward } from './hunt';
 import type { Placed } from './places';
-import type { Axis, CityMap, Lane } from './map';
+import { dist, type Axis, type CityMap, type Lane } from './map';
 import { rng } from './rng';
 import { Signal } from './signal';
 import { Traffic, type Car } from './traffic';
@@ -75,6 +75,10 @@ const HEAT_WAITING = 0.6;
 /** The city: signals, traffic, the player's car and how nervous the operators are. */
 export class World {
   signals = new Map<string, Signal>();
+  /** Steps since the player came. */
+  ticks = 0;
+  /** Steps spent on looking ahead. */
+  looked = 0;
   traffic: Traffic;
   car: Car | null = null;
   patrols: Car[] = [];
@@ -113,6 +117,7 @@ export class World {
     this.traffic = new Traffic(map, this.signals, rnd, population, [route[0], ...(chase?.patrols.map((p) => p.gate) ?? [])]);
     // The jam is there before the player comes.
     if (gear.flood) for (let i = 0; i < 900; i++) this.step(1 / 30);
+    this.ticks = 0;
   }
 
   /** A truck that has done its job may be ordered again. */
@@ -190,7 +195,7 @@ export class World {
     const taken = new Set([this.route[0], ...(this.chase?.patrols.map((p) => p.gate) ?? [])]);
     const gate = this.map.gates
       .filter((g) => !taken.has(g.id))
-      .reduce((p, q) => (Math.hypot(q.x - lane.x0, q.y - lane.y0) < Math.hypot(p.x - lane.x0, p.y - lane.y0) ? q : p));
+      .reduce((p, q) => (dist(q.x - lane.x0, q.y - lane.y0) < dist(p.x - lane.x0, p.y - lane.y0) ? q : p));
     const truck: Truck = { car: null!, street, left: null };
     truck.car = this.traffic.addPatrol(
       gate.id,
@@ -309,11 +314,12 @@ export class World {
     copy.used = new Set();
     copy.onRunEnd = () => {};
     copy.run = { state: 'countdown', t: wait, at: '', peak: 0 };
-    for (let i = 0; copy.running && i < 5400; i++) copy.step(1 / 30);
+    for (let i = 0; copy.running && i < 5400; i++, this.looked++) copy.step(1 / 30);
     return copy.run.state === 'arrived';
   }
 
   step(dt: number) {
+    this.ticks++;
     for (const s of this.signals.values()) s.step(dt);
     this.stepGear(dt);
     this.traffic.step(dt);
@@ -325,6 +331,15 @@ export class World {
     this.stepRun(dt);
   }
 
+  /** Nobody is on the way and nothing the player has done is still at work. */
+  get calm(): boolean {
+    const { signs, bridges, power, garage } = this.gear;
+    return (
+      !this.running && !this.decoy && !this.radioRest && !this.trucks.length && !garage?.open && !power?.out && !power?.rest &&
+      signs.every((s) => !s.left) && bridges.every((b) => b.stage === 'down' && !b.open) && [...this.signals.values()].every((s) => !s.forced)
+    );
+  }
+
   /** Distance from the car to the closest patrol, as the crow flies. */
   get danger(): number {
     if (!this.car) return Infinity;
@@ -332,7 +347,7 @@ export class World {
     return Math.min(
       ...this.patrols.map((p) => {
         const [px, py] = Traffic.pose(p);
-        return Math.hypot(px - x, py - y);
+        return dist(px - x, py - y);
       }),
       Infinity,
     );

@@ -12,6 +12,8 @@ import { Dialog } from './dialog';
 import { h } from './dom';
 import { t } from './i18n';
 import { lampHelp, lampRow } from './lamps';
+import { SHELF } from './levels';
+import { ME } from './names';
 import { fill, S } from './strings';
 import { tableView, untilNext } from './table';
 
@@ -23,7 +25,14 @@ export const countLamps = (progress: Progress, list: Mission[]) =>
 export const numberOf = (city: City, index: number) => (city.id === 'daily' ? dayOfMonth(city.missions[index].day!) : city === cities[0] ? index : index + 1);
 
 /** The city on the plate: the days have one of their own. */
-export const townOf = (m: Mission) => (m.day ? daily() : cityOf(m));
+export const townOf = (m: Mission): City => (m.day ? daily() : m.level ? guestTown(m) : cityOf(m));
+
+let guest: City | null = null;
+/** A mission of a player stands alone in a city of its own. */
+function guestTown(m: Mission): City {
+  if (guest?.missions[0] !== m) guest = { ...m.site!, id: 'players', name: S.levelsShort, about: S.levelsAbout, missions: [m] };
+  return guest!;
+}
 
 export const lampWords = (on: boolean[], m: Mission) =>
   [m.case ? S.lampFound : S.lampDriven, S.lampFixed, S.lampAlone]
@@ -70,7 +79,7 @@ export class Region {
   show(current: Mission, days = false) {
     this.current = current;
     if (days) this.chosen = daily();
-    else if (!this.open) this.chosen = townOf(current);
+    else if (!this.open) this.chosen = current.level ? cities[0] : townOf(current);
     else if (this.chosen.id === 'daily') this.chosen = daily();
     if (!this.open && this.chosen.id === 'daily') this.account.loadTable();
     this.render();
@@ -103,7 +112,12 @@ export class Region {
       h('div', { class: 'cities', role: 'group', 'aria-label': t(S.cities) }, ...cities.filter((c) => c !== watch).map((c) => this.stop(c))),
       h('div', { class: 'cities wide', role: 'group', 'aria-label': t(S.moreWork) }, this.stop(watch), this.stop(daily())),
       this.details(this.chosen),
+      h('nav', { class: 'more-pages' }, this.page(ME, t(S.myPage), t(S.skills)), this.account.state !== 'none' && this.page(SHELF, t(S.levels), t(S.levelsMake))),
     );
+  }
+
+  private page(hash: string, name: string, more: string) {
+    return h('a', { href: hash, onclick: () => this.dialog.close() }, h('b', {}, name), h('small', {}, more));
   }
 
   private stop(city: City): HTMLElement {
