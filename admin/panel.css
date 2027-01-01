@@ -255,6 +255,83 @@ li strong {
   overflow-wrap: anywhere;
 }
 
+.mail .reply {
+  font: inherit;
+  font-weight: 700;
+}
+
+tbody th {
+  min-width: 180px;
+}
+
+li .week {
+  color: #1d6b3c;
+}
+
+.mail p {
+  white-space: pre-wrap;
+}
+
+.mail .done {
+  opacity: 0.65;
+}
+
+.mail pre {
+  margin: 4px 0;
+  padding: 10px 12px;
+  background: #f8f9f3;
+  font-size: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.mail summary {
+  cursor: pointer;
+  font-size: 15px;
+}
+
+.about {
+  max-width: 70ch;
+  color: var(--soft);
+}
+
+.wide {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+thead th {
+  padding: 6px 8px;
+  border-bottom: 2px solid var(--ink);
+  font-size: 15px;
+  vertical-align: bottom;
+}
+
+:is(tbody th, td) {
+  padding: 8px;
+  border-bottom: 1px solid var(--hair);
+}
+
+:is(th, td) {
+  text-align: right;
+}
+
+tr > :first-child {
+  padding-left: 2px;
+  text-align: left;
+  font-weight: 600;
+}
+
+.worst :last-child {
+  color: var(--bad);
+  font-weight: 700;
+}
+
 @media (max-width: 560px) {
   main {
     padding: 16px;

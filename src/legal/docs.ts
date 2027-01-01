@@ -20,8 +20,8 @@ const CONTACT = e('Write to the operator: an issue at github.com/vgartg/greenjac
 const SITE = 'https://greenjack.onrender.com';
 
 const DATA = e(
-  'the name you choose; a hash of the password and of the recovery code (the password itself is not stored); if you sign in with GitHub, the number and the name of the account there; progress in missions, hints opened, results of shifts of the day, awards; missions you have made; the day the account was made; what you have agreed to and when; hashes of the keys of open sessions.',
-  'имя, которое ты выбираешь; хеш пароля и хеш кода восстановления (сам пароль не хранится); если ты входишь через GitHub — номер и имя аккаунта там; прогресс в миссиях, открытые подсказки, результаты смен дня, достижения; миссии, которые ты сделал; день создания аккаунта; на что и когда ты согласился; хеши ключей открытых сессий.',
+  'the name you choose; a hash of the password and of the recovery code (the password itself is not stored); if you sign in with GitHub, the number and the name of the account there; progress in missions, hints opened, results of shifts of the day, awards; missions you have made; which missions of other players you have got through and what you think of them; letters you send to the author of the game while signed in; the day the account was made; what you have agreed to and when; hashes of the keys of open sessions.',
+  'имя, которое ты выбираешь; хеш пароля и хеш кода восстановления (сам пароль не хранится); если ты входишь через GitHub — номер и имя аккаунта там; прогресс в миссиях, открытые подсказки, результаты смен дня, достижения; миссии, которые ты сделал; какие миссии других игроков пройдены и твоя оценка этих миссий; письма автору игры, отправленные из аккаунта; день создания аккаунта; на что и когда ты согласился; хеши ключей открытых сессий.',
 );
 
 export const docs: Record<DocId, Doc> = {
@@ -71,7 +71,9 @@ export const docs: Record<DocId, Doc> = {
         e('What is stored', 'Что хранится'),
         e(`For an account: ${DATA.en}`, `Для аккаунта: ${DATA.ru}`),
         e('No e-mail, phone number, real name or payment data is asked for. Please do not use your real name as the name in the game.', 'Почту, телефон, настоящее имя и платёжные данные игра не спрашивает. Не используй настоящее имя в качестве имени в игре.'),
-        e('Without an account nothing about you is stored on the server. Progress, language, theme and sound are kept in your browser.', 'Без аккаунта на сервере о тебе ничего не хранится. Прогресс, язык, тема и звук лежат в твоём браузере.'),
+        e('Without an account nothing that says who you are is stored on the server, unless you write it into a letter yourself. Progress, language, theme and sound are kept in your browser.', 'Без аккаунта на сервере нет ничего, что говорит, кто ты, если только ты не напишешь это в письме. Прогресс, язык, тема и звук лежат в твоём браузере.'),
+        e('A letter to the author of the game (“Something is wrong”) holds what you have written, the mission, the language, the browser and the size of its window, and the name in the game if you are signed in. The contact for an answer and the last commands are only there if you add them. The contact is used to answer you and for nothing else.', 'В письме автору игры («Что-то не так») хранится написанное тобой, миссия, язык, браузер и размер его окна, а если ты в аккаунте, то и имя в игре. Контакт для ответа и последние команды попадают туда, только если ты их добавишь. Контакт нужен, чтобы ответить тебе, и больше ни для чего.'),
+        e('The server counts how many browsers have opened a mission, started it, taken a hint and got through it. These are bare numbers per day: no name, address or number of a browser is stored with them. Your browser remembers what it has already reported.', 'Сервер считает, сколько браузеров открыло миссию, начало её, взяло подсказку и прошло. Это просто числа за день: ни имя, ни адрес, ни номер браузера с ними не хранятся. О чём уже сообщено, помнит твой браузер.'),
       ],
       [
         e('Your address on the network', 'Твой сетевой адрес'),
@@ -79,7 +81,7 @@ export const docs: Record<DocId, Doc> = {
       ],
       [
         e('Cookies', 'Файлы cookie'),
-        e('One cookie keeps you signed in, one more lives for some minutes while you sign in with GitHub. Both are needed for that and for nothing else. There are no counters, no advertising and no other people’s scripts.', 'Одна cookie держит вход, ещё одна живёт несколько минут во время входа через GitHub. Обе нужны только для этого. Счётчиков, рекламы и чужих скриптов нет.'),
+        e('One cookie keeps you signed in, one more lives for some minutes while you sign in with GitHub. Both are needed for that and for nothing else. There are no counters of other companies, no advertising and no other people’s scripts.', 'Одна cookie держит вход, ещё одна живёт несколько минут во время входа через GitHub. Обе нужны только для этого. Чужих счётчиков, рекламы и чужих скриптов нет.'),
       ],
       [
         e('What for and on what grounds', 'Зачем и на каком основании'),
@@ -88,11 +90,11 @@ export const docs: Record<DocId, Doc> = {
       ],
       [
         e('Where the servers are', 'Где стоят серверы'),
-        e('The site runs at Render and the database at Neon, both in Frankfurt, Germany. So the data crosses the border of Russia. Both companies process it on the operator’s behalf. If you sign in with GitHub, GitHub (USA) learns that you do. The data is given to nobody else, unless the law demands it.', 'Сайт работает у Render, база — у Neon, оба во Франкфурте, Германия. Значит, данные пересекают границу России. Обе компании обрабатывают их по поручению оператора. Если ты входишь через GitHub, то GitHub (США) узнаёт об этом. Больше данные не передаются никому, кроме случаев, когда этого требует закон.'),
+        e('The site runs at Render and the database at Neon, both in Frankfurt, Germany. So the data crosses the border of Russia. Both companies process it on the operator’s behalf. If you sign in with GitHub, GitHub (USA) learns that you do. Once a day, if something has changed, an encrypted copy of the database goes to a closed storage at GitHub. Only the operator has the key, so GitHub cannot read it. The data is given to nobody else, unless the law demands it.', 'Сайт работает у Render, база — у Neon, оба во Франкфурте, Германия. Значит, данные пересекают границу России. Обе компании обрабатывают их по поручению оператора. Если ты входишь через GitHub, то GitHub (США) узнаёт об этом. Раз в день, если что-то изменилось, зашифрованная копия базы уходит в закрытое хранилище на GitHub. Ключ есть только у оператора, поэтому прочитать её GitHub не может. Больше данные не передаются никому, кроме случаев, когда этого требует закон.'),
       ],
       [
         e('How long', 'Сколько'),
-        e('As long as there is an account. When you delete it, all of this leaves the database at once, and backups of the database within 30 days.', 'Пока есть аккаунт. Когда ты его удаляешь, всё это сразу исчезает из базы, а из её резервных копий — в течение 30 дней.'),
+        e('As long as there is an account. When you delete it, all of this leaves the database at once, and backups of the database within 30 days. Letters are deleted with the account, and after a year at the latest. To have a letter sent without an account deleted, write to the operator.', 'Пока есть аккаунт. Когда ты его удаляешь, всё это сразу исчезает из базы, а из её резервных копий — в течение 30 дней. Письма удаляются вместе с аккаунтом и в любом случае через год. Чтобы удалить письмо, отправленное без аккаунта, напиши оператору.'),
       ],
       [
         e('Your rights', 'Твои права'),
@@ -112,10 +114,10 @@ export const docs: Record<DocId, Doc> = {
         e(`By ticking the box I freely, by my own will and in my own interest, allow ${WHO.en} to process my personal data on ${SITE}.`, `Ставя отметку, я свободно, своей волей и в своём интересе разрешаю обработку моих персональных данных на ${SITE}. Данные обрабатывает ${WHO.ru}.`),
       ],
       [e('Which data', 'Какие данные'), e(`These: ${DATA.en}`, `Такие: ${DATA.ru}`)],
-      [e('What for', 'Для чего'), e('To keep the account, save the progress, check results, show the rating and protect the account from break-ins.', 'Чтобы вести аккаунт, сохранять прогресс, проверять результаты, показывать рейтинг и защищать аккаунт от взлома.')],
+      [e('What for', 'Для чего'), e('To keep the account, save the progress, check results, show the rating, answer letters and protect the account from break-ins.', 'Чтобы вести аккаунт, сохранять прогресс, проверять результаты, показывать рейтинг, отвечать на письма и защищать аккаунт от взлома.')],
       [
         e('What is done', 'Что с ними делают'),
-        e('Collecting, recording, organising, storing, updating, using, showing the name in the game and the results to visitors of the site, handing over to those who keep the servers (Render and Neon, Frankfurt, Germany), blocking, deleting. By computer. I know that the servers are outside Russia.', 'Сбор, запись, систематизация, хранение, уточнение, использование, показ имени в игре и результатов посетителям сайта, передача тем, кто содержит серверы (Render и Neon, Франкфурт, Германия), блокирование, удаление. С помощью компьютера. Мне известно, что серверы находятся за пределами России.'),
+        e('Collecting, recording, organising, storing, updating, using, showing the name in the game and the results to visitors of the site, handing over to those who keep the servers (Render and Neon, Frankfurt, Germany) and the encrypted backups (GitHub, USA), blocking, deleting. By computer. I know that the servers are outside Russia.', 'Сбор, запись, систематизация, хранение, уточнение, использование, показ имени в игре и результатов посетителям сайта, передача тем, кто содержит серверы (Render и Neon, Франкфурт, Германия) и зашифрованные резервные копии (GitHub, США), блокирование, удаление. С помощью компьютера. Мне известно, что серверы находятся за пределами России.'),
       ],
       [
         e('Until when', 'До какого времени'),

@@ -1,6 +1,8 @@
 import { missions } from './cities';
 import { today } from './daily/days';
 import type { Deed, Proofs } from './deeds';
+import { load, store } from './storage';
+import type { Letter, Step } from './letters';
 import type { Level } from './levels';
 import { lamps, type Marks } from './marks';
 import type { Entry } from './trace';
@@ -56,7 +58,22 @@ export interface Shown {
   author: string | null;
   handle: string | null;
   wins: number;
+  likes: number;
+  /** The average of 1 easy, 2 fair, 3 hard, once three players have said something. */
+  hard: number | null;
+  created: string;
+  /** The mission of the week. */
+  week: boolean;
   mine: boolean;
+  /** In the list: this player has got through. */
+  won?: boolean;
+  /** What this player thinks of it. Null before getting through. */
+  vote?: Vote | null;
+}
+
+export interface Vote {
+  liked: boolean;
+  hard: number | null;
 }
 
 export interface Shelf {
@@ -386,6 +403,19 @@ export class Account {
   publish = (level: Level, trace: Entry[]) => api<Shown>('POST', 'level', { level, trace });
   askOpen = (id: string, on: boolean) => api<Shown>('POST', 'level/ask', { id, on });
   removeLevel = (id: string) => api('POST', 'level/remove', { id });
+  vote = (id: string, vote: Vote) => api<Shown>('POST', 'level/vote', { id, ...vote });
+  write = (letter: Letter, agree: boolean) => api('POST', 'letter', { ...letter, agree });
+
+  /** Counted once in each browser, with no name. Whoever made the game does not count. */
+  step(id: string, what: Step) {
+    if (this.state === 'none' || this.me?.admin) return;
+    const key = `${what[0]}${id}`;
+    const seen = (load('steps') ?? '').split(' ').filter(Boolean);
+    if (seen.includes(key)) return;
+    store('steps', [...seen, key].slice(-600).join(' '));
+    void api('POST', 'step', { id, what }).catch(() => {});
+  }
+
   complain = (id: string, why: string) => api('POST', 'level/report', { id, why });
 
   /** Got through a mission of somebody else. */

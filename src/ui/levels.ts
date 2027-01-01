@@ -1,4 +1,4 @@
-import { ApiError, type Account, type Shelf, type Shown } from '../account';
+import { ApiError, type Account, type Shelf, type Shown, type Vote } from '../account';
 import type { Site } from '../cities/types';
 import { HEIGHT, WIDTH } from '../city/map';
 import { holes } from '../daily/holes';
@@ -20,6 +20,7 @@ export const levelHash = (slug: string) => `#m/${slug}`;
 export const slugIn = (hash: string) => /^#m\/([a-z0-9]{12})$/.exec(hash)?.[1] ?? null;
 
 const STATES: Record<NonNullable<Shown['state']>, Text> = { link: S.levelLink, asked: S.levelAsked, open: S.levelOpen, hidden: S.levelHidden };
+const HARD = [S.easy, S.midway, S.tough];
 const holeName = (id: string) => holes.find((x) => x.id === id)?.weakness.name ?? S.hint;
 
 /** Titles and descriptions come from strangers. They are put in as text, like everything else here. */
@@ -35,7 +36,7 @@ export const levelRow = (l: Shown, ...keys: (Node | null | false)[]) =>
       h(
         'small',
         {},
-        ...[t(maps.find((m) => m.id === l.level.town)?.name ?? S.levels), l.author && fill(t(S.levelBy), { name: l.author }), fill(t(S.levelWins), { n: l.wins }), l.state && t(STATES[l.state])].filter(Boolean).join(' · '),
+        ...[t(maps.find((m) => m.id === l.level.town)?.name ?? S.levels), l.author && fill(t(S.levelBy), { name: l.author }), fill(t(S.levelWins), { n: l.wins }), !!l.likes && fill(t(S.likes), { n: l.likes }), l.hard != null && t(HARD[Math.round(l.hard) - 1]), l.won && t(S.levelWon), l.state && t(STATES[l.state])].filter(Boolean).join(' · '),
       ),
     ),
     keys.length ? h('div', { class: 'level-keys' }, ...keys) : null,
@@ -46,6 +47,7 @@ export class LevelsPage extends Page {
   private shelf: Shelf | null = null;
   private failed = false;
   private state = '';
+  private order: 'new' | 'liked' | 'left' = 'new';
 
   constructor(private account: Account) {
     super();
@@ -98,8 +100,26 @@ export class LevelsPage extends Page {
           l.state !== 'hidden' && key(t(l.state === 'link' ? S.levelAsk : S.levelUnask), () => account.askOpen(l.slug, l.state === 'link')),
           sureKey(t(S.levelDelete), t(S.levelSure), act(() => account.removeLevel(l.slug))),
         ]),
-      !!shelf && (shelf.open.length ? part(t(S.levels), shelf.open, () => []) : h('p', {}, t(S.levelsNone))),
+      ...(shelf ? this.open(shelf.open) : []),
     );
+  }
+
+  private open(all: Shown[]) {
+    if (!all.length) return [h('p', {}, t(S.levelsNone))];
+    const week = all.find((l) => l.week);
+    const orders = { new: S.sortNew, liked: S.sortLiked, ...(this.account.state === 'in' && { left: S.sortLeft }) };
+    if (!(this.order in orders)) this.order = 'new';
+    const list = all.filter((l) => this.order !== 'left' || (!l.won && !l.mine)).sort((a, b) => (this.order === 'liked' && b.likes - a.likes) || b.created.localeCompare(a.created));
+    return [
+      !!week && h('section', { class: 'week' }, h('h3', {}, t(S.levelWeek)), h('ul', { class: 'levels' }, levelRow(week))),
+      h(
+        'section',
+        {},
+        h('h3', {}, t(S.levels)),
+        h('div', { class: 'sorts', role: 'group', 'aria-label': t(S.sortBy) }, ...Object.entries(orders).map(([id, name]) => h('button', { type: 'button', 'data-key': `sort-${id}`, 'aria-pressed': String(this.order === id), onclick: () => ((this.order = id as 'new'), this.draw()) }, t(name)))),
+        list.length ? h('ul', { class: 'levels' }, ...list.map((l) => levelRow(l))) : h('p', {}, t(S.sortNone)),
+      ),
+    ];
   }
 }
 
@@ -122,7 +142,30 @@ export function levelBanner(l: Shown, account: Account): HTMLElement {
     );
   });
   line.append(ask);
-  return h('div', { class: 'timer by-player' }, h('span', {}, fill(t(S.levelBanner), { name: l.author ?? t(S.levelSomebody) })), l.mine ? null : line);
+  return h('div', { class: 'timer by-player' }, h('span', {}, fill(t(S.levelBanner), { name: l.author ?? t(S.levelSomebody) })), l.mine ? null : line, l.vote ? levelVotes(l, account) : null);
+}
+
+/** For whoever has got through. There is no key for "bad": the author would only be hurt by it, and a real fault goes into a letter. */
+export function levelVotes(l: Shown, account: Account): HTMLElement {
+  const box = h('div', { class: 'votes' });
+  const draw = () => {
+    const now = l.vote!;
+    const set = (vote: Vote, key: string) => async () => {
+      try {
+        Object.assign(l, await account.vote(l.slug, vote));
+        draw();
+        box.querySelector<HTMLElement>(`[data-key=${key}]`)?.focus({ preventScroll: true });
+      } catch {
+        box.append(h('small', { role: 'alert' }, t(S.errOffline)));
+      }
+    };
+    box.replaceChildren(
+      h('button', { type: 'button', class: 'like', 'data-key': 'like', 'aria-pressed': String(now.liked), onclick: set({ ...now, liked: !now.liked }, 'like') }, t(S.likeIt)),
+      h('span', { role: 'group', 'aria-label': t(S.howHard) }, `${t(S.howHard)} `, ...HARD.map((name, i) => h('button', { type: 'button', class: 'mini', 'data-key': `hard-${i}`, 'aria-pressed': String(now.hard === i + 1), onclick: set({ ...now, hard: now.hard === i + 1 ? null : i + 1 }, `hard-${i}`) }, t(name)))),
+    );
+  };
+  draw();
+  return box;
 }
 
 const FRESH = (): Level => ({ title: '', brief: '', town: maps[0].id, light: 'day', route: [], from: 'warehouse', to: 'market', hole: holes[0].id, dice: Math.floor(Math.random() * (SIZE.dice + 1)), traffic: 1 + Math.floor(Math.random() * SIZE.dice), patrols: [] });

@@ -18,7 +18,7 @@ The cities, their servers and the radio bus are simulated inside the page. `curl
 
 A mission has three lamps: the car has arrived, the hole is closed, no hints were used. The fix lamp is only given for a right answer at the first try. A lost lamp can be earned back by playing the mission again from memory. Lamps give ranks, and enough finished missions open the next city. "Top" in the header shows the five players with the most lamps, and a page with the first twenty; everybody below sees only their own count. Names appear there, as in the table of the day, unless their owner has hidden them in the account.
 
-After a mission there is a debrief: your own request, the same kind of hole in ordinary code with and without the bug, how to look for it, and where to read more. The player's page shows which kinds of holes are practised and which are not, with a key that jumps to the next mission of that kind, and 21 awards. Others can open the page unless it is hidden; its address is a random string, which the owner can change.
+After a mission there is a debrief: your own request, the same kind of hole in ordinary code with and without the bug, how to look for it, and where to read more. The player's page shows which kinds of holes are practised and which are not, with a key that jumps to the next mission of that kind, and 22 awards. Others can open the page unless it is hidden; its address is a random string, which the owner can change.
 
 The city runs at half, normal or double speed. Sound is off until you turn it on.
 
@@ -32,6 +32,7 @@ Hints follow what you have already done in the console or the request form, so t
 | Zlatov | 4 | robberies, with patrol cars that hunt you |
 | Zaton | 10 | road boards, police radio, drawbridges, a substation, rubbish trucks and a garage to hide in |
 | Zarnitsa | 7 | newer trouble: an AI helper that takes orders from strangers, GraphQL batches, races, web cache deception, a planted package |
+| Polyn | 7 | money and files: tolls with rounding, uploads, CORS, cache poisoning, deserialization |
 | The other side | 6 | you are the one who was hacked: logs, a patch, and the same night again |
 
 Zaton shows its devices one at a time, then two together, and ends with missions that can be won in several ways. Hints there belong to a way: you pick a direction and open hints for that one only, and the others stay a secret.
@@ -55,6 +56,10 @@ The server keeps the time itself and replays your requests against its own copy 
 In the editor you pick a town, lead a route across the map, and choose the hole, the time of day and the patrols. A mission can be shared only after its author has driven through it, and the server repeats that run before it gives out a link.
 
 A mission is put together from parts of the game, so there is no code of strangers in it, only a title and a description. Those are plain text, and links, contacts and rude words are refused. A new mission opens by its link alone. To get on the public list it has to be approved by me, and three complaints from different players take down one that nobody has approved.
+
+Whoever has got through can say that they liked it and how hard it was. There is no way to vote a mission down: what is wrong with it goes to me in a complaint or a letter, and the author does not see it. One mission at a time can be the mission of the week.
+
+A link to a mission or to a player's page shows a card with its own title, text and a picture of the town in messengers.
 
 ![The editor](docs/screenshots/editor.png)
 
@@ -83,7 +88,7 @@ DATABASE_URL=postgres://user:password@localhost/greenjack npm start    # http://
 
 It creates its tables on the first start. If you run a copy of your own, rewrite the documents in `src/legal`, they name me as the operator, and put your own name and GitHub number into `OWNER` in `server/main.ts`.
 
-That account is the admin, the only one there can be. Its panel at `/admin` has the missions to check, the players and a journal. It is opened from the window of the account, with the password once more. Until then the address answers like one that does not exist, to the admin as well, and the panel's code is not in the public build. See `server/admin.ts`.
+That account is the admin, the only one there can be. Its panel at `/admin` has the missions to check, the players, letters from the form under every task, a journal, and a table of how many browsers got how far in each mission. That table is made of bare counters, nothing in it says who it was. It is opened from the window of the account, with the password once more. Until then the address answers like one that does not exist, to the admin as well, and the panel's code is not in the public build. See `server/admin.ts`.
 
 An account is a name and a password, there is no e-mail; a recovery code is shown once at sign-up. Passwords are stored as scrypt hashes.
 

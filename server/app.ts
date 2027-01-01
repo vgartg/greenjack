@@ -6,6 +6,7 @@ import { dayOf, isRecent, today } from '../src/daily/days';
 import { shiftOf } from '../src/daily/shift';
 import { isSlow, readDeed, settle, type Deed, type Finding, type Proofs } from '../src/deeds';
 import { TERMS } from '../src/legal/version';
+import { KINDS, LETTER, STEPS, type Kind, type Letter, type Step } from '../src/letters';
 import { isLevel, missionOf, readLevel, type Level } from '../src/levels';
 import { clean, lamps } from '../src/marks';
 import type { Mission } from '../src/missions/types';
@@ -14,6 +15,7 @@ import { isRudeName } from '../src/words';
 import { createAdmin, type Tools } from './admin';
 import { authorizeUrl, whoIs, type GithubApp, type GithubUser } from './github';
 import { Limit } from './limits';
+import { levelCard, playerCard, type CardText } from './card';
 import { isObvious } from '../src/passwords';
 import { atHand, type Referee } from './referee';
 import { Busy, checkPassword, hashPassword, hashRecovery, newHandle, newRecoveryCode, newToken, same, sha256 } from './secrets';
@@ -30,6 +32,8 @@ export interface Options {
   /** The admin's page, which is given to nobody else. */
   adminFiles?: Tools['files'];
   files?: (req: IncomingMessage, res: ServerResponse, path: string) => boolean;
+  /** The page of the game with other words on its card, for links to missions and players. */
+  page?: (card: CardText) => string;
 }
 
 const DAYS = 90;
@@ -54,6 +58,8 @@ const MADE = 12;
 const COMPLAINTS = 3;
 const WHY = ['rude', 'ad', 'person', 'broken', 'other'];
 const SLUG = /^[a-z0-9]{12}$/;
+/** A mission of the week stays one for so long. */
+const WEEK = 7 * 86400000;
 /** Time to read the documents after coming back from GitHub. */
 const ARRIVAL = 15 * 60 * 1000;
 
@@ -123,6 +129,22 @@ function readAgreement(v: unknown): Agreement {
   return { terms: TERMS, listed: true };
 }
 
+/** A line or a text as somebody has typed it, without the characters nobody can type. */
+const plain = (v: unknown, most: number): string => (typeof v === 'string' ? v.normalize('NFC').replace(/[^\P{C}\n\t]/gu, '').trim().slice(0, most) : '');
+
+function readLetter(b: Record<string, unknown>): Letter {
+  if (!KINDS.includes(b.kind as Kind)) throw new Refuse(400, 'kind');
+  const text = plain(b.text, LETTER.text[1]);
+  if (text.length < LETTER.text[0]) throw new Refuse(400, 'text');
+  const contact = plain(b.contact, LETTER.contact);
+  // An address is personal data, and nobody gives it away by mistake.
+  if (contact && b.agree !== true) throw new Refuse(400, 'consent');
+  const about = plain(b.about, LETTER.about);
+  if (about && !ids.has(about) && !/^(level-[a-z0-9]{12}|level-draft|day-\d{5})$/.test(about)) throw new Refuse(400, 'about');
+  const commands = Array.isArray(b.commands) ? b.commands.slice(-LETTER.commands).map((c) => plain(c, LETTER.command)).filter(Boolean) : [];
+  return { kind: b.kind as Kind, text, contact, about, device: plain(b.device, LETTER.device), commands };
+}
+
 async function readJson(req: IncomingMessage, most = MAX_BODY): Promise<Record<string, unknown>> {
   if (!/^application\/json\b/i.test(req.headers['content-type'] ?? '')) throw new Refuse(415, 'type');
   const parts: Buffer[] = [];
@@ -141,7 +163,7 @@ async function readJson(req: IncomingMessage, most = MAX_BODY): Promise<Record<s
   throw new Refuse(400, 'json');
 }
 
-export function createApp({ store, production, github, files, adminFiles, referee = atHand }: Options): Server {
+export function createApp({ store, production, github, files, adminFiles, page, referee = atHand }: Options): Server {
   const cookieName = production ? '__Host-session' : 'session';
   const oauthName = production ? '__Host-oauth' : 'oauth';
   const limits = {
@@ -158,6 +180,10 @@ export function createApp({ store, production, github, files, adminFiles, refere
     level: new Limit(10, 3600),
     report: new Limit(20, 3600),
     look: new Limit(120, 60),
+    step: new Limit(120, 600),
+    letter: new Limit(5, 3600),
+    /** From everybody together: a flood must not fill the database. */
+    letters: new Limit(200, 86400),
     adminTries: new Limit(5, 900),
     adminCalls: new Limit(120, 60),
   };
@@ -272,6 +298,10 @@ export function createApp({ store, production, github, files, adminFiles, refere
     author: l.author,
     handle: l.handle,
     wins: l.wins,
+    likes: l.likes,
+    hard: l.hard,
+    created: l.created,
+    week: l.state === 'open' && !!l.picked && Date.now() - l.picked.getTime() < WEEK,
     mine: l.userId === user?.id,
   });
 
@@ -432,13 +462,43 @@ export function createApp({ store, production, github, files, adminFiles, refere
     /** The list and one's own. */
     'GET /api/levels': async (req, res) => {
       const user = await viewer(req, res);
-      const [open, mine] = await Promise.all([store.levels('open'), user ? store.levels({ by: user.id }) : []]);
+      const [open, mine, won] = await Promise.all([store.levels('open'), user ? store.levels({ by: user.id }) : [], user ? store.wonBy(user.id) : ([] as string[])]);
       const see = (list: StoredLevel[]) => list.map((l) => shown(l, user));
-      return { open: see(open), mine: see(mine) };
+      return { open: see(open).map((l) => ({ ...l, won: won.includes(l.slug) })), mine: see(mine) };
     },
     'GET /api/level': async (req, res) => {
       const user = await viewer(req, res);
-      return shown(await levelFor(req, queryOf(req).get('id'), user), user);
+      const l = await levelFor(req, queryOf(req).get('id'), user);
+      return { ...shown(l, user), vote: user ? await store.voted(l.slug, user.id) : null };
+    },
+    /** There is no way to say that a mission is bad: that goes to the admin in a letter, and not to the author. */
+    'POST /api/level/vote': async (req, res) => {
+      const user = await member(req, res);
+      const body = await readJson(req);
+      const l = await levelFor(req, body.id, user);
+      const hard = body.hard ?? null;
+      if (typeof body.liked !== 'boolean' || ![null, 1, 2, 3].includes(hard as number)) throw new Refuse(400, 'vote');
+      if (l.userId === user.id || !(await store.voted(l.slug, user.id))) throw new Refuse(403, 'first');
+      await store.vote(l.slug, user.id, { liked: body.liked, hard: hard as number | null });
+      return { ...shown((await store.level(l.slug))!, user), vote: await store.voted(l.slug, user.id) };
+    },
+    /** How far people get, counted and not followed: neither a name nor an address is kept. */
+    'POST /api/step': async (req) => {
+      const { id, what } = await readJson(req);
+      const name = typeof id === 'string' ? id : '';
+      const mission = ids.has(name) ? name : isRecent(name) ? 'daily' : '';
+      if (!mission || !STEPS.includes(what as Step)) throw new Refuse(400, 'step');
+      allow(limits.step, address(req));
+      await store.step(mission, what as Step, today());
+      return {};
+    },
+    'POST /api/letter': async (req, res) => {
+      const letter = readLetter(await readJson(req));
+      allow(limits.letter, address(req));
+      allow(limits.letters, '');
+      const user = await viewer(req, res);
+      await store.addLetter(letter, user?.id ?? null);
+      return {};
     },
     /** Only a mission its author has driven through can be shared. Its text and its parts are checked here again. */
     'POST /api/level': async (req, res) => {
@@ -691,6 +751,22 @@ export function createApp({ store, production, github, files, adminFiles, refere
     throw new Refuse(409, 'taken');
   }
 
+  /** The words on the card of a link. Whatever goes wrong, the link still opens the game. */
+  async function cardFor(req: IncomingMessage, kind: string, id: string): Promise<CardText | null> {
+    try {
+      allow(limits.look, address(req));
+      if (kind === 'm') {
+        const l = await store.level(id);
+        return l && l.state !== 'hidden' ? levelCard(l) : null;
+      }
+      const user = await store.byHandle(id);
+      return user && user.listed && !user.blocked ? playerCard(user) : null;
+    } catch (e) {
+      if (!(e instanceof Refuse)) console.warn('no card:', e instanceof Error ? e.message : e);
+      return null;
+    }
+  }
+
   /** A form on a foreign page must not act for the player. */
   function ownPage(req: IncomingMessage): boolean {
     const site = req.headers['sec-fetch-site'];
@@ -726,6 +802,12 @@ export function createApp({ store, production, github, files, adminFiles, refere
       if (await admin(req, res, path)) return;
       if (req.method !== 'GET' && req.method !== 'HEAD') throw new Refuse(405, 'method');
       if (files?.(req, res, path)) return;
+      const [, kind, id] = /^\/([mp])\/([a-z0-9]{12})$/.exec(path) ?? [];
+      if (kind && page) {
+        const card = await cardFor(req, kind, id);
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' });
+        return res.end(req.method === 'HEAD' ? undefined : page(card ?? { address: path }));
+      }
       // Whoever has typed a wrong address is taken to the game. The admin's panel, when closed, ends here too.
       if (/\btext\/html\b/.test(req.headers.accept ?? '')) {
         res.writeHead(302, { location: '/', 'cache-control': 'no-store', vary: 'accept' });

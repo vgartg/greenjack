@@ -19,6 +19,8 @@ export interface Events {
   /** The player has switched a junction that is theirs anyway. */
   own(id: string): void;
   runEnd(run: Run): void;
+  /** The player has sent or typed something. */
+  tried(): void;
   /** A click on the map was repeated as a request. */
   replay(what: string, answer: string): void;
 }
@@ -158,6 +160,7 @@ export class Game {
 
   /** Everything the player does comes past here, whether it was typed or sent from the form. */
   note(act: Act) {
+    if (!act.unseen) this.events.tried?.();
     for (const s of this.steps.values()) s.note(act);
   }
 

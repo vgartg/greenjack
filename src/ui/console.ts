@@ -19,7 +19,8 @@ export class Console {
   private field = new Field({ enterkeyhint: 'send' }, true);
   private choices = h('div', { class: 'choices', role: 'status' });
   private go = h('button', { type: 'submit' });
-  private past: string[] = [];
+  /** What was typed since the page was loaded. */
+  readonly past: string[] = [];
   private at = 0;
   /** What was typed before walking into the history. */
   private draft = '';

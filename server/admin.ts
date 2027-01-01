@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { today } from '../src/daily/days';
 import type { Limit } from './limits';
 import { newToken, sha256 } from './secrets';
 import type { LevelState, Store, User } from './store';
@@ -62,6 +63,23 @@ export function createAdmin(t: Tools) {
     overview: async () => store.overview(),
     levels: async (b) => ({ levels: await store.levels(b.all === true ? 'all' : 'waiting') }),
     players: async (b) => ({ players: await store.players(String(b.find ?? '').slice(0, 40)) }),
+    /** How far people get, over some days or from the beginning. */
+    funnel: async (b) => ({ funnel: await store.funnel(Number.isInteger(b.days) && (b.days as number) > 0 ? today() - (b.days as number) + 1 : 0) }),
+    letters: async () => ({ letters: await store.letters() }),
+    letter: async (b) => {
+      const id = String(b.id);
+      if (!/^\d{1,18}$/.test(id)) return null;
+      const ok = b.what === 'done' ? await store.setLetter(id, b.on === true) : b.what === 'delete' && (await store.removeLetter(id));
+      if (ok && b.what === 'delete') await store.note('letter deleted', id, '');
+      return ok ? {} : null;
+    },
+    pick: async (b) => {
+      const l = await store.level(String(b.slug));
+      if (!l || l.state !== 'open') return null;
+      await store.pick(b.on === true ? l.slug : null);
+      await store.note(`level week ${b.on === true ? 'on' : 'off'}`, l.slug, l.level.title);
+      return {};
+    },
     journal: async () => ({ journal: await store.journal() }),
     judge: async (b) => {
       const l = await store.level(String(b.slug));

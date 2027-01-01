@@ -1980,8 +1980,8 @@ progress::-moz-progress-bar {
 
 .cities {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 10px;
 }
 
 /* A stop on the line: the picture of a city, its name and its lamps. */
@@ -3984,6 +3984,166 @@ a.key {
   gap: 2px 12px;
 }
 
+/* What those who got through think of it */
+.votes {
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 22px;
+  padding-top: 6px;
+}
+
+.votes .mini {
+  margin-right: 8px;
+}
+
+.votes .mini[aria-pressed='true'],
+.sorts [aria-pressed='true'] {
+  box-shadow: inset 0 -3px 0 var(--orange);
+  text-decoration: none;
+}
+
+.votes .like {
+  padding: 8px 14px 7px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  background: none;
+  color: inherit;
+  font: 700 18px/1 var(--narrow);
+  cursor: pointer;
+}
+
+.votes .like[aria-pressed='true'] {
+  border-color: var(--orange);
+  background: var(--orange);
+  color: #20272a;
+}
+
+.sorts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-top: 8px;
+}
+
+.sorts button {
+  padding: 5px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.week .levels {
+  border-top: 5px solid var(--orange);
+}
+
+/* A letter to the author of the game */
+.letter {
+  width: min(560px, calc(100vw - 32px));
+}
+
+.letter .sheet {
+  border-top: 8px solid var(--orange);
+}
+
+.letter :is(fieldset) {
+  min-width: 0;
+  margin: 0 0 18px;
+  padding: 0;
+  border: 0;
+}
+
+.letter :is(legend, .letter-field > label) {
+  display: block;
+  margin-bottom: 4px;
+  padding: 0;
+  font-weight: 700;
+}
+
+.letter em {
+  margin-left: 8px;
+  color: var(--soft);
+  font-weight: 400;
+  font-size: 14px;
+  font-style: normal;
+}
+
+.kinds label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 0;
+}
+
+.letter input:is([type='radio'], [type='checkbox']) {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--ok);
+}
+
+.letter-field {
+  display: grid;
+  gap: 4px;
+  margin: 14px 0;
+}
+
+.letter :is(textarea, input[type='text']) {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 3px;
+  background: var(--input);
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}
+
+.letter .error {
+  color: var(--bad);
+  font-weight: 600;
+}
+
+.letter a {
+  color: var(--link);
+}
+
+.letter .error:empty {
+  display: none;
+}
+
+.letter pre {
+  max-height: 180px;
+  overflow: auto;
+  margin: 6px 0;
+  padding: 10px 12px;
+  background: var(--input);
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.attach summary {
+  padding-left: 30px;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.wrong .mini {
+  color: var(--link);
+}
+
+.wrong {
+  margin-top: 26px;
+  padding-top: 12px;
+  border-top: 1px solid var(--hair);
+}
+
 /* The editor */
 .ed-row {
   display: flex;
@@ -4315,6 +4475,20 @@ a.key {
 @media (max-width: 760px) {
   .cities:not(.wide) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  /* One left over takes the whole row. */
+  .cities:not(.wide) .stop:last-child:nth-child(3n + 1) {
+    grid-column: 1 / -1;
+    grid-template-columns: calc((100% - 20px) / 3) minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    padding-right: 12px;
+    text-align: left;
+  }
+
+  .cities:not(.wide) .stop:last-child:nth-child(3n + 1) canvas {
+    grid-column: 1;
   }
 
   .skills li {

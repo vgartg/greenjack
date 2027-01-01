@@ -1,5 +1,6 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createApp } from './app';
+import { cardPage } from './card';
 import { serveFiles } from './files';
 import { inThread } from './referee';
 import { MemoryStore, PgStore } from './store';
@@ -23,6 +24,7 @@ const app = createApp({
   github: GITHUB_CLIENT_ID && GITHUB_CLIENT_SECRET ? { id: GITHUB_CLIENT_ID.trim(), secret: GITHUB_CLIENT_SECRET.trim() } : undefined,
   referee: inThread(new URL('./referee-thread.js', import.meta.url)),
   files: existsSync('dist') ? serveFiles('dist') : undefined,
+  page: existsSync('dist/index.html') ? cardPage(readFileSync('dist/index.html', 'utf8')) : undefined,
   adminFiles: existsSync('build/admin') ? serveFiles('build/admin', true) : undefined,
 });
 app.listen(Number(PORT), () => console.log(`listening on ${PORT}`));

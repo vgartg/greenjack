@@ -14,6 +14,8 @@ export interface TaskActions {
   banner?: HTMLElement;
   /** Starts the mission afresh to earn the third lamp back. */
   onByHeart: () => void;
+  /** Writes to the author of the game. Missing where there is no server. */
+  onLetter?: () => void;
 }
 
 /** `byHeart`: hints opened before are hidden, and only those opened now count. */
@@ -59,6 +61,7 @@ export function taskView(game: Game, mark: Mark, byHeart: { seen: Record<string,
           }),
         ]
       : [h('h3', {}, t(S.hints)), hintBox(mission.hints, game.passed(), seen(mark), costs, act, undefined, !!mission.case)]),
+    !!act.onLetter && h('p', { class: 'wrong' }, h('button', { type: 'button', class: 'mini', onclick: act.onLetter }, t(S.letterKey))),
   );
 }
 

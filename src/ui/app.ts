@@ -10,6 +10,7 @@ import { WIDTH } from '../city/map';
 import { Traffic } from '../city/traffic';
 import { COUNTDOWN, type Run } from '../city/world';
 import { Game } from '../game';
+import type { Step } from '../letters';
 import type { Mission } from '../missions/types';
 import type { Entry } from '../trace';
 import { awards } from '../awards';
@@ -29,7 +30,8 @@ import { fixView } from './fix';
 import { GearBar } from './gearbar';
 import { getLang, setLang, t } from './i18n';
 import { lampList, lampRow } from './lamps';
-import { EDITOR, EditorPage, levelBanner, levelHash, LevelsPage, SHELF, slugIn } from './levels';
+import { EDITOR, EditorPage, levelBanner, levelHash, levelVotes, LevelsPage, SHELF, slugIn } from './levels';
+import { LetterDialog } from './letter';
 import { Logs } from './logs';
 import { ME } from './names';
 import { toCity } from './page';
@@ -125,6 +127,7 @@ export class App {
     this.account,
     () => this.sign.show(),
   );
+  private letter = new LetterDialog(this.account);
   private rating = new RatingView(this.account, () => this.sign.show());
   private editor = new EditorPage(
     this.account,
@@ -341,6 +344,7 @@ export class App {
     this.game = new Game(mission, siteOf(mission), {
       access: (tool, id) => {
         this.sound.access();
+        this.step('break');
         // After the answer to the command that did it.
         queueMicrotask(() => this.console.print(fill(t(GOT[tool]), { id }), 'good'));
         if (this.game.map.nodes.has(id)) this.board.ping(id);
@@ -353,6 +357,7 @@ export class App {
         this.hideVerdict();
       },
       runEnd: (run) => this.finish(run),
+      tried: () => !mission.case && this.step('try'),
       replay: (what, answer) => this.console.print(`${what}: ${answer}`, 'echo'),
     });
     this.board.show(this.game, siteOf(mission));
@@ -368,6 +373,19 @@ export class App {
     this.renderHead();
     this.show('task');
     this.startShift();
+    // Somebody has stayed to read it.
+    clearTimeout(this.staying);
+    this.staying = window.setTimeout(() => this.step('open'), 8000);
+  }
+
+  private staying = 0;
+
+  /** Says that one more browser has got this far in the mission. */
+  private step(what: Step) {
+    if (this.mission.level || this.byHeart) return;
+    // Whoever is quick has opened it all the same.
+    if (what !== 'open') this.account.step(this.mission.id, 'open');
+    this.account.step(this.mission.id, what);
   }
 
   /** Is this the shift that counts? */
@@ -427,7 +445,9 @@ export class App {
   /** The player has pointed at the right line. */
   private onFound(n: number) {
     this.game.note({ sent: `found ${n}`, got: '' });
+    this.step('try');
     if (this.desk!.question) return;
+    this.step('break');
     this.progress.update(this.mission.id, { solved: true });
     const { found, logs } = this.desk!;
     this.report({ do: 'lines', id: this.mission.id, lines: found.map((row) => logs[row.log].indexOf(row)) });
@@ -483,6 +503,7 @@ export class App {
     const mark = this.progress.get(mission.id);
     const change = answered(mark, quiet, !desk.nights++, !!byHeart);
     if (quiet) {
+      this.step('won');
       change.alone = mark.alone || (byHeart ? !Object.keys(byHeart.seen).length : !mark.hints);
       this.game.note({ sent: 'quiet', got: '' });
     }
@@ -697,6 +718,7 @@ export class App {
         banner: mission.day ? this.timer : this.levelNote(),
         onHint: (index, way) => this.openHint(index, way),
         onByHeart: () => this.open(mission, true),
+        onLetter: this.account.state === 'none' ? undefined : () => this.letter.show({ id: mission.id, title: t(mission.title), commands: this.console.past }),
       });
     }
     const ways = Object.keys(mark.ways ?? {}).filter((id) => mark.ways![id].done);
@@ -746,6 +768,7 @@ export class App {
   }
 
   private openHint(index: number, way?: string) {
+    this.step('hint');
     this.report({ do: 'hint', id: this.mission.id, i: index, ...(way && { way }) });
     if (this.byHeart) {
       const { seen } = this.byHeart;
@@ -792,6 +815,7 @@ export class App {
   }
 
   private start() {
+    this.step('try');
     this.hideVerdict();
     this.follow(true);
     this.scroll.scrollIntoView({ block: 'nearest' });
@@ -833,6 +857,7 @@ export class App {
       const closed = cities.filter((c) => !isOpen(c, this.progress.solved));
       const { found, change } = finished(mission, mark, this.game.world.used);
       this.sound.home();
+      this.step('won');
       const trace = structuredClone(this.game.trace.list);
       if (mission.level === 'draft') this.editor.finish(trace);
       else if (mission.level) void this.guestWin(mission.level, trace);
@@ -893,7 +918,17 @@ export class App {
 
   private async guestWin(slug: string, trace: Entry[]) {
     if (this.account.state !== 'in') return;
-    await this.account.guestWin(slug, trace).catch(() => {});
+    try {
+      await this.account.guestWin(slug, trace);
+      const shown = await this.account.level(slug);
+      if (this.guest?.slug !== slug) return;
+      // Now there is something to say about it.
+      this.guest = shown;
+      if (this.tab === 'task') this.show('task');
+      else if (!shown.mine && shown.vote) this.verdict.querySelector('div')?.append(levelVotes(shown, this.account));
+    } catch {
+      /* the win is lost, the mission is not */
+    }
   }
 
   private say(title: string, text: string, action?: HTMLElement, lamps?: HTMLElement) {

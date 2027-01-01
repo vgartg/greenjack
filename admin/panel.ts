@@ -1,17 +1,27 @@
 import '@fontsource-variable/sofia-sans';
 import '@fontsource-variable/sofia-sans-extra-condensed';
 import { holes } from '../src/daily/holes';
+import { cities } from '../src/cities';
+import { STEPS, type Kind, type Step } from '../src/letters';
 import { maps, type Level } from '../src/levels';
 import { h } from '../src/ui/dom';
 
 interface Player { id: string; name: string; handle: string; created: string; lamps: number; levels: number; github: boolean; admin: boolean; listed: boolean; blocked: boolean; muted: boolean }
-interface Made { slug: string; author: string | null; level: Level; state: 'link' | 'asked' | 'open' | 'hidden'; created: string; wins: number; reports: number }
+interface Made { slug: string; author: string | null; level: Level; state: 'link' | 'asked' | 'open' | 'hidden'; created: string; wins: number; reports: number; likes: number; hard: number | null; picked: string | null }
+interface Mail { id: string; at: string; name: string | null; kind: Kind; text: string; contact: string; about: string; device: string; commands: string[]; done: boolean }
+type Funnel = Record<string, Partial<Record<Step, number>>>
 interface Note { at: string; what: string; target: string; detail: string }
-type Tab = 'overview' | 'levels' | 'players' | 'journal';
+type Tab = 'overview' | 'levels' | 'players' | 'letters' | 'funnel' | 'journal';
 
 const root = document.querySelector('#panel')!;
-const TABS: Record<Tab, string> = { overview: 'Сводка', levels: 'Миссии', players: 'Игроки', journal: 'Журнал' };
+const TABS: Record<Tab, string> = { overview: 'Сводка', levels: 'Миссии', players: 'Игроки', letters: 'Письма', funnel: 'Где бросают', journal: 'Журнал' };
 const STATES = { link: 'только по ссылке', asked: 'ждёт проверки', open: 'в общем списке', hidden: 'убрана' };
+const ABOUT: Record<Kind, string> = { stuck: 'Не могу пройти', task: 'Ошибка в задании или подсказке', look: 'Страница работает не так', idea: 'Идея', other: 'Другое' };
+const PATH: Record<Step, string> = { open: 'открыли', try: 'начали', hint: 'взяли подсказку', break: 'получили доступ', won: 'прошли' };
+const titles = new Map(cities.flatMap((c) => c.missions.map((m, i) => [m.id, `${c.name.ru}, ${c === cities[0] ? i : i + 1}. ${m.title.ru}`] as const)));
+const titleOf = (id: string) => titles.get(id) ?? (id === 'level-draft' ? 'черновик в редакторе' : id.startsWith('level-') ? `миссия игрока ${id.slice(6)}` : id.startsWith('day-') ? 'смена дня' : id || 'без миссии');
+/** Fewer say nothing yet. */
+const ENOUGH = 5;
 const WORDS: Record<string, string> = {
   'panel opened': 'Вход в админку',
   'wrong password': 'Неверный пароль в админке',
@@ -19,6 +29,9 @@ const WORDS: Record<string, string> = {
   'level link': 'Миссия только по ссылке',
   'level hidden': 'Миссия убрана',
   'level deleted': 'Миссия удалена',
+  'level week on': 'Миссия недели',
+  'level week off': 'Больше не миссия недели',
+  'letter deleted': 'Письмо удалено',
   'player block on': 'Игрок заблокирован',
   'player block off': 'Игрок разблокирован',
   'player mute on': 'Имя скрыто',
@@ -54,6 +67,7 @@ const error = h('p', { class: 'error', role: 'alert' });
 let tab: Tab = 'overview';
 let find = '';
 let all = false;
+let days = 30;
 
 /** Once closed, the panel is not there for anybody. It is opened from the account in the game. */
 const leave = () => location.replace('/');
@@ -91,11 +105,15 @@ function sure(text: string, go: () => Promise<unknown>) {
   return b;
 }
 
+const isWeek = (l: Made) => l.state === 'open' && !!l.picked && Date.now() - Date.parse(l.picked) < 7 * 86400000;
+const choice = <T>(now: T, options: [T, string][], set: (v: T) => void) =>
+  h('div', { class: 'choose' }, ...options.map(([v, text]) => h('button', { type: 'button', 'aria-pressed': String(now === v), onclick: () => (set(v), void run(async () => {})) }, text)));
+
 const views: Record<Tab, () => Promise<Node[]>> = {
   overview: async () => {
     const o = await act<Record<string, number>>('overview');
-    const names = { players: 'игроков', week: 'новых за неделю', online: 'вошли и не вышли', shifts: 'закрыли смену сегодня', levels: 'миссий игроков', waiting: 'ждут проверки', blocked: 'заблокировано' };
-    return [h('dl', { class: 'numbers' }, ...Object.entries(names).map(([k, name]) => h('div', { class: k === 'waiting' && o[k] ? 'hot' : '' }, h('dt', {}, name), h('dd', {}, String(o[k])))))];
+    const names = { players: 'игроков', week: 'новых за неделю', online: 'вошли и не вышли', shifts: 'закрыли смену сегодня', levels: 'миссий игроков', waiting: 'ждут проверки', letters: 'новых писем', blocked: 'заблокировано' };
+    return [h('dl', { class: 'numbers' }, ...Object.entries(names).map(([k, name]) => h('div', { class: (k === 'waiting' || k === 'letters') && o[k] ? 'hot' : '' }, h('dt', {}, name), h('dd', {}, String(o[k])))))];
   },
   levels: async () => {
     const { levels } = await act<{ levels: Made[] }>('levels', { all });
@@ -115,7 +133,8 @@ const views: Record<Tab, () => Promise<Node[]>> = {
                   {},
                   h('b', {}, l.level.title),
                   h('p', {}, l.level.brief),
-                  h('small', {}, [STATES[l.state], maps.find((m) => m.id === l.level.town)?.name.ru, holes.find((x) => x.id === l.level.hole)?.weakness.name.ru, `автор: ${l.author ?? 'имя скрыто'}`, `прошли: ${l.wins}`, when(l.created)].join(' · ')),
+                  h('small', {}, [STATES[l.state], maps.find((m) => m.id === l.level.town)?.name.ru, holes.find((x) => x.id === l.level.hole)?.weakness.name.ru, `автор: ${l.author ?? 'имя скрыто'}`, `прошли: ${l.wins}`, `понравилось: ${l.likes}`, l.hard !== null && `сложность: ${l.hard.toFixed(1)} из 3`, when(l.created)].filter(Boolean).join(' · ')),
+                  isWeek(l) ? h('strong', { class: 'week' }, `миссия недели с ${when(l.picked!)}, на 7 дней`) : null,
                   l.reports ? h('strong', {}, `жалоб: ${l.reports}`) : null,
                 ),
                 h(
@@ -125,6 +144,7 @@ const views: Record<Tab, () => Promise<Node[]>> = {
                   key('в общий список', () => act('judge', { slug: l.slug, state: 'open' })),
                   key('только по ссылке', () => act('judge', { slug: l.slug, state: 'link' })),
                   key('убрать', () => act('judge', { slug: l.slug, state: 'hidden' })),
+                  l.state === 'open' ? key(isWeek(l) ? 'снять с недели' : 'сделать миссией недели', () => act('pick', { slug: l.slug, on: !isWeek(l) })) : null,
                   sure('удалить', () => act('removeLevel', { slug: l.slug })),
                 ),
               ),
@@ -175,6 +195,72 @@ const views: Record<Tab, () => Promise<Node[]>> = {
       ),
       players.length ? '' : h('p', {}, 'Никого не нашлось.'),
     ].map((x) => (typeof x === 'string' ? document.createTextNode(x) : x));
+  },
+  letters: async () => {
+    const { letters } = await act<{ letters: Mail[] }>('letters');
+    if (!letters.length) return [h('p', {}, 'Писем пока нет.')];
+    return [
+      h(
+        'ul',
+        { class: 'mail' },
+        ...letters.map((l) =>
+          h(
+            'li',
+            { class: l.done ? 'done' : '' },
+            h(
+              'div',
+              {},
+              h('b', {}, ABOUT[l.kind] ?? l.kind),
+              h('small', {}, [titleOf(l.about), l.name ?? 'гость', when(l.at)].join(' · ')),
+              h('p', {}, l.text),
+              l.contact ? h('p', {}, h('b', { class: 'reply' }, `Ответить: ${l.contact}`)) : null,
+              l.commands.length ? h('details', {}, h('summary', {}, `последние команды: ${l.commands.length}`), h('pre', {}, l.commands.join('\n'))) : null,
+              h('small', {}, l.device),
+            ),
+            h('div', { class: 'acts' }, key(l.done ? 'вернуть в новые' : 'разобрано', () => act('letter', { id: l.id, what: 'done', on: !l.done })), sure('удалить', () => act('letter', { id: l.id, what: 'delete' }))),
+          ),
+        ),
+      ),
+    ];
+  },
+  funnel: async () => {
+    const { funnel } = await act<{ funnel: Funnel }>('funnel', { days });
+    const rows = [...titles.keys(), 'daily'].filter((id) => funnel[id]).map((id) => ({ id, n: funnel[id] }));
+    const left = (n: Funnel[string]) => Math.max(0, (n.try ?? 0) - (n.won ?? 0));
+    // The worst three, among those where the share means something.
+    const worst = rows
+      .filter(({ n }) => (n.try ?? 0) >= ENOUGH && left(n) / n.try! >= 0.4)
+      .sort((a, b) => left(b.n) / b.n.try! - left(a.n) / a.n.try!)
+      .slice(0, 3)
+      .map((r) => r.id);
+    return [
+      choice(days, [[7, '7 дней'], [30, '30 дней'], [0, 'всё время']], (v) => (days = v)),
+      h('p', { class: 'about' }, 'Каждый браузер считается один раз на миссию, имена не хранятся, твои шаги не считаются. «Бросили» — начали, но не прошли.'),
+      rows.length
+        ? h(
+            'div',
+            { class: 'wide' },
+            h(
+              'table',
+              {},
+              h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Миссия'), ...STEPS.map((s) => h('th', { scope: 'col' }, PATH[s])), h('th', { scope: 'col' }, 'бросили'))),
+              h(
+                'tbody',
+                {},
+                ...rows.map(({ id, n }) =>
+                  h(
+                    'tr',
+                    { class: worst.includes(id) ? 'worst' : '' },
+                    h('th', { scope: 'row' }, id === 'daily' ? 'Смены дня' : titleOf(id)),
+                    ...STEPS.map((s) => h('td', {}, String(n[s] ?? 0))),
+                    h('td', {}, n.try ? `${left(n)} (${Math.round((left(n) / n.try) * 100)}%)` : '–'),
+                  ),
+                ),
+              ),
+            ),
+          )
+        : h('p', {}, 'За это время никто ничего не открывал.'),
+    ];
   },
   journal: async () => {
     const { journal } = await act<{ journal: Note[] }>('journal');

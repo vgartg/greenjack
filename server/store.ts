@@ -2,6 +2,7 @@ import pg from 'pg';
 import { merge, type Marks } from '../src/marks';
 import type { Career } from '../src/awards';
 import type { Proofs } from '../src/deeds';
+import type { Letter, Step } from '../src/letters';
 import type { Level } from '../src/levels';
 import { countLamps } from './lamps';
 import { newHandle } from './secrets';
@@ -64,6 +65,25 @@ export interface Overview {
   shifts: number;
   levels: number;
   waiting: number;
+  letters: number;
+}
+
+export interface StoredLetter extends Letter {
+  id: string;
+  at: Date;
+  /** The player who was signed in. */
+  name: string | null;
+  done: boolean;
+}
+
+/** How many browsers have got how far in one mission. */
+export type Funnel = Record<string, Partial<Record<Step, number>>>;
+
+/** What somebody who has got through thinks of a mission. */
+export interface Vote {
+  liked: boolean;
+  /** 1 easy, 2 fair, 3 hard. */
+  hard: number | null;
 }
 
 export interface Note {
@@ -117,6 +137,11 @@ export interface StoredLevel {
   /** Others who have got through. */
   wins: number;
   reports: number;
+  likes: number;
+  /** The average of 1 easy, 2 fair, 3 hard. Null until three players have said something. */
+  hard: number | null;
+  /** When the admin has made it the mission of the week. */
+  picked: Date | null;
 }
 
 /** What the player has agreed to, with the version of the text. */
@@ -150,6 +175,21 @@ export interface Store {
   addWin(slug: string, id: string): Promise<void>;
   /** Counts each player once. Returns how many there are. */
   report(slug: string, id: string, why: string): Promise<number>;
+  /** Does nothing for somebody who has not got through. */
+  vote(slug: string, id: string, vote: Vote): Promise<void>;
+  /** Null for somebody who has not got through. */
+  voted(slug: string, id: string): Promise<Vote | null>;
+  /** Missions of others this player has got through. */
+  wonBy(id: string): Promise<string[]>;
+  /** The one mission of the week, or none. */
+  pick(slug: string | null): Promise<void>;
+  /** One more browser has got this far on this day. */
+  step(mission: string, what: Step, day: number): Promise<void>;
+  funnel(since: number): Promise<Funnel>;
+  addLetter(letter: Letter, userId: string | null): Promise<void>;
+  letters(): Promise<StoredLetter[]>;
+  setLetter(id: string, done: boolean): Promise<boolean>;
+  removeLetter(id: string): Promise<boolean>;
   byGithub(githubId: string): Promise<User | null>;
   /** False if the name is taken. */
   rename(id: string, name: string, key: string): Promise<boolean>;
@@ -203,7 +243,7 @@ export const MAX_SESSIONS = 20;
 export class MemoryStore implements Store {
   private users = new Map<string, User & { key: string; lamps: number; since: number }>();
   private runs = new Map<string, string>();
-  private made = new Map<string, Omit<StoredLevel, 'author' | 'handle' | 'wins' | 'reports'> & { won: Set<string>; told: Set<string> }>();
+  private made = new Map<string, Omit<StoredLevel, 'author' | 'handle' | 'wins' | 'reports' | 'likes' | 'hard'> & { won: Set<string>; told: Set<string>; votes: Map<string, Vote> }>();
   private ticks = 0;
   private sessions = new Map<string, { id: string; expires: number }>();
   private last = 0;
@@ -279,13 +319,14 @@ export class MemoryStore implements Store {
   private told(slug: string): StoredLevel | null {
     const l = this.made.get(slug);
     if (!l) return null;
-    const { won, told, ...rest } = l;
+    const { won, told, votes, ...rest } = l;
+    const hard = [...votes.values()].flatMap((v) => v.hard ?? []);
     const by = this.users.get(l.userId)!;
-    return { ...rest, state: by.blocked ? 'hidden' : rest.state, author: by.listed ? by.name : null, handle: by.listed ? by.handle : null, wins: won.size, reports: told.size };
+    return { ...rest, state: by.blocked ? 'hidden' : rest.state, author: by.listed ? by.name : null, handle: by.listed ? by.handle : null, wins: won.size, reports: told.size, likes: [...votes.values()].filter((v) => v.liked).length, hard: hard.length < 3 ? null : hard.reduce((a, b) => a + b) / hard.length };
   }
   async addLevel(slug: string, id: string, level: Level, most: number) {
     if ([...this.made.values()].filter((l) => l.userId === id).length >= most) return false;
-    this.made.set(slug, { slug, userId: id, level, state: 'link', created: new Date(), won: new Set(), told: new Set() });
+    this.made.set(slug, { slug, userId: id, level, state: 'link', created: new Date(), picked: null, won: new Set(), told: new Set(), votes: new Map() });
     return true;
   }
   async level(slug: string) {
@@ -295,7 +336,7 @@ export class MemoryStore implements Store {
     const all = [...this.made.keys()].map((s) => this.told(s)!).reverse();
     if (typeof which === 'object') return all.filter((l) => l.userId === which.by);
     if (which === 'all') return all.slice(0, 200);
-    return which === 'open' ? all.filter((l) => l.state === 'open').sort((a, b) => b.wins - a.wins).slice(0, 60) : all.filter((l) => l.state === 'asked' || l.reports > 0);
+    return which === 'open' ? all.filter((l) => l.state === 'open').sort((a, b) => b.wins - a.wins).slice(0, 200) : all.filter((l) => l.state === 'asked' || l.reports > 0);
   }
   async setLevelState(slug: string, state: LevelState) {
     this.made.get(slug)!.state = state;
@@ -309,17 +350,60 @@ export class MemoryStore implements Store {
   async addWin(slug: string, id: string) {
     this.made.get(slug)!.won.add(id);
   }
+  async vote(slug: string, id: string, vote: Vote) {
+    const l = this.made.get(slug)!;
+    if (l.won.has(id)) l.votes.set(id, vote);
+  }
+  async voted(slug: string, id: string) {
+    const l = this.made.get(slug)!;
+    return l.won.has(id) ? (l.votes.get(id) ?? { liked: false, hard: null }) : null;
+  }
+  async wonBy(id: string) {
+    return [...this.made.values()].filter((l) => l.won.has(id)).map((l) => l.slug);
+  }
+  async pick(slug: string | null) {
+    for (const l of this.made.values()) l.picked = l.slug === slug ? new Date() : null;
+  }
+  private steps: { mission: string; what: Step; day: number }[] = [];
+  async step(mission: string, what: Step, day: number) {
+    this.steps.push({ mission, what, day });
+  }
+  async funnel(since: number) {
+    const out: Funnel = {};
+    for (const { mission, what, day } of this.steps) if (day >= since) (out[mission] ??= {})[what] = (out[mission][what] ?? 0) + 1;
+    return out;
+  }
+  private post: (Letter & { id: string; at: Date; userId: string | null; done: boolean })[] = [];
+  private posted = 0;
+  async addLetter(letter: Letter, userId: string | null) {
+    this.post.unshift({ ...letter, id: String(++this.posted), at: new Date(), userId, done: false });
+  }
+  async letters() {
+    return [...this.post].sort((a, b) => Number(a.done) - Number(b.done)).map(({ userId, ...l }) => ({ ...l, name: (userId && this.users.get(userId)?.name) || null }));
+  }
+  async setLetter(id: string, done: boolean) {
+    const l = this.post.find((x) => x.id === id);
+    if (l) l.done = done;
+    return !!l;
+  }
+  async removeLetter(id: string) {
+    const n = this.post.length;
+    this.post = this.post.filter((x) => x.id !== id);
+    return this.post.length < n;
+  }
   async report(slug: string, id: string) {
     return this.made.get(slug)!.told.add(id).size;
   }
   async remove(id: string) {
     this.users.delete(id);
+    this.post = this.post.filter((l) => l.userId !== id);
     for (const [key, s] of this.shifts) if (s.userId === id) this.shifts.delete(key);
     for (const [hash, by] of this.runs) if (by === id) this.runs.delete(hash);
     for (const [slug, l] of this.made) {
       if (l.userId === id) this.made.delete(slug);
       l.won.delete(id);
       l.told.delete(id);
+      l.votes.delete(id);
     }
     await this.closeAll(id);
   }
@@ -403,6 +487,7 @@ export class MemoryStore implements Store {
       shifts: [...this.shifts.values()].filter((s) => s.seconds !== null && s.day === Math.floor(Date.now() / DAY)).length,
       levels: levels.length,
       waiting: (await this.levels('waiting')).length,
+      letters: this.post.filter((l) => !l.done).length,
     };
   }
   async players(find: string) {
@@ -521,6 +606,37 @@ const SCHEMA = `
     target text NOT NULL,
     detail text NOT NULL
   );
+  ALTER TABLE levels ADD COLUMN IF NOT EXISTS picked timestamptz;
+  CREATE TABLE IF NOT EXISTS votes (
+    slug text NOT NULL,
+    user_id bigint NOT NULL,
+    liked boolean NOT NULL,
+    hard smallint CHECK (hard BETWEEN 1 AND 3),
+    PRIMARY KEY (slug, user_id),
+    -- A vote belongs to a win and goes with it.
+    FOREIGN KEY (slug, user_id) REFERENCES wins ON DELETE CASCADE
+  );
+  -- Numbers only: nothing here says who it was.
+  CREATE TABLE IF NOT EXISTS steps (
+    day integer NOT NULL,
+    mission text NOT NULL,
+    what text NOT NULL,
+    n integer NOT NULL DEFAULT 1,
+    PRIMARY KEY (day, mission, what)
+  );
+  CREATE TABLE IF NOT EXISTS letters (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    at timestamptz NOT NULL DEFAULT now(),
+    user_id bigint REFERENCES users ON DELETE CASCADE,
+    kind text NOT NULL,
+    text text NOT NULL,
+    contact text NOT NULL,
+    about text NOT NULL,
+    device text NOT NULL,
+    commands jsonb NOT NULL,
+    done boolean NOT NULL DEFAULT false
+  );
+  CREATE INDEX IF NOT EXISTS letters_user ON letters (user_id);
 `;
 
 const COLUMNS = 'users.id::text, name, pass, recovery, marks, proofs, awards, handle, terms, github_id AS "githubId", github_name AS "githubName", created, listed, admin, blocked, muted';
@@ -568,6 +684,8 @@ export class PgStore implements Store {
 
   private async prepare() {
     await this.pool.query(SCHEMA);
+    // The policy promises it.
+    await this.pool.query("DELETE FROM letters WHERE at < now() - interval '1 year'");
     if (this.owner) await this.pool.query(APPOINT, [this.owner.key, this.owner.github]);
     // Players from before there were pages.
     const { rows } = await this.pool.query<{ id: string }>('SELECT id::text FROM users WHERE handle IS NULL');
@@ -638,9 +756,10 @@ export class PgStore implements Store {
       return rowCount === 1;
     });
   }
-  private async pick(rest: string, args: unknown[] = []) {
+  private async find(rest: string, args: unknown[] = []) {
     const { rows } = await this.query<StoredLevel>(
-      `SELECT slug, levels.user_id::text AS "userId", CASE WHEN listed THEN name END AS author, CASE WHEN listed THEN handle END AS handle, level, CASE WHEN blocked THEN 'hidden' ELSE state END AS state, levels.created,
+      `SELECT slug, levels.user_id::text AS "userId", CASE WHEN listed THEN name END AS author, CASE WHEN listed THEN handle END AS handle, level, CASE WHEN blocked THEN 'hidden' ELSE state END AS state, levels.created, picked,
+         (SELECT count(*)::int FROM votes WHERE votes.slug = levels.slug AND liked) AS likes, (SELECT CASE WHEN count(hard) >= 3 THEN avg(hard)::float END FROM votes WHERE votes.slug = levels.slug) AS hard,
          (SELECT count(*)::int FROM wins WHERE wins.slug = levels.slug) AS wins, (SELECT count(*)::int FROM reports WHERE reports.slug = levels.slug) AS reports
        FROM levels JOIN users ON users.id = levels.user_id ${rest}`,
       args,
@@ -648,14 +767,14 @@ export class PgStore implements Store {
     return rows;
   }
   async level(slug: string) {
-    return (await this.pick('WHERE slug = $1', [slug]))[0] ?? null;
+    return (await this.find('WHERE slug = $1', [slug]))[0] ?? null;
   }
   levels(which: { by: string } | 'open' | 'waiting' | 'all') {
-    if (which === 'all') return this.pick('ORDER BY levels.created DESC LIMIT 200');
-    if (typeof which === 'object') return this.pick('WHERE levels.user_id = $1 ORDER BY levels.created DESC', [which.by]);
+    if (which === 'all') return this.find('ORDER BY levels.created DESC LIMIT 200');
+    if (typeof which === 'object') return this.find('WHERE levels.user_id = $1 ORDER BY levels.created DESC', [which.by]);
     return which === 'open'
-      ? this.pick(`WHERE state = 'open' AND NOT blocked ORDER BY wins DESC, levels.created DESC LIMIT 60`)
-      : this.pick(`WHERE state = 'asked' OR slug IN (SELECT slug FROM reports) ORDER BY levels.created LIMIT 100`);
+      ? this.find(`WHERE state = 'open' AND NOT blocked ORDER BY wins DESC, levels.created DESC LIMIT 200`)
+      : this.find(`WHERE state = 'asked' OR slug IN (SELECT slug FROM reports) ORDER BY levels.created LIMIT 100`);
   }
   async setLevelState(slug: string, state: LevelState) {
     await this.query('UPDATE levels SET state = $2 WHERE slug = $1', [slug, state]);
@@ -668,6 +787,40 @@ export class PgStore implements Store {
   }
   async addWin(slug: string, id: string) {
     await this.query('INSERT INTO wins (slug, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [slug, id]);
+  }
+  async vote(slug: string, id: string, { liked, hard }: Vote) {
+    await this.query('INSERT INTO votes (slug, user_id, liked, hard) SELECT slug, user_id, $3, $4 FROM wins WHERE slug = $1 AND user_id = $2 ON CONFLICT (slug, user_id) DO UPDATE SET liked = $3, hard = $4', [slug, id, liked, hard]);
+  }
+  async voted(slug: string, id: string) {
+    const { rows } = await this.query<Vote>('SELECT coalesce(liked, false) AS liked, hard FROM wins LEFT JOIN votes USING (slug, user_id) WHERE slug = $1 AND user_id = $2', [slug, id]);
+    return rows[0] ?? null;
+  }
+  async wonBy(id: string) {
+    const { rows } = await this.query<{ slug: string }>('SELECT slug FROM wins WHERE user_id = $1', [id]);
+    return rows.map((r) => r.slug);
+  }
+  async pick(slug: string | null) {
+    await this.query('UPDATE levels SET picked = CASE WHEN slug = $1 THEN now() END WHERE slug = $1 OR picked IS NOT NULL', [slug]);
+  }
+  async step(mission: string, what: Step, day: number) {
+    await this.query('INSERT INTO steps (day, mission, what) VALUES ($1, $2, $3) ON CONFLICT (day, mission, what) DO UPDATE SET n = steps.n + 1', [day, mission, what]);
+  }
+  async funnel(since: number) {
+    const { rows } = await this.query<{ mission: string; all: Funnel[string] }>('SELECT mission, jsonb_object_agg(what, n) AS all FROM (SELECT mission, what, sum(n) AS n FROM steps WHERE day >= $1 GROUP BY 1, 2) x GROUP BY mission', [since]);
+    return Object.fromEntries(rows.map((r) => [r.mission, r.all]));
+  }
+  async addLetter({ kind, text, contact, about, device, commands }: Letter, userId: string | null) {
+    await this.query('INSERT INTO letters (kind, text, contact, about, device, commands, user_id) VALUES ($1, $2, $3, $4, $5, $6, $7)', [kind, text, contact, about, device, JSON.stringify(commands), userId]);
+  }
+  async letters() {
+    const { rows } = await this.query<StoredLetter>('SELECT letters.id::text, at, kind, text, contact, about, device, commands, done, name FROM letters LEFT JOIN users ON users.id = user_id ORDER BY done, letters.id DESC LIMIT 200');
+    return rows;
+  }
+  async setLetter(id: string, done: boolean) {
+    return (await this.query('UPDATE letters SET done = $2 WHERE id = $1', [id, done])).rowCount === 1;
+  }
+  async removeLetter(id: string) {
+    return (await this.query('DELETE FROM letters WHERE id = $1', [id])).rowCount === 1;
   }
   async report(slug: string, id: string, why: string) {
     await this.query('INSERT INTO reports (slug, user_id, why) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [slug, id, why]);
@@ -822,7 +975,8 @@ export class PgStore implements Store {
          (SELECT count(DISTINCT user_id)::int FROM sessions WHERE expires > now()) AS online,
          (SELECT count(*)::int FROM shifts WHERE seconds IS NOT NULL AND day = floor(extract(epoch FROM now()) / 86400)) AS shifts,
          (SELECT count(*)::int FROM levels) AS levels,
-         (SELECT count(*)::int FROM levels WHERE state = 'asked' OR slug IN (SELECT slug FROM reports)) AS waiting
+         (SELECT count(*)::int FROM levels WHERE state = 'asked' OR slug IN (SELECT slug FROM reports)) AS waiting,
+         (SELECT count(*)::int FROM letters WHERE NOT done) AS letters
        FROM users`,
     );
     return rows[0];

@@ -51,4 +51,8 @@ export function sureKey(label: string, sure: string, run: () => void, cls = 'min
   return b;
 }
 
-export const addressOf = (hash: string) => `${location.origin}${location.pathname}${hash}`;
+/** To be sent to others. Behind the server a mission or a player has an address with a card of its own. */
+export function addressOf(hash: string) {
+  const own = /^#([mp]\/[a-z0-9]{12})$/.exec(hash);
+  return own && !import.meta.env.VITE_STATIC ? `${location.origin}/${own[1]}` : `${location.origin}${location.pathname}${hash}`;
+}

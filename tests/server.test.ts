@@ -1,8 +1,10 @@
+import { readFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { createApp, household } from '../server/app';
 import type { GithubApp } from '../server/github';
 import { Limit } from '../server/limits';
+import { cardPage, levelCard } from '../server/card';
 import { isObvious } from '../src/passwords';
 import { countLamps } from '../server/lamps';
 import { MAX_SESSIONS, MemoryStore, PgStore, secured, type Store } from '../server/store';
@@ -58,6 +60,14 @@ test('the lamp for the hole is only given for the first answer', () => {
   // A new run from memory does.
   expect(answered(missed, true, true, true)).toEqual({ fixed: true });
   expect(answered(mark({ solved: true, fixed: true }), false, true)).toEqual({});
+});
+
+test('the card of a link cannot break out of the page', () => {
+  const page = cardPage('<meta property="og:title" content="Greenjack" /><meta property="og:image" content="https://a.example/og/main.jpg" /><meta property="og:url" content="https://a.example/" /><script src="./x.js"></script>');
+  const html = page({ title: '"><script>$&$1</script>', address: '/m/x', picture: 'zaton' });
+  expect(html).toBe('<meta property="og:title" content="&#34;&#62;&#60;script&#62;$&#38;$1&#60;/script&#62;" /><meta property="og:image" content="https://a.example/og/zaton.jpg" /><meta property="og:url" content="https://a.example/m/x" /><script src="/x.js"></script>');
+  const level = { slug: 'x', level: sample, author: null, wins: 2 } as Parameters<typeof levelCard>[0];
+  expect(levelCard(level).about).not.toMatch(/null|undefined/);
 });
 
 test('limit: a sliding window', () => {
@@ -125,7 +135,7 @@ describe.each(stores)('accounts in %s', (_, makeStore) => {
   /** Limits live in the server, so a fresh one starts with none used. */
   async function restart(github?: GithubApp) {
     app.close();
-    app = createApp({ store, production: false, github, adminFiles: (_req, res, path) => path === '/' && (res.end('"the panel"'), true) });
+    app = createApp({ store, production: false, github, adminFiles: (_req, res, path) => path === '/' && (res.end('"the panel"'), true), page: cardPage(readFileSync('index.html', 'utf8')) });
     await new Promise<void>((ok) => app.listen(0, '127.0.0.1', ok));
     base = `http://127.0.0.1:${(app.address() as AddressInfo).port}`;
   }
@@ -690,6 +700,23 @@ describe.each(stores)('accounts in %s', (_, makeStore) => {
       expect((await guest(a, trace)).status).toBe(200);
       expect((await look(a.go)).wins).toBe(1);
 
+      // Only somebody who has got through says anything about it, and never the author.
+      const vote = (p: typeof a, liked: unknown, hard?: unknown) => p.go('POST', '/api/level/vote', { id: made.slug, liked, hard });
+      expect((await look(b.go)).vote).toEqual({ liked: false, hard: null });
+      expect((await look(c.go)).vote).toBeNull();
+      for (const p of [a, c]) expect((await vote(p, true, 1)).data.error).toBe('first');
+      expect((await browser()('POST', '/api/level/vote', { id: made.slug, liked: true })).status).toBe(401);
+      for (const [liked, hard] of [['yes', 1], [true, 4], [true, 0], [true, '1'], [undefined, 1], [true, 1.5]]) expect((await vote(b, liked, hard)).data.error).toBe('vote');
+      expect((await vote(b, true, 1)).data).toMatchObject({ likes: 1, hard: null, vote: { liked: true, hard: 1 } });
+      // Three have to say how hard it is before anybody sees it, and a change of mind is no second vote.
+      for (const p of [c, d]) {
+        await store.addWin(made.slug, (await store.byHandle(p.handle))!.id);
+        await vote(p, false, 3);
+      }
+      expect((await vote(b, true, 3)).data).toMatchObject({ likes: 1, hard: 3, wins: 3 });
+      expect((await vote(b, false, null)).data).toMatchObject({ likes: 0, hard: null });
+      await vote(b, true, 2);
+
       // Nobody but the author and the admin decides anything.
       for (const path of ['ask', 'remove']) expect((await b.go('POST', `/api/level/${path}`, { id: made.slug, on: true })).status).toBe(404);
       expect((await a.go('POST', '/api/level/ask', { id: made.slug, on: true })).data.state).toBe('asked');
@@ -709,12 +736,86 @@ describe.each(stores)('accounts in %s', (_, makeStore) => {
       expect((await a.go('POST', '/api/level/ask', { id: made.slug, on: true })).data.error).toBe('hidden');
       await store.setLevelState(made.slug, 'open');
       const row = (await list()).open.find((l: { slug: string }) => l.slug === made.slug);
-      expect(row).toMatchObject({ author: a.name, handle: a.handle, mine: false });
+      expect(row).toMatchObject({ author: a.name, handle: a.handle, mine: false, likes: 1, week: false, won: false });
+      const of = async (p: typeof b.go) => (await list(p)).open.find((l: { slug: string }) => l.slug === made.slug);
+      expect((await of(b.go)).won).toBe(true);
+      await store.pick(made.slug);
+      expect((await of(browser())).week).toBe(true);
+      await store.setLevelState(made.slug, 'link');
+      expect((await look(browser())).week).toBe(false);
+      await store.setLevelState(made.slug, 'open');
+      await store.pick(null);
+      expect((await of(browser())).week).toBe(false);
+
+      // A link to it shows what it is, and a link to nothing shows the game.
+      const html = async (path: string) => (await fetch(base + path)).text();
+      const card = await html(`/m/${made.slug}`);
+      expect(card).toContain(`property="og:title" content="${sample.title} · Greenjack"`);
+      expect(card).toContain(`/og/${sample.town}.jpg`);
+      expect(card).toContain(a.name);
+      expect(await html(`/p/${a.handle}`)).toContain(`content="${a.name} · Greenjack"`);
+      await a.go('POST', '/api/listed', { on: false });
+      for (const path of [`/p/${a.handle}`, `/m/${made.slug}`]) expect(await html(path)).not.toContain(a.name);
+      await a.go('POST', '/api/listed', { on: true });
+      await store.setLevelState(made.slug, 'hidden');
+      for (const path of [`/m/${made.slug}`, '/m/abcdefghijkl', '/p/abcdefghijkl']) expect(await html(path), path).toContain('og:title" content="Greenjack"');
+      await store.setLevelState(made.slug, 'open');
       expect(JSON.stringify(row)).not.toContain('userId');
       // The author goes, and the mission with them.
       await leave(a);
       expect((await look(browser())).error).toBe('gone');
       await leave(b, c, d);
+    });
+  });
+
+  describe('letters and steps', () => {
+    const write = (body: object, go = browser()) => go('POST', '/api/letter', { kind: 'stuck', text: 'The light never changes.', ...body });
+
+    test('a letter needs a kind and a text, and a tick for a contact', async () => {
+      await restart();
+      for (const [bad, error] of [
+        [{ kind: 'x' }, 'kind'], [{ kind: undefined }, 'kind'], [{ kind: 'constructor' }, 'kind'],
+        [{ text: 'short' }, 'text'], [{ text: '           ' }, 'text'], [{ text: { a: 1 } }, 'text'],
+        [{ contact: 'me@example.com' }, 'consent'], [{ contact: 'me@example.com', agree: 'yes' }, 'consent'], [{ about: '<b>' }, 'about'],
+      ] as const) expect((await write(bad)).data, JSON.stringify(bad)).toEqual({ error });
+      const mark = `<img src=x> ${unique}\u0000\u202e`;
+      const sent = { about: 'cabinet', contact: 'me@example.com', agree: true, device: 'Firefox', commands: [...Array(30)].map((_, i) => `curl ${i}`) };
+      expect((await write({ ...sent, text: `Help me, ${mark}` })).status).toBe(200);
+      const mine = (await store.letters()).filter((l) => l.text.includes(unique));
+      expect(mine).toEqual([expect.objectContaining({ kind: 'stuck', text: `Help me, <img src=x> ${unique}`, contact: 'me@example.com', about: 'cabinet', name: null, done: false })]);
+      expect(mine[0].commands).toEqual([...Array(10)].map((_, i) => `curl ${i + 20}`));
+      expect(await store.setLetter(mine[0].id, true)).toBe(true);
+      expect((await store.letters()).find((l) => l.id === mine[0].id)!.done).toBe(true);
+      expect(await store.removeLetter(mine[0].id)).toBe(true);
+      expect(await store.removeLetter(mine[0].id)).toBe(false);
+    });
+
+    test('a letter of a player goes with the account, and nobody can flood', async () => {
+      await restart();
+      const go = browser();
+      const name = `pen_${unique}`;
+      await go('POST', '/api/register', { name, password: 'a good long password' });
+      await write({}, go);
+      const mine = async () => (await store.letters()).filter((l) => l.name === name).length;
+      expect(await mine()).toBe(1);
+      const all = (await store.letters()).length;
+      await store.remove((await store.byKey(name))!.id);
+      expect((await store.letters()).length).toBe(all - 1);
+      for (let i = 0; i < 4; i++) expect((await write({})).status).toBe(200);
+      expect((await write({})).status).toBe(429);
+    });
+
+    test('steps are numbers and nothing else', async () => {
+      await restart();
+      const step = (id: unknown, what: unknown) => browser()('POST', '/api/step', { id, what });
+      const now = async () => (await store.funnel(today())).badge ?? {};
+      const was = await now();
+      for (const what of ['open', 'try', 'try']) expect((await step('badge', what)).status).toBe(200);
+      for (const [id, what] of [['nowhere', 'open'], ['badge', 'x'], ['__proto__', 'open'], [1, 'open'], ['day-00001', 'open'], ['badge', null]]) expect((await step(id, what)).data).toEqual({ error: 'step' });
+      expect(await now()).toEqual({ ...was, open: (was.open ?? 0) + 1, try: (was.try ?? 0) + 2 });
+      expect((await step(dayId(today()), 'open')).status).toBe(200);
+      expect((await store.funnel(today())).daily!.open).toBeGreaterThan(0);
+      expect(await store.funnel(today() + 1)).toEqual({});
     });
   });
 
@@ -795,6 +896,16 @@ describe.each(stores)('accounts in %s', (_, makeStore) => {
       expect(list).toEqual([expect.objectContaining({ id: thief.id, admin: false, lamps: 0 })]);
       expect(JSON.stringify(list)).not.toMatch(/pass|recovery|scrypt/);
       expect((await act('overview')).data.players).toBeGreaterThan(1);
+
+      // Letters and steps are read here and nowhere else.
+      await browser()('POST', '/api/letter', { kind: 'idea', text: `More bridges, please ${unique}` });
+      const letter = (await act('letters')).data.letters.find((l: { text: string }) => l.text.endsWith(unique));
+      expect(letter).toMatchObject({ kind: 'idea', name: null, done: false });
+      for (const bad of [{ id: "1' OR 1=1", what: 'delete' }, { id: letter.id, what: 'x' }, { id: '999999999', what: 'done', on: true }]) expect((await act('letter', bad)).data).toEqual({ error: 'refused' });
+      expect((await act('letter', { id: letter.id, what: 'done', on: true })).status).toBe(200);
+      expect((await act('letter', { id: letter.id, what: 'delete' })).status).toBe(200);
+      for (const days of [0, 7, -1, 'x', 1e9]) expect((await act('funnel', { days })).data.funnel).toBeTypeOf('object');
+      expect((await act('pick', { slug: 'abcdefghijkl', on: true })).data).toEqual({ error: 'refused' });
 
       // Not from a foreign page, nor from one that does not say.
       const none = await browser()('POST', '/no-such-page', {});
