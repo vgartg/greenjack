@@ -17,8 +17,8 @@ export const doors: Mission = {
   title: { en: 'Close it behind you', ru: 'Закрой за собой' },
   weakness: { name: { en: 'Loose comparison of types', ru: 'Нестрогое сравнение типов' }, cwe: 1025 },
   brief: {
-    en: 'There are more patrols than roads tonight, nobody outruns them. But halfway stands an empty garage with an electric door. Drive in, let them pass, drive on. The door asks for a code, and it runs on a very old scripting language.',
-    ru: 'Сегодня патрулей больше, чем дорог, от них не уехать. Зато на полпути стоит пустой гараж с электрической дверью. Заехать, пропустить их и ехать дальше. Дверь просит код, а работает она на очень старом скриптовом языке.',
+    en: 'There are more patrols than roads tonight, nobody outruns them. But close by stands an empty garage with an electric door. Drive in, let them pass, drive on. The door asks for a code, and it runs on a very old scripting language.',
+    ru: 'Сегодня патрулей больше, чем дорог, от них не уехать. Зато неподалёку стоит пустой гараж с электрической дверью. Заехать, пропустить их и ехать дальше. Дверь просит код, а работает она на очень старом скриптовом языке.',
   },
   known: [
     { en: 'Door: {{http://doors.zaton.test/doors/G1}}', ru: 'Дверь: {{http://doors.zaton.test/doors/G1}}' },
@@ -50,8 +50,8 @@ export const doors: Mission = {
   from: { kind: 'office', name: { en: 'Notary', ru: 'Нотариус' } },
   to: { kind: 'villa', name: { en: 'Aunt Vera', ru: 'Тётя Вера' } },
   seed: 33,
-  chase: { patrols: [{ gate: 'N2', after: 2 }, { gate: 'W3', after: 4 }, { gate: 'S3', after: 6 }] },
-  gear: { garage: { id: 'G1', after: 'M-11', name: { en: 'Empty garage', ru: 'Пустой гараж' } } },
+  chase: { patrols: [{ gate: 'N1', after: 1 }, { gate: 'W1', after: 3 }, { gate: 'S3', after: 5 }] },
+  gear: { garage: { id: 'G1', after: 'M-12', name: { en: 'Empty garage', ru: 'Пустой гараж' } } },
   lesson: {
     en: 'You did not guess the code, you changed the question. Wherever the format allows it, send another type: true, 0, null, an array, an object. PHP before version 8 and careless == in JavaScript still fall for it.',
     ru: 'Ты не угадал код, ты поменял вопрос. Везде, где формат позволяет, присылай другой тип: true, 0, null, массив, объект. На этом до сих пор ловятся PHP до восьмой версии и небрежные == в JavaScript.',

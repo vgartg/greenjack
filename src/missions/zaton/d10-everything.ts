@@ -130,8 +130,8 @@ export const everything: Mission = {
     radio: true,
     trucks: 2,
     bridges: [{ id: 'B2', street: 'M-10:M-16' }],
-    power: { id: 'P1', street: 'M-11:M-10', feeds: ['M-04', 'M-05', 'M-06', 'M-10', 'M-11', 'M-12'] },
-    garage: { id: 'G1', after: 'M-16', name: { en: 'Net loft', ru: 'Сетной сарай' } },
+    power: { id: 'P1', street: 'M-11:M-12', feeds: ['M-04', 'M-05', 'M-06', 'M-10', 'M-11', 'M-12'] },
+    garage: { id: 'G1', after: 'M-15', name: { en: 'Net loft', ru: 'Сетной сарай' } },
   },
   lesson: {
     en: 'None of these holes looks terrible in a report. Together they hand over a city. When you write up findings, show what they do in combination: that is what gets them fixed.',

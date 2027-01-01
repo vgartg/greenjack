@@ -121,10 +121,9 @@ function findPlot({ map, look }: Site, lane: Lane, taken: Box[]) {
       const box: Box = [x - w / 2, y - h / 2, x + w / 2, y + h / 2];
       if (box[0] < 0 || box[1] < 0 || box[2] > WIDTH || box[3] > HEIGHT) continue;
       if (taken.some((t) => overlap(t, box))) continue;
-      const corners: [number, number][] = [[x, y], [box[0], box[1]], [box[2], box[1]], [box[0], box[3]], [box[2], box[3]]];
-      // A corner on piles above the water is fine, a house in the sea is not.
-      const flooded = corners.map(([px, py]) => wet.some((z) => inside(z.shape, px, py)));
-      if (flooded[0] || flooded.filter(Boolean).length > 2) continue;
+      // All of it on dry land. Ships sail close to the bank.
+      const edge = [0, 0.25, 0.5, 0.75, 1];
+      if (edge.some((u) => edge.some((v) => wet.some((z) => inside(z.shape, box[0] + w * u, box[1] + h * v))))) continue;
       return { s: at - (a.gate ? 0 : 1), box, x, y, fx: -nx, fy: -ny };
     }
   }

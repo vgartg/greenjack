@@ -39,7 +39,7 @@ export const blackout: Mission = {
   to: { kind: 'depot', name: { en: 'Removals', ru: 'Грузоперевозки' } },
   seed: 36,
   chase: { patrols: [{ gate: 'S1', after: 3 }, { gate: 'E2', after: 5 }, { gate: 'N0', after: 7 }] },
-  gear: { power: { id: 'P1', street: 'M-11:M-10', feeds: ['M-04', 'M-05', 'M-06', 'M-10', 'M-11', 'M-12'] } },
+  gear: { power: { id: 'P1', street: 'M-11:M-12', feeds: ['M-04', 'M-05', 'M-06', 'M-10', 'M-11', 'M-12'] } },
   lesson: {
     en: 'Everybody checks the upper limit and forgets the lower one. Put a minus in front of every amount you may enter: pieces in a basket, points, refunds, transfers. Zero, fractions and very large numbers are worth a try as well.',
     ru: 'Верхнюю границу проверяют все, про нижнюю забывают. Ставь минус перед каждым количеством, которое можно ввести: штуки в корзине, баллы, возвраты, переводы. Ноль, дроби и огромные числа тоже стоит попробовать.',
