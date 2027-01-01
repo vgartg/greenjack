@@ -6167,6 +6167,10 @@ dialog.raid.off:not(.told)::before {
     background: #11171a;
   }
 
+  .memo {
+    background: #46362a;
+  }
+
   .asked {
     background: #161b1d;
     color: var(--text);
@@ -6195,4 +6199,31 @@ dialog.raid.off:not(.told)::before {
   .stop.shut canvas {
     filter: grayscale(1) contrast(0.6) brightness(0.7);
   }
+}
+
+.talk-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
+}
+
+.tape-mark {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 5px;
+  color: var(--soft);
+  font-size: 14px;
+}
+
+/* Two reels and the tape between them */
+.tape-mark::before {
+  content: '';
+  flex: none;
+  width: 21px;
+  height: 10px;
+  background:
+    radial-gradient(circle at 5px 5px, #0000 1.6px, currentColor 2px 4.4px, #0000 4.8px),
+    radial-gradient(circle at 16px 5px, #0000 1.6px, currentColor 2px 4.4px, #0000 4.8px),
+    linear-gradient(currentColor, currentColor) 5px 8.6px / 11px 1.2px no-repeat;
 }

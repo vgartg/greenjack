@@ -13,6 +13,13 @@ export interface Words {
   clip: string;
 }
 
+/** What the same person said before the trip, and the keys that lead there and back. */
+export interface Before extends Words {
+  key: string;
+  mark: string;
+  back: string;
+}
+
 /** Letters a second without a recording. */
 const PACE = 42;
 /** Longer than this nobody waits for a recording. */
@@ -48,7 +55,7 @@ export class Speech {
   }
 
   /** The panel is built again and again while somebody talks: the card stays the same one. */
-  show(words: Words, foot: HTMLElement): HTMLElement {
+  show(words: Words, foot: () => HTMLElement, before: Before | null = null): HTMLElement {
     const key = `${words.clip} ${words.text}`;
     if (this.card && key === this.key && !this.fresh) return this.card;
     // Another language is no reason to start talking again.
@@ -56,10 +63,20 @@ export class Speech {
     this.stop();
     this.fresh = false;
     this.key = key;
-    return (this.card = this.build(words, foot, talk));
+    return (this.card = this.build(words, foot, talk, before));
   }
 
-  private build(words: Words, foot: HTMLElement, talk: boolean) {
+  /** The other recording takes the place of the card and is played at once. */
+  private swap(words: Words, foot: () => HTMLElement, before: Before, old: boolean) {
+    const was = this.card!;
+    this.stop();
+    this.card = this.build(words, foot, true, before, old);
+    was.replaceWith(this.card);
+    this.card.querySelector<HTMLElement>('.tape-key')!.focus({ preventScroll: true });
+  }
+
+  private build(words: Words, foot: () => HTMLElement, talk: boolean, before: Before | null = null, old = false) {
+    const spoken = old ? before! : words;
     const { look } = cast[words.who];
     const img = face(look);
     const said = h('span', {});
@@ -69,15 +86,22 @@ export class Speech {
       'div',
       { class: 'rider-talk' },
       img,
-      h('div', {}, h('p', {}, h('span', { class: 'spoken' }, words.text), h('span', { 'aria-hidden': 'true' }, said, rest)), foot, again),
+      h(
+        'div',
+        {},
+        old ? h('small', { class: 'tape-mark' }, before!.mark) : null,
+        h('p', {}, h('span', { class: 'spoken' }, spoken.text), h('span', { 'aria-hidden': 'true' }, said, rest)),
+        foot(),
+        h('div', { class: 'talk-keys' }, again, before ? h('button', { type: 'button', class: 'again tape-key', onclick: () => this.swap(words, foot, before, !old) }, old ? before.back : before.key) : null),
+      ),
     );
     const put = (n: number) => {
-      said.textContent = words.text.slice(0, n);
-      rest.textContent = words.text.slice(n);
+      said.textContent = spoken.text.slice(0, n);
+      rest.textContent = spoken.text.slice(n);
     };
     const play = (aloud: boolean) => {
       this.stop();
-      this.stop = this.talk(words, card, img, put, aloud, (talking) => {
+      this.stop = this.talk(spoken, card, img, put, aloud, (talking) => {
         card.classList.toggle('talking', talking);
         again.textContent = t(talking ? S.hush : S.listen);
       });
@@ -92,7 +116,7 @@ export class Speech {
     });
     // Who reads faster than people talk has the whole text at once.
     card.querySelector('p')!.addEventListener('click', () => this.stop());
-    put(words.text.length);
+    put(spoken.text.length);
     if (talk && this.sound.on && !allowed()) this.holdOn(card, () => play(true));
     else if (talk) play(false);
     return card;

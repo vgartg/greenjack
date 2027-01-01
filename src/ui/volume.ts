@@ -3,7 +3,7 @@ import { t } from './i18n';
 import type { Sound } from './sound';
 import { S } from './strings';
 
-/** The loudspeaker in the header. Pointing at it opens a fader, and the bottom of the fader is silence. */
+/** The loudspeaker in the header. A click switches it off and on again, pointing at it opens a fader. */
 export class Volume {
   readonly el = h('div', { class: 'volume' });
   private key = h('button', { type: 'button', class: 'sound', 'aria-haspopup': 'true', onclick: (e: MouseEvent) => this.press(!e.detail) }, h('i', {}));
@@ -11,7 +11,11 @@ export class Volume {
   private leaving = 0;
   private panel = h('div', { class: 'volume-panel', role: 'group' }, this.slider);
 
+  /** Where the handle stood before it was pulled. */
+  private before = 0;
+
   constructor(private sound: Sound) {
+    this.before = sound.level;
     this.panel.hidden = true;
     this.el.append(this.key, this.panel);
     this.slider.addEventListener('input', () => {
@@ -19,7 +23,14 @@ export class Volume {
       this.render();
     });
     // Something to judge it by.
-    this.slider.addEventListener('change', () => this.sound.sample());
+    this.slider.addEventListener('change', () => {
+      // Pulled down to silence, it went past every quiet level on the way. None of them was meant.
+      if (!this.sound.on) this.sound.keep(this.before);
+      this.before = this.sound.level;
+      this.sound.sample();
+    });
+    // Tab leads from the loudspeaker to the fader.
+    this.key.addEventListener('focus', () => this.key.matches(':focus-visible') && this.show(true));
     // A mouse only has to come near. A finger has nothing to hover with and taps.
     this.el.addEventListener('pointerenter', (e) => {
       clearTimeout(this.leaving);
@@ -52,12 +63,11 @@ export class Volume {
     this.leaving = window.setTimeout(() => !this.el.matches(':hover, :active') && this.show(false), 250);
   }
 
+  /** Off, and the next time back to where it was. Only a finger has to open the fader first, for a mouse it is open already. */
   private press(byKeyboard: boolean) {
-    // Under a mouse it is open already and stays so.
-    const open = !!this.panel.hidden || (!byKeyboard && matchMedia('(hover: hover)').matches);
-    this.show(open);
+    if (this.panel.hidden && !byKeyboard) return this.show(true);
+    this.sound.toggle();
     this.render();
-    if (open && byKeyboard) this.slider.focus({ preventScroll: true });
   }
 
   private show(open: boolean) {

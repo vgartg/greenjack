@@ -52,6 +52,12 @@ export class Sound {
     }
   }
 
+  /** What the next switching on goes back to. */
+  keep(level: number) {
+    this.level = level;
+    store('volume', String(level));
+  }
+
   /** Nothing at all at the bottom. Any other place turns the sound on as well. */
   setLevel(level: number) {
     if (level > 0) {

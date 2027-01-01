@@ -29,7 +29,7 @@ export interface TaskActions {
 }
 
 /** `byHeart`: hints opened before are hidden, and only those opened now count. */
-export function taskView(game: Game, mark: Mark, byHeart: { seen: Record<string, number> } | null, act: TaskActions): HTMLElement {
+export function taskView(game: Game, mark: Mark, byHeart: { seen: Record<string, number>; done: boolean } | null, act: TaskActions): HTMLElement {
   const { mission } = game;
   const story = storyOf(mission);
   const letters = game.places.map((p) => p.letter);
@@ -52,7 +52,7 @@ export function taskView(game: Game, mark: Mark, byHeart: { seen: Record<string,
       (hinted || missed) &&
       h('div', { class: 'memo' }, h('p', {}, t(!hinted ? S.lampMissed : missed ? S.lampBoth : S.lampLost)), h('button', { type: 'button', class: 'key', onclick: act.onByHeart }, t(S.byHeart))),
     story && cityOf(mission).missions[0] === mission && h('p', { class: 'intro' }, t(chapterOf(mission)!.intro)),
-    story && spoken(mission, story, mark.solved && !byHeart, act.speech),
+    story && spoken(mission, story, mark.solved && (!byHeart || byHeart.done), act.speech),
     h('p', { class: 'brief' }, ...refs(t(mission.brief))),
     h(
       'ol',
@@ -96,12 +96,14 @@ function spoken({ id, case: kase }: Mission, { who, say, home }: Story, over: bo
   const { name, role } = cast[who];
   const alone = who === 'rook';
   const head = kase ? S.rideCase : alone ? (over ? S.rideAloneOver : S.rideAlone) : over ? S.rideOver : S.ride;
-  const words = { who, text: t(over ? home : say), clip: `${ROOT}voices/${getLang()}/${id}-${over ? 'home' : 'say'}.mp3?${CAST}` };
+  const words = (part: 'say' | 'home') => ({ who, text: t(part === 'say' ? say : home), clip: `${ROOT}voices/${getLang()}/${id}-${part}.mp3?${CAST}` });
+  // Afterwards the first words are kept as a recording.
+  const before = over ? { ...words('say'), key: t(kase ? S.tapeCase : S.tape0), mark: t(kase ? S.tapeCaseMark : S.tapeMark), back: t(S.tape1) } : null;
   return h(
     'blockquote',
     { class: 'rider' },
     h('header', {}, !kase && !alone && face(cast.rook.look, 'driver'), h('div', {}, h('b', {}, t(head)), h('span', {}, t(kase ? S.rideCaseNote : S.rideNote)))),
-    speech.show(words, h('footer', {}, h('b', {}, t(name)), t(role))),
+    speech.show(words(over ? 'home' : 'say'), () => h('footer', {}, h('b', {}, t(name)), t(role)), before),
   );
 }
 

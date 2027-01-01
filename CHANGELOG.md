@@ -2,6 +2,11 @@
 
 Every release has a tag and a section here. The number stands under the name of the game and leads to its release.
 
+## 2.16.2
+
+- In a mission that is behind you the passenger tells how it ended, and a key plays the recording of what they said before the trip. A run from memory ends with the last words as well.
+- A click on the loudspeaker switches the sound off, another one brings back the level from before. Pointing at it still opens the fader.
+
 ## 2.16.1
 
 - After a reload nobody talks without a voice any more. Browsers keep a page silent until the first click or key, so the text waits in full and the character starts with the sound at that first touch.
