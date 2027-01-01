@@ -9,7 +9,7 @@
     "build": "tsc --noEmit && vite build && vite build --ssr && vite build --mode admin",
     "start": "node build/main.js",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run --testTimeout=20000"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

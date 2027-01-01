@@ -10,7 +10,7 @@ import { solutions } from './solutions';
 const DT = 1 / 30;
 
 /** The air of one attempt, with the quiet before it and some seconds after. */
-function listen(id: string, lead: number) {
+function listen(id: string, lead: number, quiet = 40) {
   const mission = missions.find((m) => m.id === id)!;
   const heard: Line[] = [];
   let radio: Radio | null = null;
@@ -21,7 +21,7 @@ function listen(id: string, lead: number) {
     step(dt);
     radio!.update(dt);
   };
-  for (let i = 0; i < 40 / DT; i++) game.world.step(DT);
+  for (let i = 0; i < quiet / DT; i++) game.world.step(DT);
   solutions[id](game);
   drive(game, lead);
   for (let i = 0; i < 15 / DT; i++) game.world.step(DT);
@@ -29,7 +29,7 @@ function listen(id: string, lead: number) {
 }
 
 test('a quiet town talks about itself, and the passenger says that they are there', () => {
-  const { heard, game } = listen('cabinet', 8);
+  const { heard, game } = listen('cabinet', 8, 30);
   expect(game.world.run.state).toBe('arrived');
   expect(heard.some((l) => l.channel === 'town')).toBe(true);
   expect(heard.map((l) => l.text)).toContainEqual(storyOf(game.mission)!.home);

@@ -1,6 +1,6 @@
 import { FOOTPRINT, type Hsl, type Landmark, type Look, type Site, type Style } from '../cities/types';
 import type { Placed } from '../city/places';
-import { BOX, HEIGHT, ROAD_HALF, WIDTH, type CityMap } from '../city/map';
+import { BOX, HEIGHT, RIM, RING, ROAD_HALF, WIDTH, type CityMap, type Node } from '../city/map';
 import { rng, type Rng } from '../city/rng';
 import { inside, type Point } from '../city/shapes';
 import { drawLandmark, landmarkLights } from './landmarks';
@@ -219,11 +219,18 @@ function paintStreets(g: Ctx, { streets, lanes, junctions, nodes }: CityMap, loo
   // Bridges throw a shadow on the water.
   g.fillStyle = 'rgba(12, 32, 40, .35)';
   eachWetPart(streets, wet, (x, y, w, h) => g.fillRect(x + 0.35, y + 0.4, w, h));
-  lines(ROAD_HALF + 0.42, look.snow ? '#dfe6ea' : '#c8c5b8');
+  const pavement = look.snow ? '#dfe6ea' : '#c8c5b8';
+  const rounds = junctions.filter((j) => j.round);
+  lines(ROAD_HALF + 0.42, pavement);
+  g.fillStyle = pavement;
+  for (const j of rounds) disc(g, j.x, j.y, RING + 1.02);
   lines(ROAD_HALF, '#4c5052');
+  g.fillStyle = '#4c5052';
+  for (const j of rounds) disc(g, j.x, j.y, RING + 0.62);
   // Rounded kerbs at the corners of a junction.
   const R = 0.5;
   for (const j of junctions) {
+    if (j.round) continue;
     const arm = (dx: number, dy: number) => [...lanes.values()].some((l) => l.from === j.id && l.dx === dx && l.dy === dy);
     for (const [dx, dy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
       if (!arm(dx, 0) || !arm(0, dy)) continue;
@@ -249,10 +256,10 @@ function paintStreets(g: Ctx, { streets, lanes, junctions, nodes }: CityMap, loo
   g.lineWidth = 0.06;
   g.setLineDash([0.5, 0.45]);
   for (const [a, b] of streets) {
-    if (plain.has(`${a.id}>${b.id}`)) continue;
+    if (plain.has(`${a.id}>${b.id}`) || !lanes.has(`${a.id}>${b.id}`) || !lanes.has(`${b.id}>${a.id}`)) continue;
     const ew = a.y === b.y;
-    const from = a.gate ? 0 : BOX + 0.75;
-    const to = b.gate ? 0 : BOX + 0.75;
+    const from = edge(a) && edge(a) + 0.75;
+    const to = edge(b) && edge(b) + 0.75;
     g.beginPath();
     g.moveTo(a.x + (ew ? from : 0), a.y + (ew ? 0 : from));
     g.lineTo(b.x - (ew ? to : 0), b.y - (ew ? 0 : to));
@@ -266,11 +273,33 @@ function paintStreets(g: Ctx, { streets, lanes, junctions, nodes }: CityMap, loo
     if (j.gate || plain.has(l.key)) continue;
     for (let i = 0; i < 4; i++) {
       const o = -ROAD_HALF + 0.14 + i * 0.4;
-      const at = BOX + 0.22;
+      const at = edge(j) + 0.22;
       if (l.axis === 'EW') g.fillRect(j.x - l.dx * at - (l.dx > 0 ? 0.42 : 0), j.y + o, 0.42, 0.22);
       else g.fillRect(j.x + o, j.y - l.dy * at - (l.dy > 0 ? 0.42 : 0), 0.22, 0.42);
     }
   }
+  // Arrows where everybody goes the same way.
+  for (const l of lanes.values()) {
+    if (lanes.has(`${l.to}>${l.from}`) || plain.has(l.key)) continue;
+    const n = Math.max(2, Math.round(l.len / 2.4));
+    for (let i = 0; i < n; i++) {
+      const s = (l.len * (i + 0.5)) / n;
+      g.save();
+      g.translate(l.x0 + l.dx * s, l.y0 + l.dy * s);
+      g.rotate(Math.atan2(l.dy, l.dx));
+      g.beginPath();
+      g.moveTo(-0.55, -0.07);
+      g.lineTo(0.1, -0.07);
+      g.lineTo(0.1, -0.24);
+      g.lineTo(0.55, 0);
+      g.lineTo(0.1, 0.24);
+      g.lineTo(0.1, 0.07);
+      g.lineTo(-0.55, 0.07);
+      g.fill();
+      g.restore();
+    }
+  }
+  for (const j of rounds) paintIsland(g, j, look);
   // Railings of the bridges.
   eachWetPart(streets, wet, (x, y, w, h) => {
     g.fillStyle = '#eceadd';
@@ -279,12 +308,41 @@ function paintStreets(g: Ctx, { streets, lanes, junctions, nodes }: CityMap, loo
   });
 }
 
+/** Where a street ends at a junction. */
+const edge = (n: Node) => (n.gate ? 0 : n.round ? RIM : BOX);
+
+/** Grass in the middle of a roundabout, with a kerb, flowers and a mast. */
+function paintIsland(g: Ctx, { x, y }: Node, look: Look) {
+  const r = RING - 0.52;
+  g.strokeStyle = 'rgba(236, 235, 224, .55)';
+  g.lineWidth = 0.06;
+  g.setLineDash([0.3, 0.3]);
+  g.beginPath();
+  g.arc(x, y, RING + 0.5, 0, Math.PI * 2);
+  g.stroke();
+  g.setLineDash([]);
+  g.fillStyle = '#e4e1d2';
+  disc(g, x, y, r + 0.1);
+  g.fillStyle = look.snow ? '#dbe3e6' : hsl([96, 31, 42]);
+  disc(g, x, y, r);
+  for (let i = 0; i < 10; i++) {
+    g.fillStyle = i % 2 ? '#d8605a' : '#f0d264';
+    disc(g, x + Math.cos(i * 0.6283) * r * 0.66, y + Math.sin(i * 0.6283) * r * 0.66, 0.085);
+  }
+  g.fillStyle = 'rgba(0, 0, 0, .3)';
+  disc(g, x + 0.1, y + 0.1, 0.2);
+  g.fillStyle = '#c9ccc0';
+  disc(g, x, y, 0.19);
+  g.fillStyle = '#8d958c';
+  disc(g, x, y, 0.08);
+}
+
 /** Pieces of streets above water, half a tile long. */
 function eachWetPart(streets: CityMap['streets'], wet: (x: number, y: number) => boolean, draw: (x: number, y: number, w: number, h: number) => void) {
   const half = ROAD_HALF + 0.42;
   for (const [a, b] of streets) {
     const ew = a.y === b.y;
-    const [from, to] = ew ? [a.x + (a.gate ? 0 : BOX), b.x - (b.gate ? 0 : BOX)] : [a.y + (a.gate ? 0 : BOX), b.y - (b.gate ? 0 : BOX)];
+    const [from, to] = ew ? [a.x + edge(a), b.x - edge(b)] : [a.y + edge(a), b.y - edge(b)];
     let start: number | null = null;
     for (let i = from; ; i += 0.25) {
       const over = i < to && (ew ? wet(i, a.y - 1.2) && wet(i, a.y + 1.2) : wet(a.x - 1.2, i) && wet(a.x + 1.2, i));
@@ -336,6 +394,7 @@ class Taken {
     // A margin around shores and parks.
     for (const shape of closed) for (const [x, y] of shape) this.reserve(x - 0.5, y - 0.5, x + 0.5, y + 0.5);
     for (const [a, b] of map.streets) this.reserve(a.x - 1.4, a.y - 1.4, b.x + 1.4, b.y + 1.4);
+    for (const j of map.junctions) if (j.round) this.reserve(j.x - 2.5, j.y - 2.5, j.x + 2.5, j.y + 2.5);
     for (const l of look.labels) this.reserve(l.x - 2.2, l.y - 0.5, l.x + 2.2, l.y + 0.5);
     for (const l of look.landmarks) {
       let [w, h] = FOOTPRINT[l.kind];
@@ -402,6 +461,14 @@ const PLANS: Record<Exclude<Style, 'empty'>, Plan> = {
     tall: [5, 9],
     roofs: ['tower', 'court', 'flat', 'tower'],
     colours: [[205, 16, 62], [40, 10, 74], [195, 20, 52], [28, 18, 64]],
+  },
+  towers: {
+    sizes: [[2.5, 2.5], [2, 2.5], [2.5, 2], [2, 2], [1.5, 2], [1.5, 1.5], [1, 1.5]],
+    gap: 0.5,
+    skip: 0.03,
+    tall: [7, 12],
+    roofs: ['tower', 'tower', 'flat', 'tower', 'court'],
+    colours: [[212, 26, 46], [200, 20, 58], [222, 18, 38], [36, 20, 62], [180, 14, 52]],
   },
   sheds: {
     sizes: [[5, 3], [4, 2.5], [3, 3], [3, 2], [2, 2], [2, 1.5]],

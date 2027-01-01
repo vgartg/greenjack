@@ -53,6 +53,10 @@ export const docs: Record<DocId, Doc> = {
         e('The server repeats every run before it counts. Results made by somebody else or by tampering may be removed, and an account that attacks the site or other players may be closed.', 'Сервер повторяет каждый заезд, прежде чем засчитать. Чужие и подделанные результаты могут быть убраны, а аккаунт, с которого атакуют сайт или других игроков, закрыт.'),
       ],
       [
+        e('The voices', 'Голоса'),
+        e('The characters are invented, and their voices are made by a neural network (Supertonic 3 by Supertone). No real person is speaking.', 'Персонажи выдуманы, а их голоса созданы нейросетью (Supertonic 3 от Supertone). Реальных людей в записях нет.'),
+      ],
+      [
         e('No promises', 'Без гарантий'),
         e('The game is given as it is. The server may be slow, be down or lose data, and the game may change or end. Within the limits of the law the operator does not answer for losses from that. Nothing is sold here.', 'Игра предоставляется как есть. Сервер может работать медленно, не работать или потерять данные, игра может измениться или закрыться. В пределах закона оператор не отвечает за убытки от этого. Здесь ничего не продаётся.'),
       ],

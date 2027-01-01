@@ -70,6 +70,7 @@ export function plots(site: Site, mission: Mission): Plots {
 function obstacles({ map, look }: Site): Box[] {
   const out: Box[] = [];
   for (const [a, b] of map.streets) out.push([a.x - 1.25, a.y - 1.25, b.x + 1.25, b.y + 1.25]);
+  for (const j of map.junctions) if (j.round) out.push([j.x - 2.35, j.y - 2.35, j.x + 2.35, j.y + 2.35]);
   for (const l of look.landmarks) {
     const [w, h] = (l.turn ?? 0) % 2 ? [...FOOTPRINT[l.kind]].reverse() : FOOTPRINT[l.kind];
     out.push([l.x - w / 2 + 0.2, l.y - h / 2 + 0.2, l.x + w / 2 - 0.2, l.y + h / 2 - 0.2]);
@@ -84,7 +85,7 @@ export const PLATE = 1.7;
 export const plateBox = ({ x, y }: { x: number; y: number }): Box => [x - 1.15 - PLATE - 0.1, y - 2.05, x - 1, y - 1];
 
 const plates = ({ map, look }: Site): Box[] => [
-  ...map.junctions.map(plateBox),
+  ...map.junctions.filter((j) => !j.round).map(plateBox),
   ...look.labels.map(labelBox),
 ];
 
@@ -104,8 +105,8 @@ function findPlot({ map, look }: Site, lane: Lane, taken: Box[]) {
   const a = map.nodes.get(lane.from)!;
   const b = map.nodes.get(lane.to)!;
   const wet = look.areas.filter((z) => z.kind === 'water' || z.kind === 'mountain');
-  const first = (a.gate ? 0.05 : 1.4) + ALONG / 2;
-  const last = Math.abs(b.x - a.x) + Math.abs(b.y - a.y) - (b.gate ? 0.05 : 1.4) - ALONG / 2;
+  const first = (a.gate ? 0.05 : a.round ? 2.5 : 1.4) + ALONG / 2;
+  const last = Math.abs(b.x - a.x) + Math.abs(b.y - a.y) - (b.gate ? 0.05 : b.round ? 2.5 : 1.4) - ALONG / 2;
   const middle = (first + last) / 2;
   const spots = [middle];
   for (let d = 0.25; middle + d <= last; d += 0.25) spots.push(middle + d, middle - d);

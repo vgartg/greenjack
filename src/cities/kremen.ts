@@ -18,6 +18,7 @@ export const kremen: City = {
   },
   after: 'solonets',
   map: new CityMap({
+    lorries: true,
     cols: [6, 14, 21, 30, 37, 45],
     rows: [4, 9, 15, 21, 28],
     gone: ['M-09', 'M-15'],

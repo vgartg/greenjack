@@ -14,6 +14,8 @@ export class Strip {
   private stops: HTMLButtonElement[] = [];
   private eyes: [el: HTMLElement, id: string][] = [];
   private shown: string[] = [];
+  /** Every junction on the way. A roundabout has a place here too, but no light. */
+  private nodes: string[] = [];
   private game!: Game;
 
   constructor(private onPick: (hit: Hit) => void) {}
@@ -21,6 +23,7 @@ export class Strip {
   show(game: Game) {
     this.game = game;
     this.shown = [];
+    this.nodes = game.route.slice(1, -1);
     this.stops = game.needs.map(({ id, axis }) => {
       const b = h('button', { type: 'button', 'data-ref': id, onclick: () => this.onPick({ tool: 'light', id, axis }) }, h('i', {}), h('span', {}, id));
       return b;
@@ -40,7 +43,7 @@ export class Strip {
     });
     this.el.replaceChildren(
       badge(first),
-      h('div', { class: 'line' }, ...this.stops, ...stops, ...this.eyes.map(([e]) => e), this.car),
+      h('div', { class: 'line' }, ...this.nodes.map((id) => this.stops[game.needs.findIndex((n) => n.id === id)] ?? h('span', { class: 'ring', role: 'img', 'aria-label': t(S.roundabout), title: t(S.roundabout) })), ...stops, ...this.eyes.map(([e]) => e), this.car),
       badge(last),
     );
   }
@@ -81,9 +84,9 @@ export class Strip {
 
   /** Lane n runs from stop n - 1 to stop n; stops sit in the middle of equal cells. */
   private percent(i: number, at: number): number {
-    const cell = 100 / this.game.needs.length;
+    const cell = 100 / this.nodes.length;
     const from = i === 0 ? 0 : (i - 0.5) * cell;
-    const to = i === this.game.needs.length ? 100 : (i + 0.5) * cell;
+    const to = i === this.nodes.length ? 100 : (i + 0.5) * cell;
     return from + (to - from) * at;
   }
 }

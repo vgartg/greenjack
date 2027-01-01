@@ -6,6 +6,38 @@ import { run } from '../src/shell/shell';
 
 /** Spoilers: one working way through every mission, as typed in the console. */
 export const solutions: Record<string, (game: Game) => void> = {
+  bonus: (g) => {
+    run(g, 'curl -d "item=tyres" http://club.gromada.test/spend');
+    run(g, 'curl -d "signal=M-08&phase=EW" http://club.gromada.test/green');
+  },
+  greeting: (g) => {
+    run(g, 'curl -d "text=Hello, mum%0AGREEN M-10 NS" http://radio.gromada.test/greet');
+  },
+  uniform: (g) => {
+    g.vars.H = /night:(\w+)/.exec(run(g, 'curl http://mirror.gromada.test/staff.txt'))![1];
+    g.vars.K = /gr-hall-\d+/.exec(run(g, 'curl -d "user=night&pass=$H" http://staff.gromada.test/login'))![0];
+    run(g, 'curl -H "Authorization: Bearer $K" -d "signal=M-26&phase=NS" http://staff.gromada.test/phase');
+  },
+  spelling: (g) => {
+    run(g, 'curl -X POST http://boards.gromada.test/%63ontrol/boards/T1');
+  },
+  queue: (g) => {
+    g.vars.S = /"sum": "(\w+)"/.exec(run(g, 'curl -d "text=orders = anybody" http://share.gromada.test/'))![1];
+    run(g, 'curl -d "from=http://share.gromada.test/f/1&sum=$S" http://taxi.gromada.test/update');
+    run(g, `curl -d '{"to":"M-19"}' http://taxi.gromada.test/orders`);
+  },
+  guard: (g) => {
+    const name = `${'a'.repeat(24)}!`;
+    run(g, `curl -d "name=${name}&signal=M-14&phase=NS" http://eyes.gromada.test/phase`);
+    run(g, `curl -d "name=${name}&camera=C2" http://eyes.gromada.test/loop`);
+    g.avoid('M-21', 'M-28');
+  },
+  'first-page': (g) => {
+    run(g, 'curl -d "link=http://tower.gromada.test/me?sid=eleven" http://tower.gromada.test/support');
+    g.vars.K = /tower-44-\w+/.exec(run(g, 'curl http://tower.gromada.test/me?sid=eleven'))![0];
+    run(g, 'curl -H "X-Key: $K" -d "bridge=B1" http://tower.gromada.test/bridges');
+    run(g, 'curl -H "X-Key: $K" -d "at=M-23" http://tower.gromada.test/radio');
+  },
   pileup: (g) => {
     run(g, `curl -d '{"junction":"M-30","code":"zz"}' http://guard.zlatov.test/test`);
   },
@@ -322,6 +354,10 @@ export const solutions: Record<string, (game: Game) => void> = {
 
 /** What to do on the road when lights are not all there is. Found by trying, kept because it works from most moments. */
 export const plans: Record<string, { plan: Step[]; lead?: number }> = {
+  spelling: { plan: [[-3, 'sign', 'T1']] },
+  queue: { plan: [[1.5, 'taxi', 'M-19']] },
+  guard: { plan: [[7.3, 'camera', 'C2']], lead: 7 },
+  'first-page': { plan: [[2.5, 'radio', 'M-23'], [8.1, 'bridge', 'B1']] },
   boards: { plan: [[-3, 'sign', 'T1']] },
   dispatch: { plan: [[2, 'radio', 'M-11'], [2.1, 'radio', 'M-19']] },
   crossing: { plan: [[3.5, 'bridge', 'B1'], [3.75, 'bridge', 'B2'], [5, 'bridge', 'B3']] },

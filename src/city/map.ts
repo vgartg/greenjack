@@ -5,6 +5,8 @@ export interface Node {
   x: number;
   y: number;
   gate: boolean;
+  /** A roundabout: no lights, whoever is on it goes first. */
+  round?: boolean;
 }
 
 /** One direction of a street, from stop box to stop box. */
@@ -20,11 +22,17 @@ export interface Lane {
   x1: number;
   y1: number;
   len: number;
+  /** The middle of the junction it leads to, and whether that is a roundabout. */
+  x: number;
+  y: number;
+  round: boolean;
 }
 
 /** The way through a junction from one lane into another. */
 export interface Turn {
   len: number;
+  /** On a roundabout: where the ring begins and ends, in sixteenths of it, and how far along the way that is. */
+  ring?: { from: number; to: number; start: number };
   at(s: number): [x: number, y: number, angle: number];
 }
 
@@ -37,6 +45,12 @@ export interface Plan {
   gone?: string[];
   /** Gates that do not exist, for a side closed by the sea or a mountain. */
   closed?: string[];
+  /** Junctions with a round island in the middle and no lights. */
+  rounds?: string[];
+  /** Long lorries come through. Elsewhere they are vans. */
+  lorries?: boolean;
+  /** Streets with one direction, from the first junction to the second: `M-08:M-09`. */
+  oneway?: string[];
 }
 
 // All distances are in board tiles. Every city fills the same board.
@@ -45,6 +59,10 @@ export const HEIGHT = 33;
 export const ROAD_HALF = 0.8;
 export const BOX = 1;
 const LANE = 0.4;
+/** A roundabout needs more room: where the streets end, and how far from the middle the cars go. */
+export const RIM = 2.1;
+export const RING = 1.3;
+const cut = (n: Node) => (n.gate ? 0 : n.round ? RIM : BOX);
 
 export class CityMap {
   readonly nodes = new Map<string, Node>();
@@ -54,15 +72,18 @@ export class CityMap {
   readonly junctions: Node[];
   readonly gates: Node[];
   private missing: Set<string>;
+  private oneway: Set<string>;
 
   constructor(readonly plan: Plan) {
     const { cols, rows } = plan;
     const gone = new Set([...(plan.gone ?? []), ...(plan.closed ?? [])]);
     this.missing = new Set(plan.missing);
+    this.oneway = new Set(plan.oneway);
+    const rounds = new Set(plan.rounds);
     const id = (r: number, c: number) => 'M-' + String(r * cols.length + c + 1).padStart(2, '0');
     const add = (name: string, x: number, y: number, gate: boolean) => {
       if (gone.has(name)) return;
-      this.nodes.set(name, { id: name, x, y, gate });
+      this.nodes.set(name, { id: name, x, y, gate, ...(rounds.has(name) && { round: true }) });
       this.lanesFrom.set(name, []);
     };
     rows.forEach((y, r) => cols.forEach((x, c) => add(id(r, c), x, y, false)));
@@ -92,18 +113,19 @@ export class CityMap {
     const a = this.nodes.get(from)!;
     const b = this.nodes.get(to)!;
     this.streets.push([a, b]);
-    this.addLane(a, b);
-    this.addLane(b, a);
+    if (!this.oneway.has(`${to}:${from}`)) this.addLane(a, b);
+    if (!this.oneway.has(`${from}:${to}`)) this.addLane(b, a);
   }
 
   private addLane(a: Node, b: Node) {
     const dx = Math.sign(b.x - a.x);
     const dy = Math.sign(b.y - a.y);
-    const cutA = a.gate ? 0 : BOX;
-    const cutB = b.gate ? 0 : BOX;
-    // Traffic keeps to the right.
-    const ox = -dy * LANE;
-    const oy = dx * LANE;
+    const cutA = cut(a);
+    const cutB = cut(b);
+    // Traffic keeps to the right. With nobody coming it takes the middle.
+    const side = this.isOneway(a.id, b.id) ? 0 : LANE;
+    const ox = -dy * side;
+    const oy = dx * side;
     const x0 = a.x + dx * cutA + ox;
     const y0 = a.y + dy * cutA + oy;
     const x1 = b.x - dx * cutB + ox;
@@ -120,6 +142,9 @@ export class CityMap {
       x1,
       y1,
       len: Math.abs(x1 - x0) + Math.abs(y1 - y0),
+      x: b.x,
+      y: b.y,
+      round: !!b.round,
     };
     this.lanes.set(lane.key, lane);
     this.lanesFrom.get(a.id)!.push(lane);
@@ -133,10 +158,16 @@ export class CityMap {
     });
   }
 
-  /** Which axis each junction on the route has to show green for. */
+  /** Has this street only one direction? */
+  isOneway(a: string, b: string) {
+    return this.oneway.has(`${a}:${b}`) || this.oneway.has(`${b}:${a}`);
+  }
+
+  /** Which axis each junction on the route has to show green for. A roundabout shows nothing. */
   routeNeeds(route: string[]): { id: string; axis: Axis }[] {
     return this.routeLanes(route)
       .slice(0, -1)
+      .filter((l) => !l.round)
       .map((l) => ({ id: l.to, axis: l.axis }));
   }
 }
@@ -154,11 +185,55 @@ export function turn(a: Lane, b: Lane): Turn {
   return t;
 }
 
+/** Sixteen directions from the middle, the first one to the east and then clockwise. Written out, so that every machine has the same. */
+const [C1, C2, C3] = [0.9238795325112867, 0.7071067811865476, 0.3826834323650898];
+const ROSE = [[1, 0], [C1, C3], [C2, C2], [C3, C1], [0, 1], [-C3, C1], [-C2, C2], [-C1, C3], [-1, 0], [-C1, -C3], [-C2, -C2], [-C3, -C1], [0, -1], [C3, -C1], [C2, -C2], [C1, -C3]];
+/** Length of a sixteenth of the ring. */
+export const STEP = RING * 2 * 0.19509032201612825;
+const quarter = (dx: number, dy: number) => (dx > 0 ? 0 : dy > 0 ? 4 : dx < 0 ? 8 : 12);
+
+/** A way made of points, with its heading smoothed between them. */
+function along(points: [number, number][]): Turn {
+  const ends = [0];
+  for (let i = 1; i < points.length; i++) ends.push(ends[i - 1] + dist(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]));
+  const len = ends[ends.length - 1];
+  const point = (s: number): [number, number] => {
+    const i = Math.min(points.length - 1, Math.max(1, ends.findIndex((e) => e >= s)));
+    const k = s >= len ? 1 : (s - ends[i - 1]) / (ends[i] - ends[i - 1]);
+    const [p, q] = [points[i - 1], points[i]];
+    return [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k];
+  };
+  return {
+    len,
+    at: (s) => {
+      const [x, y] = point(Math.min(len, Math.max(0, s)));
+      const [p, q] = [point(Math.max(0, s - 0.3)), point(Math.min(len, s + 0.3))];
+      return [x, y, Math.atan2(q[1] - p[1], q[0] - p[0])];
+    },
+  };
+}
+
+/** Round the island, against the clock, as everywhere where people drive on the right. */
+function makeRing(a: Lane, b: Lane): Turn {
+  const from = quarter(-a.dx, -a.dy) - 1;
+  let to = quarter(b.dx, b.dy) + 1;
+  while (to >= from) to -= 16;
+  const ring = Array.from({ length: from - to + 1 }, (_, i): [number, number] => {
+    const [x, y] = ROSE[(from - i + 32) % 16];
+    return [a.x + x * RING, a.y + y * RING];
+  });
+  const way = along([[a.x1, a.y1], ...ring, [b.x0, b.y0]]);
+  return { ...way, ring: { from, to, start: dist(ring[0][0] - a.x1, ring[0][1] - a.y1) } };
+}
+
 function makeTurn(a: Lane, b: Lane): Turn {
+  if (a.round) return makeRing(a, b);
   const { x1: ax, y1: ay } = a;
   const { x0: bx, y0: by } = b;
   if (a.axis === b.axis) {
     const len = dist(bx - ax, by - ay);
+    // From a street with one direction into one with two it goes a little to the side.
+    if ((a.axis === 'EW' ? ay - by : ax - bx) !== 0) return along([[ax, ay], [ax + (bx - ax) * 0.3, ay + (by - ay) * 0.3], [bx, by]]);
     const angle = Math.atan2(a.dy, a.dx);
     return { len, at: (s) => [ax + a.dx * s, ay + a.dy * s, angle] };
   }

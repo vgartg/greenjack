@@ -15,7 +15,7 @@ test('every kind of hole belongs to one group and has a debrief', () => {
     expect(note, `CWE-${cwe}`).toBeDefined();
     expect(note.bad).not.toBe(note.good);
     expect(note.read.length).toBeGreaterThan(0);
-    for (const [, url] of note.read) expect(new URL(url).host).toMatch(/^(portswigger\.net|cheatsheetseries\.owasp\.org)$/);
+    for (const [, url] of note.read) expect(new URL(url).host).toMatch(/^(portswigger\.net|(cheatsheetseries|community)\.owasp\.org)$/);
   }
   for (const s of skills) expect(missionsOf(s).length, s.id).toBeGreaterThan(1);
 });

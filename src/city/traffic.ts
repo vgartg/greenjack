@@ -1,9 +1,15 @@
-import { turn, type CityMap, type Lane } from './map';
+import { STEP, turn, type CityMap, type Lane } from './map';
 import type { Rng } from './rng';
 import type { Signal } from './signal';
 
 export const CAR = 0.85;
 const GAP = 0.35;
+/** A trailer. */
+export const TRAILER = 1.25;
+/** What comes along, again and again in this order. Chance has no part in it, or every town would change. */
+const STREAM = ['', 'moto', '', 'van', '', '', 'lorry', '', 'moto', '', 'van', '', ''] as const;
+/** On a roundabout: how far behind somebody has to be to let a car in, in sixteenths of the ring. */
+const YIELD = 5;
 const SPEED = 2.2;
 const ACCEL = 2.6;
 const BRAKE = 4;
@@ -28,6 +34,10 @@ export interface Car {
   kind?: 'patrol' | 'truck' | 'tram' | 'taxi';
   /** What it pulls behind it, in tiles. */
   long?: number;
+  /** Anything but a car. Only a lorry is longer. */
+  body?: 'van' | 'moto' | 'lorry';
+  /** The street it has come from: a trailer is still there. */
+  from?: Lane;
   /** The signals wait for it and not the other way round. */
   free?: boolean;
   /** Cannot move at all. */
@@ -48,6 +58,8 @@ export class Traffic {
   private turns = new Map<string, Car>();
   private onLane = new Map<string, Car[]>();
   private spawnIn = 0;
+  /** How many have come so far. */
+  private made = 0;
 
   constructor(
     private map: CityMap,
@@ -113,6 +125,18 @@ export class Traffic {
     return [lane.x0 + lane.dx * s, lane.y0 + lane.dy * s, Math.atan2(lane.dy, lane.dx)];
   }
 
+  /** A point behind the middle of a car, on the way it has come. */
+  static behind(car: Car, d: number): [number, number, number] {
+    const { lane, next, from, s } = car;
+    if (car.inTurn && next && s >= d) return turn(lane, next).at(s - d);
+    const on = car.inTurn ? lane.len + s - d : s - d;
+    if (on >= 0 || !from) return [lane.x0 + lane.dx * on, lane.y0 + lane.dy * on, Math.atan2(lane.dy, lane.dx)];
+    const t = turn(from, lane);
+    if (on + t.len >= 0) return t.at(on + t.len);
+    const far = from.len + t.len + on;
+    return [from.x0 + from.dx * far, from.y0 + from.dy * far, Math.atan2(from.dy, from.dx)];
+  }
+
   /** How far round the corner it is, 0 to 1. */
   static part(car: Car): number {
     return car.inTurn && car.next ? car.s / turn(car.lane, car.next).len : 0;
@@ -125,7 +149,7 @@ export class Traffic {
 
   /** Puts a car that was off the street back into its lane. False while there is no gap. */
   rejoin(car: Car): boolean {
-    const near = this.cars.some((c) => !c.inTurn && c.lane === car.lane && c.s > car.s - 2.2 && c.s < car.s + 1.4);
+    const near = this.cars.some((c) => !c.inTurn && c.lane === car.lane && c.s > car.s - 2.2 && c.s < car.s + 1.4 + (c.long ?? 0));
     if (near) return false;
     car.v = SPEED / 2;
     car.wait = 0;
@@ -192,9 +216,9 @@ export class Traffic {
     const mates = this.onLane.get(lane.key) ?? [];
     const need = CAR + GAP;
     if (car.inTurn && next) {
-      let d = Infinity;
+      let d = lane.round ? this.ringAhead(car) : Infinity;
       for (const c of mates) {
-        if (c !== car && c.inTurn && c.next === next && c.s > car.s) d = Math.min(d, c.s - car.s - need - (c.long ?? 0));
+        if (!lane.round && c !== car && c.inTurn && c.next === next && c.s > car.s) d = Math.min(d, c.s - car.s - need - (c.long ?? 0));
       }
       const last = this.tail(next);
       if (last) d = Math.min(d, turn(lane, next).len - car.s + last.s - need - (last.long ?? 0));
@@ -214,7 +238,7 @@ export class Traffic {
 
     // First in line: the stop line decides.
     const toLine = lane.len - CAR / 2 - car.s;
-    const light = car.free ? 'green' : this.dark.has(lane.to)
+    const light = car.free || lane.round ? 'green' : this.dark.has(lane.to)
       ? this.turns.get(lane.to) === car
         ? 'green'
         : 'red'
@@ -223,15 +247,52 @@ export class Traffic {
     const past = toLine < -0.05;
     if (light === 'red' && !past) return Math.max(0, toLine);
     if (light === 'yellow' && !cannotStop && !past) return Math.max(0, toLine);
+    if (lane.round && !past && !this.mayEnter(car)) return Math.max(0, toLine);
 
     const box = turn(lane, next).len;
     const last = this.tail(next);
     // Do not enter the junction without room on the far side.
-    if (last && last.s < need + (last.long ?? 0) && last.v < 0.5 && !past) return Math.max(0, toLine);
+    if (last && last.s < need + (last.long ?? 0) + (car.long ?? 0) && last.v < 0.5 && !past) return Math.max(0, toLine);
     let d = Infinity;
-    if (inBox) d = lane.len - car.s + inBox.s - need - (inBox.long ?? 0);
+    if (inBox && !lane.round) d = lane.len - car.s + inBox.s - need - (inBox.long ?? 0);
     if (last) d = Math.min(d, lane.len - car.s + box + last.s - need - (last.long ?? 0));
     return d;
+  }
+
+  /** Where on the ring a car is, in sixteenths and falling, and where it leaves. */
+  private static place(c: Car) {
+    const { from, to, start } = turn(c.lane, c.next!).ring!;
+    return { at: from - (c.s - start) / STEP, to };
+  }
+
+  /** Nobody turns into a car that is already going round. */
+  private mayEnter(car: Car): boolean {
+    const { from } = turn(car.lane, car.next!).ring!;
+    const tight = (CAR + GAP) / STEP;
+    for (const c of this.cars) {
+      if (c === car || !c.inTurn || c.lane.to !== car.lane.to || !c.next) continue;
+      const { at, to } = Traffic.place(c);
+      const behind = (((at - from) % 16) + 16) % 16;
+      // It goes off before it gets here.
+      const comes = behind <= at - to + 0.5;
+      if (comes && behind < YIELD + tight) return false;
+      // It has just gone by, or its trailer has not yet.
+      if (16 - behind < tight + (c.long ?? 0) / STEP) return false;
+    }
+    return true;
+  }
+
+  /** Room to whoever goes round in front. */
+  private ringAhead(car: Car): number {
+    const me = Traffic.place(car);
+    let d = Infinity;
+    for (const c of this.cars) {
+      if (c === car || !c.inTurn || c.lane.to !== car.lane.to || !c.next) continue;
+      const ahead = (((me.at - Traffic.place(c).at) % 16) + 16) % 16;
+      if (ahead > me.at - me.to + 1) continue;
+      d = Math.min(d, ahead * STEP - CAR - GAP - (c.long ?? 0));
+    }
+    return Math.max(0, d);
   }
 
   private advance(car: Car): boolean {
@@ -246,6 +307,7 @@ export class Traffic {
     if (car.s < len) return true;
     car.s -= len;
     car.inTurn = false;
+    car.from = car.lane;
     car.lane = car.next!;
     car.next = car.steer ? car.steer(car.lane) : car.plan ? (car.plan.shift() ?? null) : this.choose(car.lane);
     return true;
@@ -268,7 +330,13 @@ export class Traffic {
   }
 
   private make(lane: Lane, s: number): Car {
+    const next = STREAM[this.made++ % STREAM.length];
+    const body = (next === 'lorry' && !this.map.plan.lorries ? 'van' : next) || undefined;
+    // All of them with the same fields: the engine reads cars of one shape much faster.
     return {
+      body,
+      long: body === 'lorry' ? TRAILER : undefined,
+      from: undefined,
       lane,
       next: this.choose(lane),
       inTurn: false,
@@ -290,7 +358,7 @@ export class Traffic {
     if (this.reserved.includes(lane.from)) return;
     if (this.shut.has(lane.key)) return;
     const last = this.tail(lane);
-    if (last && last.s < 2) return;
+    if (last && last.s < 2 + (last.long ?? 0)) return;
     this.cars.push(this.make(lane, 0));
   }
 
@@ -299,7 +367,7 @@ export class Traffic {
     const lane = all[Math.floor(this.rnd() * all.length)];
     if (this.reserved.includes(lane.from) || this.shut.has(lane.key)) return;
     const s = this.rnd() * (lane.len - 1);
-    if (this.cars.some((c) => c.lane === lane && Math.abs(c.s - s) < 1.4)) return;
+    if (this.cars.some((c) => c.lane === lane && Math.abs(c.s - s) < 1.4 + (this.map.plan.lorries ? TRAILER : 0))) return;
     this.cars.push(this.make(lane, s));
   }
 }

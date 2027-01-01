@@ -21,6 +21,7 @@ export const solonets: City = {
   },
   after: 'veresk',
   map: new CityMap({
+    lorries: true,
     cols: [4, 10, 17, 24, 31, 38, 46],
     rows: [5, 12, 18, 25],
     gone: ['M-04'],

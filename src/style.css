@@ -989,6 +989,28 @@ main {
   font: 800 18px/1 var(--narrow);
 }
 
+/* A roundabout: no light, so nothing to press */
+.strip .ring {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.strip .ring::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 17px;
+  box-sizing: border-box;
+  width: min(30px, 80cqw);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border: min(8px, 22cqw) solid #7a4119;
+  border-radius: 50%;
+  background: #2f6b46;
+}
+
 .strip button span {
   display: block;
   margin-top: 3px;
@@ -2362,7 +2384,7 @@ progress::-moz-progress-bar {
 
 .cities {
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-columns: repeat(9, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -4888,7 +4910,7 @@ a.key {
   line-height: 1.3;
 }
 
-/* Eight in a row leave no room for a name and a number side by side. */
+/* Nine in a row leave no room for a name and a number side by side. */
 @media (min-width: 761px) {
   .cities:not(.wide) .stop {
     grid-template-columns: minmax(0, 1fr);
@@ -4904,11 +4926,15 @@ a.key {
   .page {
     padding: 18px 16px 22px;
   }
+
+  .cities:not(.wide) .stop b {
+    font-size: 15px;
+  }
 }
 
 @media (max-width: 760px) {
   .cities:not(.wide) {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .skills li {
@@ -5191,13 +5217,42 @@ a.key {
 }
 
 .rider {
+  margin: 0 0 14px;
+  padding: 10px 14px 12px 12px;
+  border-radius: 4px;
+  background: var(--over);
+}
+
+.rider header {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 10px;
+  align-items: center;
+  margin: 0 0 10px;
+  padding: 0 0 10px;
+  border-bottom: 1px solid var(--line);
+  color: var(--soft);
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.rider header b {
+  display: block;
+  color: var(--ink);
+  font-size: 16px;
+}
+
+.rider .driver {
+  flex: none;
+  width: 36px;
+  height: 42px;
+  border-radius: 2px;
+}
+
+.rider-talk {
   display: grid;
   grid-template-columns: 96px 1fr;
   gap: 14px;
-  margin: 0 0 14px;
-  padding: 12px 14px 12px 12px;
-  border-radius: 4px;
-  background: var(--over);
 }
 
 .rider .face {
@@ -5207,7 +5262,17 @@ a.key {
 }
 
 .rider p {
+  position: relative;
   margin: 0;
+}
+
+/* Takes its room from the first letter on, so nothing below jumps. */
+.rider .unsaid {
+  visibility: hidden;
+}
+
+.talking p {
+  cursor: pointer;
 }
 
 .rider footer {
@@ -5220,6 +5285,19 @@ a.key {
 .rider footer b {
   display: block;
   color: var(--ink);
+}
+
+.rider .again {
+  margin-top: 6px;
+  padding: 3px 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
 }
 
 /* The first minute */
@@ -5596,7 +5674,7 @@ a.key {
 }
 
 @media (max-width: 1100px) {
-  .rider {
+  .rider-talk {
     grid-template-columns: 72px 1fr;
     gap: 12px;
   }

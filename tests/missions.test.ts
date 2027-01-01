@@ -32,7 +32,7 @@ describe('every mission', () => {
     const game = play(m);
     expect(game.aim(m.route[1], 'NS')).toBe(false);
     solutions[m.id](game);
-    for (const j of game.map.junctions) {
+    for (const j of game.map.junctions.filter((n) => !n.round)) {
       for (const axis of ['NS', 'EW'] as const) {
         game.aim(j.id, axis);
         const s = game.world.signals.get(j.id)!;

@@ -48,6 +48,13 @@ const strolls: [string, number, (g: Game) => void][] = [
   ['bread', 1, (g) => run(g, `curl -d '{"pass":"x","post":"K3","time":"08:00"}' http://posts.yasen.test/open`)],
   ['blind-spots', 2, (g) => run(g, 'curl "http://clips.yasen.test/export?camera=x;cat README"')],
   ['night-badge', 1, (g) => run(g, 'curl -d "shop=badge&goods=x" http://till.yasen.test/receipt')],
+  ['bonus', 1, (g) => run(g, 'curl -d "item=coffee" http://club.gromada.test/spend')],
+  ['greeting', 1, (g) => run(g, 'curl http://radio.gromada.test/wire')],
+  ['uniform', 1, (g) => run(g, 'curl http://staff.gromada.test/')],
+  ['spelling', 2, (g) => run(g, 'curl http://boards.gromada.test/%62oards')],
+  ['queue', 1, (g) => run(g, 'curl -d "from=http://share.gromada.test/f/1&sum=0" http://taxi.gromada.test/update')],
+  ['guard', 1, (g) => run(g, 'curl -d "name=aaaaaa!&signal=M-14&phase=NS" http://eyes.gromada.test/phase')],
+  ['first-page', 1, (g) => run(g, 'curl "http://tower.gromada.test/me?sid=mine"')],
   ['shift', 1, (g) => run(g, `jwt decode ${token(g, 'curl http://duty.zaton.test/token')}`)],
 ];
 

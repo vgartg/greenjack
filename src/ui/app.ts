@@ -52,6 +52,7 @@ import { RatingView } from './rating';
 import { RequestForm } from './request';
 import { SignDialog } from './sign';
 import { Sound } from './sound';
+import { Speech } from './speech';
 import { splitter } from './splitter';
 import { fill, S } from './strings';
 import { Strip } from './strip';
@@ -105,6 +106,7 @@ export class App {
   private order: number[] = [];
   private speed = 1;
   private sound = new Sound();
+  private speech = new Speech(this.sound, () => this.renderHead());
   /** The mission of a player that is open. */
   private guest: Shown | null = null;
   /** What is said about all this on the air. */
@@ -419,6 +421,7 @@ export class App {
     if (byHeart) this.order.sort(() => Math.random() - 0.5);
     this.news = '';
     this.shown = '';
+    this.speech.renew();
     this.game = new Game(mission, siteOf(mission), {
       access: (tool, id) => {
         this.sound.access();
@@ -863,6 +866,7 @@ export class App {
     if (tab === 'task') {
       return taskView(this.game, mark, this.byHeart, {
         use: this.uses(),
+        speech: this.speech,
         banner: mission.day ? this.timer : this.levelNote(),
         onHint: (index, way) => this.openHint(index, way),
         onByHeart: () => this.open(mission, true),
@@ -1090,6 +1094,7 @@ export class App {
       const towns = closed.filter((c) => isOpen(c, this.progress.solved));
       if (towns.length) this.news = fill(t(S.opened), { city: towns.map((c) => t(c.name)).join(', ') });
       this.renderHead();
+      if (!mark.solved || this.byHeart) this.speech.renew();
       if (this.tab === 'fix' || this.tab === 'task') this.show(this.tab);
       const go = mission.fix
         ? h('button', { type: 'button', class: 'key', onclick: () => (this.hideVerdict(), this.show('fix')) }, t(S.toFix))

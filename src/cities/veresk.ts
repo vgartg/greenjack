@@ -22,6 +22,7 @@ export const veresk: City = {
     ru: 'Город на реке. Здесь самые частые дыры, по одной на миссию.',
   },
   map: new CityMap({
+    lorries: true,
     cols: [5, 12, 18, 25, 33, 39, 46],
     rows: [4, 11, 16, 23, 29],
     // Two river crossings, the park, two dead ends.

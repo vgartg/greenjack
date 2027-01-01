@@ -1,5 +1,6 @@
 import { cityOf } from '../cities';
 import type { Mission } from '../missions/types';
+import { gromada } from './gromada';
 import { kremen } from './kremen';
 import { polyn } from './polyn';
 import { solonets } from './solonets';
@@ -11,7 +12,7 @@ import { zarnitsa } from './zarnitsa';
 import { zaton } from './zaton';
 import { zlatov } from './zlatov';
 
-export const chapters: Record<string, Chapter> = { veresk, solonets, kremen, zlatov, zaton, zarnitsa, polyn, yasen, watch };
+export const chapters: Record<string, Chapter> = { veresk, solonets, kremen, zlatov, zaton, zarnitsa, polyn, yasen, gromada, watch };
 
 /** Shifts of the day, missions of players and the sandbox have none. */
 export const storyOf = (m: Mission): Story | null => (m.day || m.level ? null : (chapters[cityOf(m).id]?.missions[m.id] ?? null));

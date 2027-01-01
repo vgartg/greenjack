@@ -403,6 +403,25 @@ const DRAW: Record<LandmarkKind, (g: Ctx, paint?: string) => void> = {
       disc(g, 0, 0, r);
     }
   },
+  skyscraper(g) {
+    // Three steps, each narrower and higher than the last, and a mast.
+    g.strokeStyle = SHADE;
+    g.lineWidth = 0.14;
+    line(g, 0.6, 0.6, 2.5, 2.5);
+    slab(g, -1.5, -1.5, 3, 3, 4, '#5b6b78');
+    slab(g, -1.1, -1.1, 2.2, 2.2, 3, '#71828f');
+    slab(g, -0.7, -0.7, 1.4, 1.4, 3, '#90a1ab');
+    g.strokeStyle = 'rgba(20, 28, 34, .4)';
+    g.lineWidth = 0.05;
+    for (const d of [-0.35, 0, 0.35]) {
+      line(g, d, -0.7, d, 0.7);
+      line(g, -0.7, d, 0.7, d);
+    }
+    g.fillStyle = '#d8dcd6';
+    disc(g, 0, 0, 0.3);
+    g.fillStyle = '#c9413a';
+    disc(g, 0, 0, 0.14);
+  },
   police(g) {
     slab(g, -1.5, -0.9, 3, 1.3, 4, '#8194a8');
     g.fillStyle = '#6b7f94';
@@ -474,6 +493,8 @@ export function landmarkLights({ kind, x, y }: Landmark): Light[] {
       return Array.from({ length: 22 }, (_, i): Light => [x - 9.9 + Math.floor(i / 2) * 1.98, y + (i % 2 ? 1.05 : -1.05), 0.42, 0.95, i < 2 || i > 19 ? '120, 255, 160' : '255, 244, 210']);
     case 'chimney':
       return [[x, y, 0.9, 0.8, '255, 80, 60']];
+    case 'skyscraper':
+      return [[x, y, 0.9, 0.9, '255, 80, 60'], [x - 1.3, y + 1.3, 1.5, 0.45], [x + 1.3, y - 1.3, 1.5, 0.45], [x + 1.3, y + 1.3, 1.5, 0.45]];
     case 'police':
       return [[x - 0.4, y, 1.6, 0.5, '90, 130, 255'], [x + 1, y + 0.9, 1.6, 0.35]];
     case 'plane':

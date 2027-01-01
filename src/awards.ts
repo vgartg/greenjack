@@ -69,6 +69,7 @@ export const awards: Award[] = [
   city('zarnitsa', { en: 'Zarnitsa is yours', ru: 'Зарница пройдена' }),
   city('polyn', { en: 'Polyn is yours', ru: 'Полынь пройдена' }),
   city('yasen', { en: 'Yasen is yours', ru: 'Ясень пройден' }),
+  city('gromada', { en: 'Gromada is yours', ru: 'Громада пройдена' }),
   {
     id: 'watch',
     name: { en: 'Night watch', ru: 'Ночной дозор' },

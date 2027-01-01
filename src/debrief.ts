@@ -260,6 +260,32 @@ res.vary('Origin');`, 'Send Origin: https://evil.example, then null, then a name
 # or is dropped at the door`, 'Add ?try=1 to the address and send X-Forwarded-Host with a word of your own. Is the word in the answer? Ask again without the header: is it still there?', 'Добавь к адресу ?try=1 и отправь X-Forwarded-Host со своим словом. Есть слово в ответе? Запроси ещё раз без заголовка: оно всё ещё там?', ps('Web cache poisoning', 'web-cache-poisoning'), sheet('HTTP headers', 'HTTP_Headers')),
   502: d('Python', `cart = pickle.loads(b64decode(request.cookies['cart']))`, `cart = Cart.model_validate_json(request.cookies['cart'])
 # plain data, and the program decides what it becomes`, 'Look for rO0AB, gASV, O:4:, @type and $type in cookies, fields and files. Change one letter of the class and read the error.', 'Ищи rO0AB, gASV, O:4:, @type и $type в cookie, полях и файлах. Поменяй одну букву в имени класса и прочитай ошибку.', ps('Deserialization', 'deserialization'), sheet('Deserialization', 'Deserialization')),
+  191: d('C', `uint16_t points = card->points;
+points -= price;            /* 20 - 30 = 65526 */`, `if (price > card->points)
+  return NOT_ENOUGH;
+card->points -= price;`, 'Where something is counted, take away more than there is. Then try 0, -1, 65536 and 4294967296, and look at the remainder after each.', 'Там, где что-то считают, отними больше, чем есть. Потом попробуй 0, -1, 65536 и 4294967296 и после каждого смотри на остаток.', ps('Business logic', 'logic-flaws'), sheet('Input validation', 'Input_Validation')),
+  93: d('Python', `sock.sendall(f"SET greeting {text}\\r\\n".encode())`, `if "\\r" in text or "\\n" in text:
+    raise ValueError("one line, please")
+# or a client library that sends the length first`, 'Put %0d%0a and a harmless word into fields that end up in headers, mails, logs or a cache. A new header or line in the answer gives it away.', 'Поставь %0d%0a и безобидное слово в поля, которые попадают в заголовки, письма, журналы или кеш. Выдаст новый заголовок или строка в ответе.', sheet('Input validation', 'Input_Validation'), ps('Request smuggling and CRLF', 'request-smuggling/advanced')),
+  836: d('Node.js', `// the browser sends sha256(password)
+if (req.body.hash === user.hash) signIn(user);`, `// the browser sends the password over https
+if (await argon2.verify(user.hash, req.body.password))
+  signIn(user);`, 'Look at what the sign-in form really sends. If it is a hash, it works like a password: send it again and see.', 'Посмотри, что на самом деле отправляет форма входа. Если это хеш, он работает как пароль: отправь его ещё раз и проверь.', sheet('Password storage', 'Password_Storage'), AUTHN),
+  647: d('nginx', `if ($request_uri ~ ^/admin) { return 403; }
+# $request_uri is the address as typed`, `location /admin { deny all; }   # a decoded, tidied address
+# and the application checks the rights once more`, 'Write a forbidden address in other ways: %61dmin, //admin, /./admin, /admin;x, /ADMIN. Compare the answers.', 'Запиши запретный адрес иначе: %61dmin, //admin, /./admin, /admin;x, /ADMIN. Сравни ответы.', IDOR, AUTHZ),
+  494: d('Shell', `curl -O "$URL/update.tar.gz"
+curl -O "$URL/update.tar.gz.sha256"   # from the same place
+sha256sum -c update.tar.gz.sha256`, `curl -O "$URL/update.tar.gz" -O "$URL/update.tar.gz.minisig"
+minisign -Vm update.tar.gz -P "$KEY_BUILT_IN"`, 'Watch what a program loads when it updates: who names the address, who names the sum, and is there a signature with a key that was there before.', 'Проследи, что программа загружает при обновлении: кто называет адрес, кто сумму и есть ли подпись ключом, который лежал внутри заранее.', sheet('Software supply chain', 'Software_Supply_Chain_Security')),
+  1333: d('JavaScript', `/^(\\w+ ?)+$/.test(name)      // 30 letters and a "!" hang it`, `if (name.length > 64) return false;
+/^\\w+( \\w+)*$/.test(name)     // only one way to read it`, 'Look for a + or * inside a group that is repeated itself. On your own copy give it 20, 25 and 30 equal letters with a wrong sign at the end, and measure the time.', 'Ищи + или * внутри группы, которая сама повторяется. На своей копии дай ей 20, 25 и 30 одинаковых букв с неподходящим знаком в конце и замерь время.', ['OWASP: ReDoS', 'https://community.owasp.org/attacks/Regular_expression_Denial_of_Service_-_ReDoS'], sheet('Input validation', 'Input_Validation')),
+  384: d('PHP', `if (isset($_GET['sid'])) session_id($_GET['sid']);
+session_start();
+$_SESSION['user'] = $user;      // the same number as before`, `ini_set('session.use_only_cookies', 1);
+session_start();
+session_regenerate_id(true);    // a new number at sign-in
+$_SESSION['user'] = $user;`, 'Write down the session cookie before signing in and after. If it has not changed, try to set it beforehand with an address or a cookie of your own.', 'Запиши cookie сессии до входа и после. Если она не поменялась, попробуй задать её заранее через адрес или свою cookie.', sheet('Session management', 'Session_Management'), AUTHN),
 };
 
 export const debriefOf = (cwe: number): Debrief | undefined => (Object.hasOwn(notes, cwe) ? notes[cwe] : undefined);

@@ -7,7 +7,7 @@ import type { Text } from '../ui/i18n';
 export type Hsl = readonly [number, number, number];
 export type Kind = 'water' | 'park' | 'field' | 'sand' | 'paved' | 'mountain';
 /** What stands in a quarter: terraces, houses with gardens, slabs, offices, sheds, container yards, nothing. */
-export type Style = 'old' | 'houses' | 'slabs' | 'offices' | 'sheds' | 'boxes' | 'empty';
+export type Style = 'old' | 'houses' | 'slabs' | 'offices' | 'towers' | 'sheds' | 'boxes' | 'empty';
 
 export interface Area {
   kind: Kind;
@@ -34,7 +34,8 @@ export type LandmarkKind =
   | 'hospital'
   | 'salt'
   | 'lighthouse'
-  | 'police';
+  | 'police'
+  | 'skyscraper';
 
 /** Room to keep free, width and height in tiles before turning. */
 export const FOOTPRINT: Record<LandmarkKind, [number, number]> = {
@@ -58,6 +59,7 @@ export const FOOTPRINT: Record<LandmarkKind, [number, number]> = {
   salt: [5, 3.8],
   lighthouse: [1.4, 1.4],
   police: [3.6, 2.4],
+  skyscraper: [3.2, 3.2],
 };
 
 export interface Landmark {

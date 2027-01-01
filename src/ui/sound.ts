@@ -2,6 +2,16 @@ import { load, store } from '../storage';
 
 type Voice = { to: AudioNode; at: number };
 
+/** Somebody is talking. */
+export interface Clip {
+  /** Seconds since the first word, and how many there are. */
+  at(): number;
+  length: number;
+  /** How loud it is at this moment, 0 to 1. */
+  loud(): number;
+  stop(): void;
+}
+
 /**
  * All of it is made on the spot from noise and a few oscillators, as a control room would sound: relays, a radio,
  * a town behind the window. Off until the player asks for it.
@@ -151,6 +161,54 @@ export class Sound {
     if (now - (this.last.get(name) ?? -9) < rest) return null;
     this.last.set(name, now);
     return { to: this.out, at: now + 0.005 + delay };
+  }
+
+  private clips = new Map<string, Promise<AudioBuffer | null>>();
+
+  /** Plays a recording. Null if the sound is off, if the browser does not allow it yet, or if it does not come in time. */
+  async clip(url: string, wait: number): Promise<Clip | null> {
+    if (!this.on || !url || navigator.userActivation?.hasBeenActive === false) return null;
+    this.start();
+    const ctx = this.ctx!;
+    const late = <T>(p: Promise<T>) => Promise.race([p, new Promise<null>((r) => window.setTimeout(r, wait, null))]);
+    let got = this.clips.get(url);
+    if (!got) {
+      got = fetch(url)
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+        .then((data) => ctx.decodeAudioData(data))
+        .catch(() => (this.clips.delete(url), null));
+      this.clips.set(url, got);
+      // A few of the last ones, for those who listen twice.
+      if (this.clips.size > 6) this.clips.delete(this.clips.keys().next().value!);
+    }
+    const buffer = await late(got);
+    if (!buffer || !this.on || ctx.state === 'closed') return null;
+    if (ctx.state !== 'running') await late(ctx.resume());
+    if (ctx.state !== 'running') return null;
+    const source = ctx.createBufferSource();
+    const ear = ctx.createAnalyser();
+    const gain = ctx.createGain();
+    gain.gain.value = 1.5;
+    ear.fftSize = 512;
+    source.buffer = buffer;
+    source.connect(gain);
+    gain.connect(ear);
+    gain.connect(this.out);
+    const from = ctx.currentTime + 0.03;
+    source.start(from);
+    const wave = new Float32Array(ear.fftSize);
+    return {
+      length: buffer.duration,
+      at: () => Math.max(0, ctx.currentTime - from),
+      loud: () => {
+        ear.getFloatTimeDomainData(wave);
+        return Math.min(1, Math.sqrt(wave.reduce((n, x) => n + x * x, 0) / wave.length) * 5);
+      },
+      stop: () => {
+        gain.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
+        source.stop(ctx.currentTime + 0.15);
+      },
+    };
   }
 
   /** A light obeys: a contactor in a grey cabinet, closing and settling. */

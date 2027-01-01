@@ -244,22 +244,26 @@ describe('polyn: the front door stays shut', () => {
 test('a city opens after five missions of the one before, and stays open', () => {
   const after = (ids: string[]) => cities.filter((c) => c !== watch).map((c) => isOpen(c, (id) => ids.includes(id)));
   const ids = missions.map((m) => m.id);
-  expect(after([])).toEqual([true, false, false, false, false, false, false, false]);
-  expect(after(ids.slice(0, 4))).toEqual([true, false, false, false, false, false, false, false]);
-  expect(after(ids.slice(0, 5))).toEqual([true, true, false, false, false, false, false, false]);
-  expect(after(solonets.missions.slice(0, 5).map((m) => m.id))).toEqual([true, true, true, true, false, true, false, false]);
+  expect(after([])).toEqual([true, false, false, false, false, false, false, false, false]);
+  expect(after(ids.slice(0, 4))).toEqual([true, false, false, false, false, false, false, false, false]);
+  expect(after(ids.slice(0, 5))).toEqual([true, true, false, false, false, false, false, false, false]);
+  expect(after(solonets.missions.slice(0, 5).map((m) => m.id))).toEqual([true, true, true, true, false, true, false, false, false]);
   // Zlatov has eight missions: five of them are enough.
   const zlatov = cities.find((c) => c.id === 'zlatov')!;
-  expect(after(zlatov.missions.slice(0, 4).map((m) => m.id)).at(-4)).toBe(false);
-  expect(after(zlatov.missions.slice(0, 5).map((m) => m.id)).at(-4)).toBe(true);
+  expect(after(zlatov.missions.slice(0, 4).map((m) => m.id)).at(-5)).toBe(false);
+  expect(after(zlatov.missions.slice(0, 5).map((m) => m.id)).at(-5)).toBe(true);
   // The other side waits for the first city only.
   expect(isOpen(watch, (id) => ids.slice(0, 4).includes(id))).toBe(false);
   expect(isOpen(watch, (id) => ids.slice(0, 5).includes(id))).toBe(true);
   // The old town comes after the steppe.
   const polyn = cities.find((c) => c.id === 'polyn')!;
-  expect(after(polyn.missions.slice(0, 5).map((m) => m.id)).at(-1)).toBe(true);
+  expect(after(polyn.missions.slice(0, 5).map((m) => m.id)).at(-2)).toBe(true);
+  // And the big city after the old one.
+  const yasen = cities.find((c) => c.id === 'yasen')!;
+  expect(after(yasen.missions.slice(0, 4).map((m) => m.id)).at(-1)).toBe(false);
+  expect(after(yasen.missions.slice(0, 5).map((m) => m.id)).at(-1)).toBe(true);
   // Solonets opens both the mountains and the capital.
-  expect(after([kremen.missions[0].id])).toEqual([true, false, true, false, false, false, false, false]);
+  expect(after([kremen.missions[0].id])).toEqual([true, false, true, false, false, false, false, false, false]);
 });
 
 describe('yasen: the front door stays shut', () => {
@@ -299,6 +303,74 @@ describe('yasen: the front door stays shut', () => {
     expect(post('day', seal('shop=badge&goods=day'))).toContain('tonight');
     expect(seal('shop=&goods=night')).toBeUndefined();
     expect(run(g, 'curl http://hub.yasen.test/constructor')).toContain('404');
+    expect(g.access).toBe(false);
+  });
+});
+
+describe('gromada: the front door stays shut', () => {
+  test('bonus: twenty points are not gold, and a small purchase does not help', () => {
+    const g = start('bonus');
+    const green = 'curl -d "signal=M-08&phase=EW" http://club.gromada.test/green';
+    expect(run(g, green)).toContain('you have 20');
+    expect(run(g, 'curl -d "item=wash" http://club.gromada.test/spend')).toContain('"points": 5');
+    expect(run(g, green)).toContain('403');
+    expect(run(g, 'curl -d "item=__proto__" http://club.gromada.test/spend')).toContain('400');
+    expect(run(g, 'curl -d "item=wash" http://club.gromada.test/spend')).toContain('65526');
+    expect(g.access).toBe(false);
+  });
+  test('greeting: the word alone is only a greeting', () => {
+    const g = start('greeting');
+    expect(run(g, 'curl -d "text=GREEN M-10 NS" http://radio.gromada.test/greet')).toContain('> SAY GREEN M-10 NS');
+    expect(g.access).toBe(false);
+    // The roundabout has no light at all.
+    expect(run(g, 'curl -d "text=x%0D%0AGREEN M-25 NS" http://radio.gromada.test/greet')).toContain('no such light');
+    expect(g.access).toBe(false);
+  });
+  test('uniform: a password that is not the hash, and a hash that is not in the list', () => {
+    const g = start('uniform');
+    expect(run(g, 'curl -d "user=night&pass=1234" http://staff.gromada.test/login')).toContain('401');
+    expect(run(g, 'curl -d "user=toString&pass=" http://staff.gromada.test/login')).toContain('401');
+    expect(run(g, 'curl -d "signal=M-26&phase=NS" http://staff.gromada.test/phase')).toContain('401');
+    expect(g.access).toBe(false);
+  });
+  test('spelling: the plain address stays shut, other spellings work', () => {
+    const g = start('spelling');
+    expect(run(g, 'curl -X POST http://boards.gromada.test/control/boards/T1')).toContain('gatekeeper');
+    expect(g.access).toBe(false);
+    for (const path of ['/control%2fboards/T1', '//control/boards/../boards/T2']) run(g, `curl -X POST http://boards.gromada.test${path}`);
+    expect(g.access).toBe(false);
+    expect(run(g, 'curl -X POST http://boards.gromada.test//control/boards/T1')).not.toContain('gatekeeper');
+    expect(g.access).toBe(true);
+  });
+  test('queue: staff only, a wrong sum is refused, and the rules decide', () => {
+    const g = start('queue');
+    const order = `curl -d '{"to":"M-19"}' http://taxi.gromada.test/orders`;
+    expect(run(g, order)).toContain('403');
+    run(g, 'curl -d "text=orders = nobody" http://share.gromada.test/');
+    expect(run(g, 'curl -d "from=http://share.gromada.test/f/1&sum=00" http://taxi.gromada.test/update')).toContain('409');
+    expect(run(g, 'curl -d "from=http://share.gromada.test/f/9&sum=00" http://taxi.gromada.test/update')).toContain('502');
+    expect(run(g, order)).toContain('403');
+    expect(g.access).toBe(false);
+  });
+  test('guard: a proper name is read at once, a long one too', () => {
+    const g = start('guard');
+    const as = (name: string) => run(g, `curl -d "name=${name}&signal=M-14&phase=NS" http://eyes.gromada.test/phase`);
+    expect(as('Rook')).toContain('not on the list');
+    expect(as('a'.repeat(60))).toContain('not on the list');
+    expect(as('aaaa!')).toContain('"steps": 16');
+    expect(as(`${'a'.repeat(19)}!`)).toContain('403');
+    expect(g.access).toBe(false);
+    expect(as(`${'a'.repeat(20)}!`)).not.toContain('403');
+    expect(g.access).toBe(true);
+  });
+  test('first-page: a session of your own stays empty until the operator signs in with it', () => {
+    const g = start('first-page');
+    expect(run(g, 'curl http://tower.gromada.test/me')).toContain('"key": null');
+    expect(run(g, 'curl "http://tower.gromada.test/me?sid=eleven"')).toContain('"session": "eleven"');
+    run(g, 'curl -d "link=http://elsewhere.test/me?sid=eleven" http://tower.gromada.test/support');
+    run(g, 'curl -d "link=http://tower.gromada.test/me?sid=other" http://tower.gromada.test/support');
+    expect(run(g, 'curl "http://tower.gromada.test/me?sid=eleven"')).toContain('"key": null');
+    expect(run(g, 'curl -d "bridge=B1" http://tower.gromada.test/bridges')).toContain('401');
     expect(g.access).toBe(false);
   });
 });

@@ -11,6 +11,7 @@ const TYPES: Record<string, string> = {
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.woff2': 'font/woff2',
+  '.mp3': 'audio/mpeg',
   '.txt': 'text/plain; charset=utf-8',
 };
 const PACKED = new Set(['.html', '.js', '.css', '.svg', '.txt']);
@@ -33,7 +34,7 @@ export function serveFiles(root: string, secret = false) {
     const ext = extname(path);
     const plain = readFileSync(path);
     const packed = PACKED.has(ext) ? { gzip: gzipSync(plain), br: brotliCompressSync(plain) } : {};
-    const cache = secret ? 'private, no-store' : url.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache';
+    const cache = secret ? 'private, no-store' : url.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : url.startsWith('/voices/') ? 'public, max-age=86400' : 'no-cache';
     files.set(url, { type: TYPES[ext] ?? 'application/octet-stream', cache, plain, ...packed });
   }
   const index = files.get('/index.html');

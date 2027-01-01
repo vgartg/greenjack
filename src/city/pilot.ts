@@ -12,7 +12,8 @@ export function greenAhead(world: World, lanes: Lane[], lead: number, aim: (id: 
     const eta = ahead / 2.2;
     if (eta > lead) break;
     const { to, axis } = lanes[i];
-    const signal = world.signals.get(to)!;
+    const signal = world.signals.get(to);
+    if (!signal) continue;
     busy.add(to);
     if (signal.forced && signal.hold > eta && signal.light(axis) !== 'red') continue;
     aim(to, axis);

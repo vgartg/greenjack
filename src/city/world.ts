@@ -179,7 +179,7 @@ export class World {
     private readonly empty = false,
   ) {
     const rnd = rng(seed);
-    for (const j of map.junctions) this.signals.set(j.id, new Signal(6.5 + rnd() * 1.5, rnd() * 20));
+    for (const j of map.junctions) if (!j.round) this.signals.set(j.id, new Signal(6.5 + rnd() * 1.5, rnd() * 20));
     this.traffic = new Traffic(map, this.signals, rnd, population, [route[0], ...(chase?.patrols.map((p) => p.gate) ?? [])], new Set([...gear.shut.walks, ...gear.shut.rails]));
     if (gear.tram) this.bringTram(gear.tram, true);
     // The jam is there before the player comes.
@@ -605,7 +605,7 @@ export class World {
     if (b.stage === 'bell' || b.stage === 'up') {
       b.left = Math.max(0, b.left - dt);
       // Nobody is lifted into the air: the leaves wait until the span is empty.
-      const busy = this.traffic.cars.some((c) => !c.inTurn && b.lanes.includes(c.lane) && this.along(b, c) < b.half + 0.5);
+      const busy = this.traffic.cars.some((c) => !c.inTurn && b.lanes.includes(c.lane) && this.along(b, c) < b.half + 0.5 + (c.long ?? 0));
       if (b.stage === 'bell' && !b.left && !busy) {
         b.stage = 'up';
         b.left = LASTS.bridge;
@@ -747,7 +747,7 @@ export class World {
       else if (this.isHome(this.car)) this.end(this.danger < (this.chase?.unseen ?? 0) ? 'followed' : 'arrived');
       else if (this.atGarage(this.car)) this.pullIn(this.car);
       else if (!this.chase) {
-        if (this.limit === Infinity && !this.empty && this.car.wait > 0.4 && !this.atStop(this.car)) this.end('stopped');
+        if (this.limit === Infinity && !this.empty && this.car.wait > 0.4 && !this.atStop(this.car) && !this.car.lane.round) this.end('stopped');
       } else if (this.danger < (this.isShut(this.car) ? NOWHERE : CATCH)) this.end('caught');
       else this.sendPatrols(this.chase);
       if (this.car && !this.hidden && this.atStop(this.car)) this.board(dt);

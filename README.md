@@ -18,11 +18,11 @@ The cities, their servers and the radio bus are simulated inside the page. `curl
 
 A mission has three lamps: the car has arrived, the operators have not noticed, no hints were used. The operators watch a gauge. Every switched light and every refused request moves it up, and past its mark they have noticed. A click on the gauge tells what has moved it lately. Choosing the fix costs and earns nothing. On the other side, where you defend, the second lamp is for closing the hole at the first try. A lost lamp can be earned back by playing the mission again from memory. Lamps give ranks, and enough finished missions open the next city. "Top" in the header shows the five players with the most lamps, and a page with the first twenty; everybody below sees only their own count. Names appear there, as in the table of the day, unless their owner has hidden them in the account.
 
-After a mission there is a debrief: your own request, the same kind of hole in ordinary code with and without the bug, how to look for it, and where to read more. The player's page shows which kinds of holes are practised and which are not, with a key that jumps to the next mission of that kind, and 23 awards. Others can open the page unless it is hidden; its address is a random string, which the owner can change.
+After a mission there is a debrief: your own request, the same kind of hole in ordinary code with and without the bug, how to look for it, and where to read more. The player's page shows which kinds of holes are practised and which are not, with a key that jumps to the next mission of that kind, and 24 awards. Others can open the page unless it is hidden; its address is a random string, which the owner can change.
 
 Somebody who opens the game for the first time gets one ready request and a button. The light switches, the car goes, and what it was is explained afterwards.
 
-The city runs at half, normal or double speed. Sound is off until you turn it on.
+The city runs at half, normal or double speed. Sound is off until you turn it on. With it the passengers speak, each in a voice of their own; without it their lines are typed out while the portrait moves its lips.
 
 Hints follow what you have already done in the console or the request form, so the next one is about the step you are stuck on.
 
@@ -36,7 +36,12 @@ Hints follow what you have already done in the console or the request form, so t
 | Zarnitsa | 7 | newer trouble: an AI helper that takes orders from strangers, GraphQL batches, races, web cache deception, a planted package |
 | Polyn | 7 | money and files: tolls with rounding, uploads, CORS, cache poisoning, deserialization |
 | Yasen | 7 | an old town with steel posts, tram points and cameras: a skipped step in a workflow, IDOR, a checksum instead of a signature, a cut-down MAC, a method override, a signing oracle |
+| Gromada | 7 | a big city with roundabouts, one-way streets and lorries: an integer that runs below zero, line breaks in a protocol, a hash taken for a password, an update without a signature, ReDoS, session fixation |
 | The other side | 6 | you are the one who was hacked: logs, a patch, and the same night again |
+
+Roundabouts in Gromada have no lights. Rook gives way to whoever is going round, and that does not count as a stop. Against the arrows of a one-way street nobody drives, the patrols included, which is worth knowing in a chase.
+
+![A roundabout in Gromada](docs/screenshots/gromada.png)
 
 Yasen has its own three devices. Steel posts go down for ten seconds and stop a patrol when they come up behind you. A tram sent round the corner stands across the junction. Cameras know the orange car, so they have to show a recording while it passes, and a Cameras tab next to the map shows what the operators see.
 
@@ -53,6 +58,8 @@ Zaton shows its devices one at a time, then two together, and ends with missions
 ## The story
 
 Rook drives an orange car for people who would rather not be seen: a card player with five aces, a minister in a wig, a witness, a singer who wants a melon. Each mission has another passenger with a portrait and a few words to say. About once in every town it is the Client, who pays and wears a mask. You are the accomplice nobody has ever met, and from Zlatov on there is a crew and a safe with eight locks. The portraits are drawn by the page as well, from a short description in `src/story/cast.ts`.
+
+The voices are made by a neural network and not by actors: [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) by Supertone, mixed and retuned so that no two characters sound the same. The clips lie in `public/voices` and are loaded one at a time, only with the sound on.
 
 Under the map runs the radio: the patrols, the control room, people in the street and Rook. They talk about what is happening on the map at that moment. A click on the line opens what was said before.
 
@@ -150,4 +157,4 @@ Try these techniques only on systems you own or have permission to test.
 
 ## License
 
-MIT
+MIT. The clips in `public/voices` are synthetic speech generated with Supertonic 3, whose weights come under the OpenRAIL-M licence. Keep that note if you reuse them, and do not pass them off as recordings of a person.

@@ -2,18 +2,23 @@ import type { Game } from '../game';
 import { opened, type Mark, type WayMark } from '../marks';
 import { cityOf } from '../cities';
 import { nextHint, type Hint } from '../missions/steps';
-import type { Way } from '../missions/types';
+import type { Mission, Way } from '../missions/types';
 import { chapterOf, storyOf } from '../story';
 import { cast } from '../story/cast';
 import type { Story } from '../story/types';
 import { h, refs, rich, type Uses } from './dom';
 import { face } from './face';
-import { t } from './i18n';
+import { getLang, t } from './i18n';
 import { lampHelp, lampList } from './lamps';
+import type { Speech } from './speech';
 import { fill, S } from './strings';
+
+/** Where the files of the site lie. The address of the page will not do: `/m/…` is one folder deeper. */
+const ROOT = import.meta.env.DEV ? '/' : import.meta.url.replace(/assets\/[^/]*$/, '');
 
 export interface TaskActions {
   use: Uses;
+  speech: Speech;
   onHint: (index: number, way?: string) => void;
   /** Above the text: the clock of a shift of the day. */
   banner?: HTMLElement;
@@ -46,7 +51,7 @@ export function taskView(game: Game, mark: Mark, byHeart: { seen: Record<string,
       (hinted || missed) &&
       h('div', { class: 'memo' }, h('p', {}, t(!hinted ? S.lampMissed : missed ? S.lampBoth : S.lampLost)), h('button', { type: 'button', class: 'key', onclick: act.onByHeart }, t(S.byHeart))),
     story && cityOf(mission).missions[0] === mission && h('p', { class: 'intro' }, t(chapterOf(mission)!.intro)),
-    story && spoken(story, mark.solved && !byHeart),
+    story && spoken(mission, story, mark.solved && !byHeart, act.speech),
     h('p', { class: 'brief' }, ...refs(t(mission.brief))),
     h(
       'ol',
@@ -73,10 +78,18 @@ export function taskView(game: Game, mark: Mark, byHeart: { seen: Record<string,
   );
 }
 
-/** Whoever sits in the car this time, with a face to it. */
-function spoken({ who, say, home }: Story, over: boolean) {
-  const { name, role, look } = cast[who];
-  return h('blockquote', { class: 'rider' }, face(look), h('div', {}, h('p', {}, t(over ? home : say)), h('footer', {}, h('b', {}, t(name)), t(role))));
+/** Rook drives in every mission, and the player helps Rook. Whoever speaks is the passenger of this trip. */
+function spoken({ id, case: kase }: Mission, { who, say, home }: Story, over: boolean, speech: Speech) {
+  const { name, role } = cast[who];
+  const alone = who === 'rook';
+  const head = kase ? S.rideCase : alone ? (over ? S.rideAloneOver : S.rideAlone) : over ? S.rideOver : S.ride;
+  const words = { who, text: t(over ? home : say), clip: `${ROOT}voices/${getLang()}/${id}-${over ? 'home' : 'say'}.mp3` };
+  return h(
+    'blockquote',
+    { class: 'rider' },
+    h('header', {}, !kase && !alone && face(cast.rook.look, 'driver'), h('div', {}, h('b', {}, t(head)), h('span', {}, t(kase ? S.rideCaseNote : S.rideNote)))),
+    speech.show(words, h('footer', {}, h('b', {}, t(name)), t(role))),
+  );
 }
 
 /** Hints that are open, then a key for the next one that would tell the player something new. */

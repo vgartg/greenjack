@@ -2,7 +2,7 @@ import type { Site } from '../cities/types';
 import { HEIGHT, ROAD_HALF, turn, WIDTH, type Lane } from '../city/map';
 import { HOLD } from '../city/signal';
 import { driveway, freeLabels, PLATE, type Placed } from '../city/places';
-import { CAR, Traffic, type Car } from '../city/traffic';
+import { CAR, TRAILER, Traffic, type Car } from '../city/traffic';
 import { BOARDING, COUNTDOWN, LEAVING } from '../city/world';
 import type { Game } from '../game';
 import { h } from './dom';
@@ -119,6 +119,7 @@ export class Board {
     for (const car of world.traffic.cars) {
       if (!near(car) || car.kind === 'tram' || car.kind === 'truck') continue;
       if (car.kind === 'patrol') drawPatrol(g, Traffic.pose(car), time);
+      else if (car.body) drawBody(g, car, night);
       else drawCar(g, Traffic.pose(car), car === world.car || car.kind === 'taxi' ? C.route : PAINTS[car.paint], night, car === world.car);
     }
     if (world.gear.tram) drawTram(g, world.gear.tram, time);
@@ -189,6 +190,7 @@ export class Board {
     // Where streets can be closed, the lights leave them some room.
     let near = detour ? 1.9 : 2.6;
     for (const j of this.game.map.junctions) {
+      if (j.round) continue;
       const dx = x - j.x;
       const dy = y - j.y;
       const d = Math.max(Math.abs(dx), Math.abs(dy));
@@ -240,7 +242,9 @@ export class Board {
       const [x, y, a] = Traffic.pose(car);
       // Thrown off its line by the blow.
       const bent = world.wreck?.cars.indexOf(car) ?? -1;
-      drawCar(g, [x, y, a + (bent < 0 ? 0 : bent ? 0.35 : -0.3)], car.kind ? C.route : PAINTS[car.paint], night, !!car.kind);
+      const off = bent < 0 ? 0 : bent ? 0.35 : -0.3;
+      if (car.body) drawBody(g, car, night, off);
+      else drawCar(g, [x, y, a + off], car.kind ? C.route : PAINTS[car.paint], night, !!car.kind);
       if (car.kind) drawRoofSign(g, x, y);
     }
     const pose = this.heroPose(dt);
@@ -318,7 +322,7 @@ export class Board {
   private drawShut(g: Ctx, street: string, faint = false) {
     const l = this.game.map.lanes.get(street.replace(':', '>'));
     if (!l) return;
-    const back = this.game.map.lanes.get(`${l.to}>${l.from}`)!;
+    const back = this.game.map.lanes.get(`${l.to}>${l.from}`) ?? l;
     g.save();
     g.globalAlpha = faint ? 0.55 : 1;
     g.translate((l.x0 + back.x0) / 2, (l.y0 + back.y0) / 2);
@@ -414,7 +418,8 @@ export class Board {
     const { signals, traffic } = this.game.world;
     const g = this.stage.getContext('2d')!;
     for (const j of this.game.map.junctions) {
-      const s = signals.get(j.id)!;
+      const s = signals.get(j.id);
+      if (!s) continue;
       const dark = traffic.dark.has(j.id);
       const state = dark ? 'dark' : `${s.light('NS')} ${s.light('EW')}`;
       if (this.lit.get(j.id) === state) continue;
@@ -446,8 +451,8 @@ export class Board {
       if (s) this.drawLamp(g, lane, traffic.dark.has(lane.to) ? 'dark' : s.light(lane.axis));
     }
     for (const j of this.game.map.junctions) {
-      const s = signals.get(j.id)!;
-      if (!s.forced) continue;
+      const s = signals.get(j.id);
+      if (!s?.forced) continue;
       g.lineWidth = 0.2;
       g.strokeStyle = 'rgba(255, 255, 255, .25)';
       circle(g, j.x, j.y, 0.55);
@@ -459,7 +464,9 @@ export class Board {
     }
   }
 
-  private drawPlate(g: Ctx, j: { id: string; x: number; y: number }) {
+  private drawPlate(g: Ctx, j: { id: string; x: number; y: number; round?: boolean }) {
+    // Nothing on a roundabout can be switched, so its number is of use to nobody.
+    if (j.round) return;
     const route = this.game.route.includes(j.id);
     const own = this.game.isOwn(j.id);
     g.fillStyle = own ? C.own : route ? C.route : C.plate;
@@ -527,6 +534,82 @@ function drawPatrol(g: Ctx, pose: [number, number, number], time: number) {
   g.fillStyle = blue ? '#9cc0ff' : '#ff8a7a';
   circle(g, x, y, 0.15);
   g.fill();
+}
+
+/** Vans, motorcycles and lorries of the town. `off` turns what has been hit. */
+function drawBody(g: Ctx, car: Car, night: boolean, off = 0) {
+  const pose = Traffic.pose(car);
+  const [x, y, a] = [pose[0], pose[1], pose[2] + off];
+  const paint = PAINTS[car.paint];
+  const box = (l: number, w: number, at: number, colour: string, r: number) => {
+    g.fillStyle = colour;
+    g.beginPath();
+    g.roundRect(at - l / 2, -w / 2, l, w, r);
+    g.fill();
+  };
+  const shade = (l: number, w: number, at: number) => {
+    g.fillStyle = 'rgba(0, 0, 0, .35)';
+    g.fillRect(at - l / 2 + 0.05, -w / 2 + 0.09, l, w);
+  };
+  const beam = (from: number, width: number) => {
+    if (!night) return;
+    g.fillStyle = 'rgba(255, 226, 150, .22)';
+    g.beginPath();
+    g.moveTo(from, -width);
+    g.lineTo(from + 1.5, -width - 0.34);
+    g.lineTo(from + 1.5, width + 0.34);
+    g.lineTo(from, width);
+    g.fill();
+  };
+  if (car.body === 'lorry') {
+    // The trailer hangs on the cab and cuts the corner a little.
+    const [nose, tail] = [Traffic.behind(car, 0.2), Traffic.behind(car, TRAILER + 0.1)];
+    g.save();
+    g.translate((nose[0] + tail[0]) / 2, (nose[1] + tail[1]) / 2);
+    g.rotate(Math.atan2(nose[1] - tail[1], nose[0] - tail[0]));
+    shade(1.5, 0.56, -0.05);
+    box(1.5, 0.56, -0.05, '#e4e6dd', 0.05);
+    g.fillStyle = paint;
+    g.fillRect(-0.72, -0.07, 1.34, 0.14);
+    g.strokeStyle = 'rgba(20, 28, 28, .28)';
+    g.lineWidth = 0.03;
+    for (const at of [-0.45, -0.1, 0.25]) {
+      g.beginPath();
+      g.moveTo(at, -0.28);
+      g.lineTo(at, 0.28);
+      g.stroke();
+    }
+    g.restore();
+  }
+  g.save();
+  g.translate(x, y);
+  g.rotate(a);
+  if (car.body === 'moto') {
+    beam(0.3, 0.05);
+    shade(0.62, 0.14, 0);
+    box(0.64, 0.12, 0, '#1d2422', 0.06);
+    // Handlebars, shoulders and a helmet.
+    box(0.05, 0.36, 0.17, '#1d2422', 0.02);
+    box(0.17, 0.32, -0.05, '#39423d', 0.07);
+    g.fillStyle = paint === '#edefe6' ? '#c8281c' : paint;
+    circle(g, -0.02, 0, 0.115);
+    g.fill();
+  } else if (car.body === 'van') {
+    beam(0.46, 0.16);
+    shade(0.94, 0.5, 0);
+    box(0.94, 0.5, 0, paint, 0.08);
+    g.fillStyle = 'rgba(255, 255, 255, .3)';
+    g.fillRect(-0.42, -0.19, 0.6, 0.38);
+    g.fillStyle = 'rgba(20, 28, 28, .75)';
+    g.fillRect(0.25, -0.2, 0.13, 0.4);
+  } else {
+    beam(0.43, 0.2);
+    shade(0.46, 0.54, 0.19);
+    box(0.46, 0.54, 0.19, paint, 0.09);
+    g.fillStyle = 'rgba(20, 28, 28, .78)';
+    g.fillRect(0.25, -0.22, 0.12, 0.44);
+  }
+  g.restore();
 }
 
 function drawCar(g: Ctx, [x, y, a]: [number, number, number], paint: string, night = false, hero = false) {

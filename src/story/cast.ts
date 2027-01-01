@@ -21,7 +21,7 @@ export interface Look {
   trim?: string;
   mark?: 'scar' | 'mole' | 'freckles' | 'blush' | 'flour';
   ring?: string;
-  mask?: 'fox' | 'helmet' | 'ski' | 'theatre' | 'welder' | 'robot' | 'goggles';
+  mask?: 'fox' | 'helmet' | 'ski' | 'theatre' | 'welder' | 'robot' | 'goggles' | 'bag';
 }
 
 /** Somebody who has been in the orange car. */
@@ -119,6 +119,15 @@ export const cast = {
 
   // Yasen
   baker: who(['The night baker', 'Ночной пекарь'], ['bakes with a filling', 'печёт с начинкой'], { back: NIGHT, skin: 'tan', head: 'round', hair: 'short', hairColor: BROWN, eyes: 'tired', nose: 'round', mouth: 'smile', mark: 'flour', hat: 'chef', hatColor: '#f7f6ec', wear: 'apron', cloth: '#8c9aa0' }),
+
+  // Gromada
+  moped: who(['Moped', 'Моторчик'], ['delivers within thirty minutes', 'привозит за полчаса'], { back: '#c8553a', skin: 'warm', head: 'thin', hair: 'short', hairColor: BLACK, eyes: 'wide', brow: -1.5, nose: 'small', mouth: 'grin', hat: 'goggle', hatColor: '#9fd0dc', wear: 'hood', cloth: '#d9a02f', mark: 'freckles' }),
+  wave: who(['Medium Wave', 'Средняя Волна'], ['the voice of the morning', 'голос утреннего эфира'], { back: '#4c4a78', skin: 'brown', head: 'oval', hair: 'afro', hairColor: '#3a2230', eyes: 'lashes', brow: -1, nose: 'straight', mouth: 'lips', hat: 'phones', hatColor: '#c8553a', wear: 'roll', cloth: '#7c3f5c', ring: '#f2b632' }),
+  mop: who(['Zoya', 'Зоя'], ['cleans forty-four floors', 'моет сорок четыре этажа'], { back: '#8fb0a4', skin: 'pale', head: 'square', hair: 'bun', hairColor: '#8d5a34', eyes: 'tired', brow: 1, nose: 'round', mouth: 'flat', hat: 'scarf', hatColor: '#3f6f8c', wear: 'apron', cloth: '#6a8f9c' }),
+  lift: who(['The lift man', 'Лифтёр'], ['thirty years up and down', 'тридцать лет вверх и вниз'], { back: '#6b7480', skin: 'pale', head: 'long', hair: 'sides', hairColor: GREY, eyes: 'closed', brow: -1.5, nose: 'big', mouth: 'down', beard: 'curled', hat: 'captain', hatColor: '#7d2f34', wear: 'uniform', cloth: '#7d2f34', trim: '#f2b632' }),
+  stander: who(['Number One', 'Первый Номер'], ['stands in queues for other people', 'стоит в очередях за других'], { back: '#a9a15f', skin: 'tan', head: 'heavy', hair: 'part', hairColor: '#4a3326', eyes: 'plain', brow: -0.5, nose: 'round', mouth: 'smile', glasses: 'square', wear: 'vest', cloth: '#4f6b4a' }),
+  bag: who(['Somebody', 'Некто'], ['has paid in advance', 'заплатил вперёд'], { back: '#39485a', skin: 'pale', head: 'oval', hair: 'bald', eyes: 'plain', nose: 'straight', mouth: 'flat', mask: 'bag', wear: 'suit', cloth: '#2b2f38', trim: '#6f7f8c' }),
+  lang: who(['Mr Lang', 'Господин Ланг'], ['money-lender until yesterday', 'до вчера ростовщик'], { back: '#39485a', skin: 'pale', head: 'thin', hair: 'slick', hairColor: WHITE, eyes: 'tired', brow: -1.5, nose: 'big', mouth: 'down', beard: 'goatee', glasses: 'monocle', wear: 'suit', cloth: '#2b2f38', trim: '#6f7f8c' }),
 
   // The people they have caught instead
   foreman: who(['Pyotr Dudka', 'Пётр Дудка'], ['foreman, was asleep', 'бригадир, спал'], { back: OCHRE, skin: 'warm', head: 'heavy', hair: 'short', hairColor: BROWN, eyes: 'tired', brow: -1, nose: 'round', mouth: 'flat', beard: 'walrus', hat: 'hard', hatColor: '#e2703c', wear: 'vest', cloth: '#e08a2c' }),

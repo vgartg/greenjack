@@ -190,46 +190,94 @@ const masks: Record<NonNullable<Look['mask']>, string> = {
   theatre: p('M26 40Q24 16 48 16Q72 16 70 40Q70 66 48 80Q26 66 26 40Z', '#f4efdd') + both((s) => p(`M${X(s, 3)} 46Q${X(s, 9)} 37 ${X(s, 17)} 42Q${X(s, 11)} 51 ${X(s, 3)} 46Z`, INK)) + line('M35 35Q39 31 45 35M51 35Q57 31 61 35') + line('M48 46V56L45 58', 1.8) + p('M37 61Q48 69 59 61Q56 74 48 74Q40 74 37 61Z', INK) + p('M31 50L36 55L33 60L29 55ZM65 50L60 55L63 60L67 55Z', '#b23a35', '') + line('M36 24Q48 20 60 24', 1.6, '#b98a1e') + `<path d="M50 16Q72 16 70 40Q70 66 48 80Z" ${SHADE}/>`,
   welder: p('M27 30Q28 14 48 14Q68 14 69 30L71 62Q66 78 48 80Q30 78 25 62Z', '#59636a') + p('M32 38H64V54H32Z', INK) + p('M35 41H61V51H35Z', '#274b3a') + line('M38 48L43 43M43 49L49 43', 1.8, '#7fc79b') + both((s) => dot(X(s, 22), 30, 3, '#f2b632', LINE)) + line('M38 64H58M40 69H56', 1.8) + `<path d="M50 14Q68 14 69 30L71 62Q66 78 50 80Z" ${SHADE}/>`,
   robot: line('M48 14V6', 2.4) + dot(48, 6, 3.5, '#e2503c', LINE) + p('M24 18Q24 14 28 14H68Q72 14 72 18V74Q72 78 68 78H28Q24 78 24 74Z', '#c9a46e') + line('M24 24L30 14M66 78L72 70M40 14V20', 1, '#8a6a3c') + both((s) => dot(X(s, 11), 38, 7.5, PAPER, LINE) + dot(X(s, 11), 38, 2.8, INK)) + p('M34 58H62V68H34Z', INK) + `<g fill="${PAPER}">${[36, 43, 50, 57].map((x) => `<rect x="${x}" y="60" width="4" height="6"/>`).join('')}</g>` + p('M20 36H24V50H20ZM72 36H76V50H72Z', '#8d978c') + `<path d="M50 14H68Q72 14 72 18V74Q72 78 68 78H50Z" ${SHADE}/>`,
+  bag: p('M25 12L31 16L37 11L44 15L52 11L59 16L66 11L71 14L73 80L62 84L48 82L34 85L23 80Z', '#c9a877') + line('M30 18V78M66 17L68 78M31 26L40 30M58 72L66 68', 1.1, '#9a7a4c') + both((s) => dot(X(s, 9), 44, 5, INK) + dot(X(s, 9) + 1.2, 43.2, 1.3, PAPER)) + p('M42 64H54V67H42Z', INK) + line('M36 24Q48 21 60 24', 1.2, '#9a7a4c') + `<path d="M50 11L59 16L66 11L71 14L73 80L62 84L50 82Z" ${SHADE}/>`,
   goggles: p('M28 44Q24 15 48 14Q72 15 68 44Q70 70 60 82H36Q26 70 28 44Z', '#d8c39a') + line('M31 30Q46 20 65 27M30 37Q40 29 52 27', 1.4, '#8f7a50') + p('M27 42H69V50H27Z', INK) + both((s) => dot(X(s, 9), 46, 8, '#7c5a2c', LINE) + dot(X(s, 9), 46, 5.5, '#e0a03c', LINE) + line(`M${X(s, 9) - 3} 47L${X(s, 9)} 43`, 1.6, '#fff3c4')) + p('M30 58Q48 52 66 58Q68 74 60 84Q48 90 36 84Q28 74 30 58Z', '#b5673c') + line('M34 66Q48 60 62 66M36 74Q48 69 60 74', 1.4) + `<path d="M50 14Q72 15 68 44Q70 70 60 84L50 88Z" ${SHADE}/>`,
 };
 
-function art(l: Look): string {
+/** One moment of somebody talking. The first field is how far the mouth is open. */
+export interface Pose {
+  mouth: 0 | 1 | 2;
+  /** Which of the ways to hold the head. */
+  head: number;
+  blink?: boolean;
+}
+
+/** Head to the side, head down, a tilt in degrees and brows going up. The first one is how people sit for a photograph. */
+const TILTS: [x: number, y: number, turn: number, brow: number][] = [[0, 0, 0, 0], [-0.8, 0.6, -2.6, 0], [0.9, 0, 2.2, 0.8], [0.3, 1.6, 0.8, 0], [-0.5, -0.9, -1.2, 1.4], [1, 0.8, 3.2, 0]];
+export const HEADS_HELD = TILTS.length;
+
+const speaking = (open: 1 | 2) =>
+  open === 1
+    ? p('M43 63Q48 61.5 53 63Q52 67 48 67Q44 67 43 63Z', '#7c2f28')
+    : p('M42.5 62.5Q48 60.5 53.5 62.5Q54 71.5 48 71.5Q42 71.5 42.5 62.5Z', '#7c2f28') + `<path d="M44.2 63.2Q48 62 51.800 63.2L51.4 65H44.600Z" fill="${PAPER}"/><path d="M45 70Q48 67.5 51 70Q48 71 45 70Z" fill="#d5664a"/>`;
+
+function art(l: Look, pose: Pose): string {
   const back = `<path d="M0 0H96V112H0Z" fill="${l.back}"/><path d="M0 112V0H30L62 112Z" fill="#fff" fill-opacity=".13"/>`;
   const skin = SKIN[l.skin];
   const head = HEADS[l.head];
-  const body = clothes(l, skin);
-  if (l.mask) return back + body + masks[l.mask];
+  const [dx, dy, turn, lift] = TILTS[pose.head];
+  // A mask hides the mouth, so it nods more.
+  const k = l.mask ? 1.7 : 1;
+  const still = !pose.head;
+  const held = (s: string) => (still || !s ? s : `<g transform="translate(${dx * k} ${dy * k}) rotate(${turn * k} 48 80)">${s}</g>`);
+  const body = still ? clothes(l, skin) : `<g transform="translate(0 ${Math.max(0, dy) * 0.5})">${clothes(l, skin)}</g>`;
+  if (l.mask) return back + body + held(masks[l.mask]);
   const hair = l.hairColor ?? '#3a2a22';
   const path = headPath(head);
   const bare = l.hat && !['phones', 'veil', 'goggle'].includes(l.hat);
   const ears = l.hat === 'scarf' || l.hat === 'ushanka' ? '' : both((s) => p(`M${X(s, head[0] - 1)} 44Q${X(s, head[0] + 5)} 41 ${X(s, head[0] + 4)} 49Q${X(s, head[0] + 2)} 55 ${X(s, head[0] - 1)} 53Z`, skin));
+  const mouth = pose.mouth ? speaking(pose.mouth) : l.beard === 'full' ? '' : mouths[l.mouth];
   return (
     back +
-    (hairBack[l.hair]?.(hair) ?? '') +
+    held(hairBack[l.hair]?.(hair) ?? '') +
     body +
-    ears +
-    p(path, skin) +
-    (l.beard === 'stubble' || l.beard === 'full' ? beard(l, hair, head) : '') +
-    (l.beard === 'full' ? '' : mouths[l.mouth]) +
-    noses[l.nose] +
-    (l.beard && l.beard !== 'stubble' && l.beard !== 'full' ? beard(l, hair, head) : '') +
-    eyes(l) +
-    brows(l, l.hair === 'bald' && !l.hairColor ? INK : hair) +
-    (l.mark === 'scar' ? line('M35 50L40 59M35.5 55L38.5 53', 1.6, '#8d3b2c') : l.mark === 'mole' ? dot(55.5, 58.5, 1.2, INK) : l.mark === 'freckles' ? [[38, 54], [41, 56], [44, 54], [52, 54], [55, 56], [58, 54]].map(([x, y]) => dot(x, y, 0.8, '#9a5a38')).join('') : l.mark === 'blush' ? both((s) => dot(X(s, 11), 56, 3.6, '#e0705a', 'fill-opacity=".45"')) : l.mark === 'flour' ? `<path d="M34 52l6 2-3 5-5-2zM55 60l5-1 1 4-4 2z" fill="#fff" fill-opacity=".85"/>` : '') +
-    (l.glasses ? glasses[l.glasses] : '') +
-    (bare && !['beanie', 'cap', 'flat', 'fedora', 'beret', 'straw', 'top', 'captain', 'police', 'hard', 'chef'].includes(l.hat!) ? '' : bare ? (hairFront.sides!(hair, head[0]) ?? '') : (hairFront[l.hair]?.(hair, head[0]) ?? '')) +
-    shadow(l, 'f', path) +
-    (l.hat ? hats[l.hat](l.hatColor ?? '#3c4a44') : '') +
-    (l.ring ? both((s) => dot(X(s, head[0] + 2), 58, 2.4, l.ring!, LINE)) : '')
+    held(
+      ears +
+      p(path, skin) +
+      (l.beard === 'stubble' || l.beard === 'full' ? beard(l, hair, head) : '') +
+      mouth +
+      noses[l.nose] +
+      (l.beard && l.beard !== 'stubble' && l.beard !== 'full' ? beard(l, hair, head) : '') +
+      eyes(pose.blink ? { ...l, eyes: 'closed' } : l) +
+      brows(lift ? { ...l, brow: (l.brow ?? 0) - lift } : l, l.hair === 'bald' && !l.hairColor ? INK : hair) +
+      (l.mark === 'scar' ? line('M35 50L40 59M35.5 55L38.5 53', 1.6, '#8d3b2c') : l.mark === 'mole' ? dot(55.5, 58.5, 1.2, INK) : l.mark === 'freckles' ? [[38, 54], [41, 56], [44, 54], [52, 54], [55, 56], [58, 54]].map(([x, y]) => dot(x, y, 0.8, '#9a5a38')).join('') : l.mark === 'blush' ? both((s) => dot(X(s, 11), 56, 3.6, '#e0705a', 'fill-opacity=".45"')) : l.mark === 'flour' ? `<path d="M34 52l6 2-3 5-5-2zM55 60l5-1 1 4-4 2z" fill="#fff" fill-opacity=".85"/>` : '') +
+      (l.glasses ? glasses[l.glasses] : '') +
+      (bare && !['beanie', 'cap', 'flat', 'fedora', 'beret', 'straw', 'top', 'captain', 'police', 'hard', 'chef'].includes(l.hat!) ? '' : bare ? (hairFront.sides!(hair, head[0]) ?? '') : (hairFront[l.hair]?.(hair, head[0]) ?? '')) +
+      shadow(l, 'f', path) +
+      (l.hat ? hats[l.hat](l.hatColor ?? '#3c4a44') : '') +
+      (l.ring ? both((s) => dot(X(s, head[0] + 2), 58, 2.4, l.ring!, LINE)) : '')
+    )
   );
 }
 
-const done = new Map<Look, string>();
-const source = (l: Look) => {
-  let s = done.get(l);
-  if (!s) done.set(l, (s = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 112">${art(l)}</svg>`)}`));
-  return s;
-};
+const SITTING: Pose = { mouth: 0, head: 0 };
+const done = new Map<Look, Map<string, HTMLImageElement>>();
+
+/** A picture of this moment. All of them are kept, so a face can change many times a second without going out. */
+function shot(l: Look, pose: Pose): HTMLImageElement {
+  let all = done.get(l);
+  if (!all) done.set(l, (all = new Map()));
+  const key = `${pose.mouth}${pose.head}${pose.blink ? 'b' : ''}`;
+  let img = all.get(key);
+  if (!img) {
+    img = new Image();
+    img.src = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 112">${art(l, pose)}</svg>`)}`;
+    all.set(key, img);
+  }
+  return img;
+}
 
 /** The name stands beside it. */
-export const face = (l: Look) => h('img', { class: 'face', alt: '', width: 96, height: 112, src: source(l) });
+export const face = (l: Look, className = 'face') => h('img', { class: className, alt: '', width: 96, height: 112, src: shot(l, SITTING).src });
+
+/** Gets every picture ready that is needed for talking. */
+export function rehearse(l: Look) {
+  for (let head = 0; head < HEADS_HELD; head++) for (const mouth of l.mask ? ([0] as const) : ([0, 1, 2] as const)) shot(l, { mouth, head });
+  if (!l.mask) for (let head = 0; head < HEADS_HELD; head++) shot(l, { mouth: 0, head, blink: true });
+}
+
+/** Changes the picture, once the new one can be shown. */
+export function pull(img: HTMLImageElement, l: Look, pose: Pose = SITTING) {
+  const next = shot(l, l.mask ? { mouth: 0, head: pose.head } : pose.blink ? { ...pose, mouth: 0 } : pose);
+  if (next.complete && img.src !== next.src) img.src = next.src;
+}
