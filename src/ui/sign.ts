@@ -93,7 +93,9 @@ export class SignDialog {
     if (state === 'in' && (this.page === 'me' || outside)) this.page = 'me';
     else if (state === 'in' || outside) return;
     else this.page = 'login';
+    const ticking = document.activeElement?.matches('.me-page input');
     this.render();
+    if (ticking) this.dialog.el.querySelector<HTMLElement>('.me-page input')?.focus({ preventScroll: true });
   }
 
   private render() {
@@ -339,6 +341,16 @@ export class SignDialog {
     };
     const row = (label: string, value: string, ...keys: (HTMLElement | null)[]) => h('div', {}, h('dt', {}, label), h('dd', {}, h('span', {}, value), ...keys));
     const to = (page: Page, label: string) => h('button', { type: 'button', class: 'mini', onclick: () => this.show(page) }, label);
+    const tick = h('input', { type: 'checkbox', checked: me.listed });
+    tick.addEventListener('change', async () => {
+      error.textContent = '';
+      try {
+        await account.setListed(tick.checked);
+      } catch {
+        tick.checked = me.listed;
+        error.textContent = t(S.errOffline);
+      }
+    });
     const since = new Date(me.since).toLocaleDateString(getLang() === 'ru' ? 'ru-RU' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
     return h(
       'div',
@@ -375,6 +387,7 @@ export class SignDialog {
                   : null,
             )
           : null,
+        h('div', {}, h('dt', {}, t(S.listed)), h('dd', {}, h('label', {}, tick, t(S.listMe)))),
         row(t(S.devices), String(me.sessions), me.sessions > 1 ? act('mini', t(S.closeOthers), () => account.closeOthers(), 'errOffline') : null),
         row(t(S.since), since),
       ),

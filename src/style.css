@@ -1,18 +1,36 @@
 :root {
-  /* Road signs: blue plates with a white line, on grey enamel. Orange is the car and its route, nothing else. */
-  --page: #d5dbdf;
-  --plate: #fcfdfd;
-  --tile: #e1e6e9;
-  --ink: #1b2226;
+  /* Road signs: blue plates with a white line. Orange is the car and its route, nothing else.
+     At night they hang over dark asphalt. */
+  --page: #171a1c;
+  --plate: #24292c;
+  --tile: #30373b;
+  --ink: #e6eaec;
   --text: var(--ink);
-  --dim: #4a565e;
-  --line: #98a3aa;
-  --sign: #0b4da2;
-  --sign-high: #1260c4;
-  --focus: #0b4da2;
-  --desk: #1e2429;
-  --desk-low: #c0c8cd;
-  --desk-high: #f2f5f6;
+  --dim: #a9b3b9;
+  --line: #59646b;
+  --hair: #3b4348;
+  --edge: #717d84;
+  --sign: #1a58ad;
+  --sign-high: #2a6cc6;
+  --link: #8fc1ff;
+  --focus: #ffc531;
+  --desk: #171b1e;
+  --desk-low: #3a4247;
+  --desk-high: #2b3135;
+  --input: #191d20;
+  --chip: #353d42;
+  --hover: #333b40;
+  --pick: #203a5c;
+  --off: #4d575d;
+  --frame: #3a4248;
+  --lit: #22b267;
+  --ok: #57d394;
+  --ok-tint: #1c4730;
+  --bad: #ff9788;
+  --bad-tint: #4a2b28;
+  --paper: #1e2326;
+  --stripe: #282e32;
+  --hole: #121517;
   --orange: #f5760f;
   --green: #22c56f;
   --red: #e2402f;
@@ -20,6 +38,40 @@
   --narrow: 'PT Sans Narrow', 'Arial Narrow', sans-serif;
   --sans: 'PT Sans', 'Segoe UI', sans-serif;
   --mono: 'PT Mono', 'DejaVu Sans Mono', monospace;
+  color-scheme: dark;
+}
+
+/* By day: grey enamel */
+:root[data-theme='light'] {
+  --page: #d5dbdf;
+  --plate: #fcfdfd;
+  --tile: #e1e6e9;
+  --ink: #1b2226;
+  --dim: #4a565e;
+  --line: #98a3aa;
+  --hair: #bdc5ca;
+  --edge: #889298;
+  --sign: #0b4da2;
+  --sign-high: #1260c4;
+  --link: #0b4da2;
+  --focus: #0b4da2;
+  --desk: #1e2429;
+  --desk-low: #c0c8cd;
+  --desk-high: #f2f5f6;
+  --input: #f5f9fb;
+  --chip: #cfd6da;
+  --hover: #dae0e4;
+  --pick: #d3e2f4;
+  --off: #b3bbc0;
+  --frame: #59656d;
+  --lit: #19a65b;
+  --ok: #12774a;
+  --ok-tint: #c4eed5;
+  --bad: #b3261e;
+  --bad-tint: #fbe6e2;
+  --paper: #fbfdfe;
+  --stripe: #e6ecf0;
+  --hole: #c9cfd4;
   color-scheme: light;
 }
 
@@ -86,6 +138,14 @@ button:disabled {
 
 /* Name plate and mission keys */
 
+[data-theme='light'] header {
+  --tile: #e1e6e9;
+  --plate: #fcfdfd;
+  --ink: #1b2226;
+  --key-high: #fff;
+  --off: #5c6267;
+}
+
 header {
   display: flex;
   align-items: center;
@@ -98,6 +158,12 @@ header {
   --dim: #d3e0f0;
   --text: #fff;
   --focus: #ffc531;
+  /* The keys on the plate */
+  --tile: #0d3c7c;
+  --plate: var(--tile);
+  --ink: #fff;
+  --key-high: #0a3168;
+  --off: #7f9cc4;
   padding: 12px 20px;
 }
 
@@ -145,7 +211,7 @@ nav {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #5c6267;
+  background: var(--off);
 }
 
 .lamps i.on {
@@ -202,7 +268,7 @@ nav {
 }
 
 .town:hover {
-  background: #fff;
+  background: var(--key-high);
 }
 
 .me {
@@ -243,11 +309,13 @@ nav {
 }
 
 .pick:hover {
-  background: #fff;
+  background: var(--key-high);
 }
 
 .pick[aria-current] {
   background: #ffc531;
+  color: #1b2226;
+  --off: #5c6267;
 }
 
 .lang {
@@ -266,6 +334,31 @@ nav {
 .lang button[aria-pressed='true'] {
   color: var(--text);
   box-shadow: inset 0 -2px 0 #fff;
+}
+
+/* A disc, half of it lit: the other theme */
+.theme {
+  flex: none;
+  width: 36px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.theme::before {
+  content: '';
+  display: block;
+  width: 20px;
+  height: 20px;
+  margin: 0 auto;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  background: linear-gradient(90deg, currentColor 50%, #0000 50%);
+}
+
+.theme:hover::before {
+  rotate: 180deg;
 }
 
 /* Board on the left, desk on the right */
@@ -294,7 +387,7 @@ main {
   max-width: var(--fit);
   padding: 4px;
   border-radius: 4px;
-  background: #59656d;
+  background: var(--frame);
 }
 
 .scroll {
@@ -359,7 +452,7 @@ main {
 }
 
 .verdict.good {
-  border-color: #12874a;
+  border-color: var(--ok);
 }
 
 .verdict > div {
@@ -404,7 +497,7 @@ main {
   align-items: center;
   gap: 7px;
   margin: 0 !important;
-  color: #5d6368;
+  color: var(--dim);
 }
 
 .lamp-list li.on {
@@ -414,12 +507,12 @@ main {
 .lamp-list i {
   width: 13px;
   height: 13px;
-  border: 2px solid #7e8489;
+  border: 2px solid var(--edge);
   border-radius: 50%;
 }
 
 .lamp-list .on i {
-  border-color: #0b7a43;
+  border-color: var(--ok);
   background: #1fc26d;
 }
 
@@ -525,21 +618,21 @@ main {
 /* Names of places in a text light up on the map */
 
 .ref {
-  border-bottom: 2px dotted #0b4da2;
+  border-bottom: 2px dotted var(--link);
   cursor: help;
 }
 
 .ref:hover {
-  background: #d3e2f4;
+  background: var(--pick);
 }
 
 .memo {
   margin: 0 0 14px;
   padding: 10px 14px 12px;
-  background: #eef3f8;
+  background: var(--input);
   font-size: 15px;
   line-height: 1.4;
-  border: 1px solid #b9c6d3;
+  border: 1px solid var(--hair);
 }
 
 .memo p {
@@ -690,7 +783,6 @@ main {
   background: var(--desk-high);
   box-shadow: inset 0 0 0 1px var(--line);
   text-align: left;
-  --line: #98a3aa;
 }
 
 .gear b {
@@ -727,22 +819,22 @@ main {
 }
 
 .gear button:hover {
-  background: #38444a;
+  background: var(--hover);
 }
 
 .gear .shut b {
-  background: #5b6166;
+  background: #8b9297;
   color: #1e2124;
 }
 
 .gear [aria-pressed='true'] {
-  background: var(--plate);
-  color: var(--ink);
+  background: var(--ink);
+  color: var(--plate);
   box-shadow: none;
 }
 
 .gear [aria-pressed='true'] small {
-  color: #575d62;
+  color: inherit;
 }
 
 .controls {
@@ -765,7 +857,7 @@ main {
 }
 
 .launch:hover:enabled {
-  --sign: #1260c4;
+  --sign: var(--sign-high);
 }
 
 .launch:disabled {
@@ -781,7 +873,7 @@ main {
 
 .status.hot {
   font-weight: 700;
-  color: #b3261e;
+  color: var(--bad);
 }
 
 .attention {
@@ -826,8 +918,8 @@ main {
 }
 
 .pace[aria-pressed='true'] {
-  background: var(--plate);
-  color: var(--ink);
+  background: var(--ink);
+  color: var(--plate);
 }
 
 /* The bar between board and desk */
@@ -873,7 +965,7 @@ main {
   border-radius: 4px 4px 0 0;
   color: var(--dim);
   font: 700 19px/1 var(--narrow);
-  background: #bcc5cb;
+  background: var(--chip);
 }
 
 .tabs button:hover {
@@ -892,7 +984,6 @@ main {
   border-radius: 0 0 4px 4px;
   background: var(--plate);
   color: var(--ink);
-  color-scheme: light;
   scrollbar-width: thin;
 }
 
@@ -935,8 +1026,8 @@ h3 {
   display: flex;
   align-items: center;
   margin: 0;
-  background: #fff;
-  color: #1e2124;
+  background: var(--tile);
+  color: var(--ink);
   font: 700 15px/28px var(--narrow);
   letter-spacing: 0.02em;
   padding-right: 10px;
@@ -968,12 +1059,12 @@ h3 {
 .road {
   margin-top: 12px;
   padding: 12px 14px 14px;
-  border: 1px solid #98a3aa;
+  border: 1px solid var(--edge);
   background: none;
 }
 
 .road.done {
-  border-color: #12874a;
+  border-color: var(--ok);
 }
 
 .road h4 {
@@ -1033,19 +1124,19 @@ code,
   padding: 2px 5px;
   border: 0;
   border-radius: 3px;
-  background: #d0d6db;
+  background: var(--chip);
   text-align: left;
 }
 
 .code:hover {
-  background: #d3e2f4;
+  background: var(--pick);
 }
 
 /* To be copied, not run: an outline and two sheets instead of a filled key. */
 .copy {
   display: inline;
   padding: 2px 5px;
-  border: 1px dashed #7c8287;
+  border: 1px dashed var(--edge);
   border-radius: 3px;
   background: none;
   font: 400 14px/1.6 var(--mono);
@@ -1056,22 +1147,22 @@ code,
 .copy::after {
   content: '⧉';
   margin-left: 5px;
-  color: #585e63;
+  color: var(--dim);
 }
 
 .copy:hover {
   border-style: solid;
-  background: #fff;
+  background: var(--input);
 }
 
 .copy.copied {
-  border: 1px solid #0b7a43;
-  background: #c9f0d8;
+  border: 1px solid var(--ok);
+  background: var(--ok-tint);
 }
 
 .copy.copied::after {
   content: '✓';
-  color: #0b7a43;
+  color: var(--ok);
 }
 
 .hints .known {
@@ -1091,11 +1182,11 @@ code,
 .steps i {
   width: 26px;
   height: 6px;
-  background: #b2b8bd;
+  background: var(--off);
 }
 
 .steps .on {
-  background: #19a65b;
+  background: var(--lit);
 }
 
 .steps .now {
@@ -1115,7 +1206,7 @@ code,
 }
 
 .key:hover {
-  --sign: #1260c4;
+  --sign: var(--sign-high);
 }
 
 .verdict .key {
@@ -1424,8 +1515,8 @@ pre {
 
 .request .mini,
 .sign .mini {
-  color: #4f555a;
-  text-decoration-color: #0003;
+  color: var(--dim);
+  text-decoration-color: var(--edge);
 }
 
 .request .mini:hover,
@@ -1440,29 +1531,29 @@ pre {
 .address {
   display: flex;
   align-items: stretch;
-  border: 1px solid #8f959a;
+  border: 1px solid var(--edge);
   border-radius: 4px;
-  background: #f2f8fd;
+  background: var(--input);
 }
 
 .address:focus-within {
-  border-color: #0b4da2;
-  box-shadow: 0 0 0 1px #0b4da2;
+  border-color: var(--link);
+  box-shadow: 0 0 0 1px var(--link);
 }
 
 .address select {
   flex: none;
   padding: 0 4px 0 10px;
   border: 0;
-  border-right: 1px solid #c2c8cd;
+  border-right: 1px solid var(--hair);
   border-radius: 3px 0 0 3px;
   background: none;
   font: 700 17px/1 var(--narrow);
-  color: #1d6b45;
+  color: var(--ok);
 }
 
 .address select:not([data-method='GET']) {
-  color: #0b4da2;
+  color: var(--link);
 }
 
 .address .field {
@@ -1486,7 +1577,7 @@ pre {
 }
 
 .address .key:hover {
-  --sign: #1260c4;
+  --sign: var(--sign-high);
 }
 
 .also {
@@ -1500,14 +1591,14 @@ pre {
   flex-wrap: wrap;
   gap: 0 18px;
   padding: 0 20px;
-  border-bottom: 1px solid #b8bec3;
+  border-bottom: 1px solid var(--hair);
 }
 
 .parts button {
   padding: 7px 0 6px;
   border: 0;
   background: none;
-  color: #575d62;
+  color: var(--dim);
   font: 700 17px/1 var(--narrow);
 }
 
@@ -1522,7 +1613,7 @@ pre {
 
 .parts i {
   margin-left: 5px;
-  color: #0b4da2;
+  color: var(--link);
   font-style: normal;
 }
 
@@ -1550,7 +1641,7 @@ pre {
   width: 17px;
   height: 17px;
   margin: 9px 0 0;
-  accent-color: #0b4da2;
+  accent-color: var(--link);
 }
 
 .row > code {
@@ -1561,9 +1652,9 @@ pre {
 .row .field,
 .body-box {
   width: 100%;
-  border: 1px solid #a9afb4;
+  border: 1px solid var(--edge);
   border-radius: 3px;
-  background: #f2f8fd;
+  background: var(--input);
   font: 400 14px/1.6 var(--mono);
 }
 
@@ -1575,7 +1666,7 @@ pre {
 
 .row .field:focus-within,
 .body-box:focus-within {
-  outline: 2px solid #0b4da2;
+  outline: 2px solid var(--link);
   outline-offset: -1px;
 }
 
@@ -1584,7 +1675,7 @@ pre {
 }
 
 .request ::placeholder {
-  color: #6c7277;
+  color: var(--dim);
 }
 
 .drop {
@@ -1593,18 +1684,18 @@ pre {
   padding: 0;
   border: 0;
   background: none;
-  color: #575d62;
+  color: var(--dim);
   font-size: 22px;
   line-height: 1;
 }
 
 .drop:hover {
-  color: #b3261e;
+  color: var(--bad);
 }
 
 .aside {
   margin: 8px 0 0;
-  color: #4f555a;
+  color: var(--dim);
   font-size: 15px;
   line-height: 1.4;
 }
@@ -1615,11 +1706,11 @@ pre {
 }
 
 .fine {
-  color: #14703f;
+  color: var(--ok);
 }
 
 .broken {
-  color: #b3261e;
+  color: var(--bad);
 }
 
 .past {
@@ -1632,7 +1723,7 @@ pre {
   width: 100%;
   padding: 6px 8px;
   border: 0;
-  border-bottom: 1px solid #cad0d5;
+  border-bottom: 1px solid var(--hair);
   background: none;
   text-align: left;
   font: 400 13px/1.5 var(--mono);
@@ -1640,7 +1731,7 @@ pre {
 }
 
 .past button:hover {
-  background: #d7dde2;
+  background: var(--hover);
 }
 
 .past .verb {
@@ -1649,7 +1740,7 @@ pre {
 
 .past small {
   display: block;
-  color: #4f555a;
+  color: var(--dim);
   font-size: 11.5px;
 }
 
@@ -1769,8 +1860,7 @@ dialog {
   border-radius: 6px;
   background: var(--plate);
   color: var(--ink);
-  color-scheme: light;
-  box-shadow: 0 8px 30px #0006;
+  box-shadow: 0 0 0 1px var(--hair), 0 8px 30px #0006;
 }
 
 dialog[open] {
@@ -1813,7 +1903,7 @@ dialog::backdrop {
 }
 
 .close:hover {
-  color: #0b4da2;
+  color: var(--link);
 }
 
 .rank {
@@ -1838,20 +1928,20 @@ progress {
   min-width: 140px;
   height: 12px;
   border: 0;
-  background: #c1c7cc;
+  background: var(--off);
   appearance: none;
 }
 
 progress::-webkit-progress-bar {
-  background: #c1c7cc;
+  background: var(--off);
 }
 
 progress::-webkit-progress-value {
-  background: #19a65b;
+  background: var(--lit);
 }
 
 progress::-moz-progress-bar {
-  background: #19a65b;
+  background: var(--lit);
 }
 
 .cities {
@@ -1892,7 +1982,7 @@ progress::-moz-progress-bar {
 }
 
 .stop:hover {
-  background: #dce2e7;
+  background: var(--hover);
 }
 
 .stop[aria-pressed='true'] {
@@ -1936,7 +2026,7 @@ progress::-moz-progress-bar {
 
 .city .gate {
   padding: 8px 10px;
-  background: #d3e2f4;
+  background: var(--pick);
   font-weight: 600;
 }
 
@@ -1960,22 +2050,22 @@ progress::-moz-progress-bar {
   min-height: 44px;
   padding: 6px 8px;
   border: 0;
-  border-top: 1px solid #c1c7cc;
+  border-top: 1px solid var(--hair);
   background: none;
   text-align: left;
   line-height: 1.25;
 }
 
 .city li button:hover:enabled {
-  background: #d7dde2;
+  background: var(--hover);
 }
 
 .city li button[aria-current] {
-  background: #d3e2f4;
+  background: var(--pick);
 }
 
 .city li button:disabled {
-  color: #686e73;
+  color: var(--dim);
 }
 
 .city li b {
@@ -1984,18 +2074,18 @@ progress::-moz-progress-bar {
 
 .city li small {
   display: block;
-  color: #4f555a;
+  color: var(--dim);
   font-size: 14px;
 }
 
 .city .lamps i {
   width: 11px;
   height: 11px;
-  background: #a9afb4;
+  background: var(--off);
 }
 
 .city .lamps i.on {
-  background: #19a65b;
+  background: var(--lit);
   box-shadow: none;
 }
 
@@ -2021,7 +2111,7 @@ progress::-moz-progress-bar {
   margin-bottom: 18px;
   padding: 4px;
   border-radius: 4px;
-  background: #cad0d5;
+  background: var(--chip);
 }
 
 .choice button {
@@ -2029,7 +2119,7 @@ progress::-moz-progress-bar {
   border: 0;
   border-radius: 3px;
   background: none;
-  color: #484e53;
+  color: var(--dim);
   font: 700 18px/1.1 var(--narrow);
 }
 
@@ -2038,7 +2128,7 @@ progress::-moz-progress-bar {
 }
 
 .choice button[aria-pressed='true'] {
-  background: #f2f8fd;
+  background: var(--input);
   color: var(--ink);
 }
 
@@ -2054,13 +2144,13 @@ progress::-moz-progress-bar {
 
 .sign .box {
   display: flex;
-  border: 2px solid #8f959a;
+  border: 2px solid var(--edge);
   border-radius: 4px;
-  background: #f5fbff;
+  background: var(--input);
 }
 
 .sign .box:focus-within {
-  border-color: #0b4da2;
+  border-color: var(--link);
 }
 
 .sign .box input {
@@ -2076,7 +2166,7 @@ progress::-moz-progress-bar {
   padding: 0 12px;
   border: 0;
   background: none;
-  color: #0b4da2;
+  color: var(--link);
   font-size: 15px;
 }
 
@@ -2087,7 +2177,7 @@ progress::-moz-progress-bar {
 .sign small {
   display: block;
   margin-top: 5px;
-  color: #4f555a;
+  color: var(--dim);
   font-size: 14px;
   line-height: 1.35;
 }
@@ -2097,12 +2187,12 @@ progress::-moz-progress-bar {
 }
 
 .bad .box {
-  border-color: #b3261e;
-  background: #fff3f0;
+  border-color: var(--bad);
+  background: var(--bad-tint);
 }
 
 .entry-field.bad small {
-  color: #a3241c;
+  color: var(--bad);
   font-weight: 600;
 }
 
@@ -2125,7 +2215,7 @@ progress::-moz-progress-bar {
   gap: 5px;
   min-height: 18px;
   margin-top: 6px;
-  color: #4f555a;
+  color: var(--dim);
   font-size: 14px;
   line-height: 1;
 }
@@ -2133,7 +2223,7 @@ progress::-moz-progress-bar {
 .strength i {
   width: 34px;
   height: 6px;
-  background: #b8bec3;
+  background: var(--off);
 }
 
 .strength span {
@@ -2146,7 +2236,7 @@ progress::-moz-progress-bar {
 
 .strength[data-level='2'] i:nth-of-type(-n + 2),
 .strength[data-level='3'] i {
-  background: #19a65b;
+  background: var(--lit);
 }
 
 .github {
@@ -2188,7 +2278,7 @@ progress::-moz-progress-bar {
   align-items: center;
   gap: 12px;
   margin: 14px 0;
-  color: #4f555a;
+  color: var(--dim);
   font-size: 15px;
 }
 
@@ -2197,7 +2287,7 @@ progress::-moz-progress-bar {
   content: '';
   flex: 1;
   height: 1px;
-  background: #a8aeb3;
+  background: var(--hair);
 }
 
 .sign .key {
@@ -2215,7 +2305,7 @@ progress::-moz-progress-bar {
 }
 
 .sign .error {
-  color: #a3241c;
+  color: var(--bad);
   font-weight: 600;
 }
 
@@ -2225,11 +2315,11 @@ progress::-moz-progress-bar {
 
 .sign .notice {
   padding: 10px 14px;
-  background: #d3e2f4;
+  background: var(--pick);
 }
 
 .sign .notice.good {
-  background: #bdebd0;
+  background: var(--ok-tint);
 }
 
 .sign .plain {
@@ -2238,7 +2328,7 @@ progress::-moz-progress-bar {
   padding: 4px 0;
   border: 0;
   background: none;
-  color: #0b4da2;
+  color: var(--link);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -2275,7 +2365,7 @@ progress::-moz-progress-bar {
   height: 10px;
   margin-right: 8px;
   border-radius: 50%;
-  background: #19a65b;
+  background: var(--lit);
 }
 
 .sync.saving::before {
@@ -2346,11 +2436,11 @@ progress::-moz-progress-bar {
   grid-template-columns: 180px minmax(0, 1fr);
   gap: 10px;
   padding: 8px 0;
-  border-bottom: 1px solid #c1c7cc;
+  border-bottom: 1px solid var(--hair);
 }
 
 .sign dt {
-  color: #4f555a;
+  color: var(--dim);
 }
 
 .sign dd {
@@ -2366,13 +2456,28 @@ progress::-moz-progress-bar {
   font-weight: 600;
 }
 
+.sign dd label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+}
+
+.sign dd input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--ok);
+}
+
 .sign dd .mini {
   flex: none;
 }
 
 .sign .fine-print {
   margin: 14px 0 0;
-  color: #4f555a;
+  color: var(--dim);
   font-size: 14px;
   line-height: 1.4;
 }
@@ -2392,7 +2497,7 @@ progress::-moz-progress-bar {
 
 .chain a,
 .cwe a {
-  color: #0b4da2;
+  color: var(--link);
 }
 
 .quiz {
@@ -2403,7 +2508,7 @@ progress::-moz-progress-bar {
 }
 
 .quiz.done {
-  border-color: #12874a;
+  border-color: var(--ok);
 }
 
 .quiz-tag {
@@ -2412,7 +2517,7 @@ progress::-moz-progress-bar {
   padding: 6px 14px 5px;
   font: 700 19px/1.1 var(--narrow);
   background: var(--ink);
-  color: #fff;
+  color: var(--plate);
 }
 
 .quiz.done .quiz-tag {
@@ -2673,13 +2778,14 @@ progress::-moz-progress-bar {
     display: none;
   }
 
-  /* The languages go beside the name, the keys below. */
+  /* The languages and the theme go beside the name, the keys below. */
   .name {
     order: -2;
-    flex: 1 1 calc(100% - 130px);
+    flex: 1 1 calc(100% - 170px);
   }
 
-  .lang {
+  .lang,
+  .theme {
     order: -1;
   }
 
@@ -2823,24 +2929,24 @@ progress::-moz-progress-bar {
   flex: 1;
   padding: 9px 10px 8px;
   border: 0;
-  border-bottom: 4px solid #b8bec3;
-  background: #d1d7dc;
+  border-bottom: 4px solid var(--hair);
+  background: var(--chip);
   font: 700 16px/1 var(--narrow);
   white-space: nowrap;
 }
 
 .streams button:hover {
-  background: #dae0e5;
+  background: var(--hover);
 }
 
 .streams [aria-pressed='true'] {
   border-color: var(--ink);
-  background: #fff;
+  background: var(--plate);
 }
 
 .streams small {
   margin-left: 7px;
-  color: #5d6368;
+  color: var(--dim);
   font: 500 13px/1 var(--sans);
 }
 
@@ -2867,14 +2973,14 @@ progress::-moz-progress-bar {
 .sieve input {
   width: 100%;
   padding: 9px 84px 9px 11px;
-  border: 1px solid #888e93;
+  border: 1px solid var(--edge);
   border-radius: 3px;
-  background: #fff;
+  background: var(--input);
   font: 400 14px/1.5 var(--mono);
 }
 
 .sieve input::placeholder {
-  color: #696f74;
+  color: var(--dim);
   opacity: 1;
 }
 
@@ -2884,12 +2990,12 @@ progress::-moz-progress-bar {
   top: 50%;
   translate: 0 -50%;
   padding: 6px;
-  color: #4e5459;
+  color: var(--dim);
   text-decoration-color: currentColor;
 }
 
 .sieve .mini:hover {
-  color: #000;
+  color: var(--ink);
 }
 
 .tally {
@@ -2902,7 +3008,7 @@ progress::-moz-progress-bar {
 .chip {
   display: inline-flex;
   border-radius: 3px;
-  background: #d0d6db;
+  background: var(--chip);
   overflow: hidden;
 }
 
@@ -2914,7 +3020,7 @@ progress::-moz-progress-bar {
 }
 
 .chip button:hover {
-  background: #d3e2f4;
+  background: var(--pick);
 }
 
 .chip button:focus-visible {
@@ -2923,23 +3029,28 @@ progress::-moz-progress-bar {
 
 .chip small {
   margin-left: 6px;
-  color: #585e63;
+  color: var(--dim);
   font: inherit;
 }
 
 .chip .minus {
   width: 24px;
   padding: 0;
-  border-left: 1px solid #b7bdc2;
+  border-left: 1px solid var(--hair);
 }
 
 .chip [aria-pressed='true'] {
   background: #ffe48a;
+  color: #1b2226;
+}
+
+.chip [aria-pressed='true'] small {
+  color: inherit;
 }
 
 .chip.gone {
   background: none;
-  box-shadow: inset 0 0 0 1px #9ba1a6;
+  box-shadow: inset 0 0 0 1px var(--edge);
 }
 
 .chip.gone button {
@@ -2948,7 +3059,7 @@ progress::-moz-progress-bar {
 
 .count {
   margin: 8px 0 0;
-  color: #4e5459;
+  color: var(--dim);
   font-size: 14px;
   line-height: 1.2;
 }
@@ -2959,26 +3070,26 @@ progress::-moz-progress-bar {
   background: linear-gradient(#0002, #0000 9px);
 }
 
-/* Holes on both edges, a pale green band on every other line. */
+/* Holes on both edges, a band on every other line. */
 .paper {
-  --hole: radial-gradient(circle at 50% 50%, #c9cfd4 3.5px, #0000 4px);
+  --punched: radial-gradient(circle at 50% 50%, var(--hole) 3.5px, #0000 4px);
   position: relative;
   margin: 0;
   padding: 6px 20px 14px;
   list-style: none;
   background:
-    var(--hole) 0 3px / 20px 20px repeat-y,
-    var(--hole) 100% 3px / 20px 20px repeat-y,
-    #f8feff;
+    var(--punched) 0 3px / 20px 20px repeat-y,
+    var(--punched) 100% 3px / 20px 20px repeat-y,
+    var(--paper);
   box-shadow: 0 2px 6px #0003;
 }
 
 .paper li {
-  border-inline: 1px dashed #d0d6db;
+  border-inline: 1px dashed var(--hair);
 }
 
 .paper li:nth-child(even) {
-  background: #e6ecf1;
+  background: var(--stripe);
 }
 
 .row {
@@ -2995,7 +3106,7 @@ progress::-moz-progress-bar {
 }
 
 .row:hover {
-  background: #dfeaf7;
+  background: var(--pick);
 }
 
 .row:focus-visible {
@@ -3004,7 +3115,7 @@ progress::-moz-progress-bar {
 
 .row time {
   flex: none;
-  color: #6b7176;
+  color: var(--dim);
 }
 
 .row .line {
@@ -3025,11 +3136,11 @@ progress::-moz-progress-bar {
 }
 
 .row .piece {
-  color: #1d5f86;
+  color: var(--link);
 }
 
 .row .bad {
-  color: #b3261a;
+  color: var(--bad);
   font-weight: 600;
 }
 
@@ -3039,11 +3150,11 @@ progress::-moz-progress-bar {
 
 mark {
   background: #ffe066;
-  color: inherit;
+  color: #1b2226;
 }
 
 .paper .hit {
-  background: #bfe9cd;
+  background: var(--ok-tint);
 }
 
 .paper .hit .row {
@@ -3064,8 +3175,8 @@ mark {
 
 .paper .open {
   position: relative;
-  background: #fff;
-  outline: 2px solid var(--sign);
+  background: var(--paper);
+  outline: 2px solid var(--link);
 }
 
 .unfolded {
@@ -3074,7 +3185,7 @@ mark {
 
 .unfolded pre {
   padding: 8px 10px;
-  background: #e8eef3;
+  background: var(--stripe);
   font-size: 11.5px;
 }
 
@@ -3095,12 +3206,12 @@ mark {
   font-size: 16px;
   line-height: 1.4;
   padding: 8px 11px;
-  background: #fbe3df;
+  background: var(--bad-tint);
 }
 
 .nothing {
   padding: 18px 12px;
-  color: #4e5459;
+  color: var(--dim);
 }
 
 /* The patch: a listing with places to change */
@@ -3209,7 +3320,7 @@ mark {
   justify-content: space-between;
   gap: 16px;
   padding: 7px 0;
-  border-top: 1px solid #b8bec3;
+  border-top: 1px solid var(--hair);
   line-height: 1.35;
 }
 
@@ -3219,7 +3330,7 @@ mark {
 
 .night small {
   display: block;
-  color: #8f2418;
+  color: var(--bad);
   font-size: 15px;
 }
 
@@ -3245,9 +3356,9 @@ mark {
   padding: 12px 6px 0;
   border: 0;
   border-radius: 4px;
-  color: var(--ink);
+  color: #1b2226;
   font: 700 24px/1.1 var(--narrow);
-  background: linear-gradient(#d9382a 11px, #fff 11px);
+  background: linear-gradient(#d9382a 11px, #eef1f2 11px);
 }
 
 .leaf:hover {
@@ -3255,7 +3366,7 @@ mark {
 }
 
 .leaf.done {
-  background: linear-gradient(#22a862 11px, #fff 11px);
+  background: linear-gradient(#22a862 11px, #eef1f2 11px);
 }
 
 .cities.wide {
@@ -3345,7 +3456,7 @@ mark {
   align-items: baseline;
   gap: 8px;
   padding: 6px 8px;
-  border-bottom: 1px solid #c1c7cc;
+  border-bottom: 1px solid var(--hair);
   break-inside: avoid;
 }
 
@@ -3372,7 +3483,7 @@ mark {
 }
 
 .rows .me-row {
-  background: #d3e2f4;
+  background: var(--pick);
   font-weight: 600;
 }
 
@@ -3390,29 +3501,13 @@ mark {
   margin: 0;
 }
 
-.table-foot label {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  min-height: 32px;
-  cursor: pointer;
-}
-
-.table-foot input {
-  flex: none;
-  width: 20px;
-  height: 20px;
-  margin: 0;
-  accent-color: #0e7a44;
-}
-
 .timer {
   margin: 0 0 14px;
   color: var(--ink);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   padding: 0 0 8px;
-  border-bottom: 1px solid #b6bfc5;
+  border-bottom: 1px solid var(--hair);
 }
 
 .verdict .place {
@@ -3512,7 +3607,7 @@ dialog.rating {
 
 .rating .rows small,
 .rating-page .rows small {
-  color: #515c64;
+  color: var(--dim);
   font-size: 15px;
 }
 
@@ -3587,5 +3682,21 @@ dialog.rating {
     order: 1;
     flex: 1 1 100%;
     padding-left: 38px;
+  }
+}
+
+/* The smallest phones: the sign-in key stays in the row of the others. */
+@media (max-width: 370px) {
+  header {
+    column-gap: 5px;
+  }
+
+  .town {
+    padding-inline: 7px;
+    gap: 5px;
+  }
+
+  .me {
+    padding-inline: 7px;
   }
 }

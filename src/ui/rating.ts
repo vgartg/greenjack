@@ -73,7 +73,7 @@ export class RatingView {
       h('div', { class: 'top' }, h('h2', { tabindex: '-1' }, t(S.ratingFull)), back),
       h('p', { class: 'note' }, fill(t(S.ratingHow), { all: missions.length * 3 })),
       this.list(20),
-      h('div', { class: 'table-foot' }, rating && this.own(rating), !!rating?.me && this.consent(rating.me.listed)),
+      h('div', { class: 'table-foot' }, rating && this.own(rating)),
     );
     if (held) this.page.querySelector<HTMLElement>(held.toLowerCase())?.focus({ preventScroll: true });
   }
@@ -123,10 +123,5 @@ export class RatingView {
           ? fill(t(S.ratingIn), { place: me.place, lamps: lampWord(me.lamps) })
           : fill(t(S.ratingOut), { lamps: lampWord(me.lamps), more: lampWord(last!.lamps - me.lamps + 1) }),
     );
-  }
-
-  private consent(listed: boolean): HTMLElement {
-    const box = h('input', { type: 'checkbox', checked: listed, onchange: () => void this.account.setListed(box.checked) });
-    return h('label', {}, box, h('span', {}, t(S.listMe)));
   }
 }

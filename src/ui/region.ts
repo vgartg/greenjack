@@ -80,7 +80,7 @@ export class Region {
   /** Something has changed behind the open sheet: the focus stays where it is. */
   refresh() {
     const at = document.activeElement;
-    const keep = at?.matches('.table input') ? '.table input' : at?.closest('li') ? 'li [aria-current]' : at?.matches('.close') ? '.close' : '.stop[aria-pressed=true]';
+    const keep = at?.closest('li') ? 'li [aria-current]' : at?.matches('.close') ? '.close' : '.stop[aria-pressed=true]';
     if (this.chosen.id === 'daily') this.chosen = daily();
     this.render();
     this.dialog.el.querySelector<HTMLElement>(keep)?.focus({ preventScroll: true });

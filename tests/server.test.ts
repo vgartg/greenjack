@@ -186,7 +186,7 @@ describe.each(stores)('accounts in %s', (_, makeStore) => {
     const name = `${unique}_acc`;
     const [one, two] = [browser(), browser()];
     const first = (await one('POST', '/api/register', { name, password: 'first password' })).data;
-    expect(first.user).toEqual({ name, since: expect.stringMatching(/^20\d\d-.*Z$/), password: true, github: null, sessions: 1 });
+    expect(first.user).toEqual({ name, since: expect.stringMatching(/^20\d\d-.*Z$/), password: true, github: null, sessions: 1, listed: false });
     await two('POST', '/api/login', { name, password: 'first password' });
     expect((await one('GET', '/api/me')).data.user.sessions).toBe(2);
 
@@ -414,7 +414,7 @@ describe.each(stores)('accounts in %s', (_, makeStore) => {
 
       expect((await end({})).data).toEqual({ error: 'start' });
       const started = await a.go('POST', '/api/daily/start', {});
-      expect(started.data.me).toMatchObject({ listed: false, seconds: null, place: null, streak: 0 });
+      expect(started.data.me).toMatchObject({ seconds: null, place: null, streak: 0 });
       await earlier(day, a.id, 100);
       // Opening it again does not turn the clock back.
       expect((await a.go('POST', '/api/daily/start', {})).data.me.running).toBeGreaterThanOrEqual(99);
@@ -439,12 +439,14 @@ describe.each(stores)('accounts in %s', (_, makeStore) => {
       expect(second.me.place).toBeLessThan((await a.go('GET', '/api/daily')).data.me.place);
       const mine = second.top.find((r: { me: boolean }) => r.me);
       expect(mine.name).toBeNull();
-      expect((await b.go('POST', '/api/daily/listed', { on: true })).data.top.find((r: { me: boolean }) => r.me).name).toBe(b.name);
+      expect((await b.go('POST', '/api/listed', { on: true })).data.user.listed).toBe(true);
+      expect((await b.go('GET', '/api/me')).data.user.listed).toBe(true);
+      expect((await b.go('GET', '/api/daily')).data.top.find((r: { me: boolean }) => r.me).name).toBe(b.name);
       const seen = (await browser()('GET', '/api/daily')).data;
       expect(seen.top.some((r: { name: string }) => r.name === b.name)).toBe(true);
       expect(JSON.stringify(seen)).not.toContain(a.name);
       expect(JSON.stringify(seen)).not.toContain('userId');
-      await b.go('POST', '/api/daily/listed', { on: false });
+      await b.go('POST', '/api/listed', { on: false });
       expect(JSON.stringify((await browser()('GET', '/api/daily')).data)).not.toContain(b.name);
 
       // Whoever leaves takes the result along.
@@ -474,7 +476,7 @@ describe.each(stores)('accounts in %s', (_, makeStore) => {
       const save = (p: { go: ReturnType<typeof browser> }, marks: object) => p.go('PUT', '/api/marks', { marks });
       const own = async (p: { go: ReturnType<typeof browser> }) => (await p.go('GET', '/api/rating')).data;
       const [a, b, c] = [await join('r1'), await join('r2'), await join('r3')];
-      expect((await own(a)).me).toEqual({ listed: false, place: null, lamps: 0 });
+      expect((await own(a)).me).toEqual({ place: null, lamps: 0 });
       // Shifts of the day and made-up missions count for nothing.
       await save(c, { [dayId(day)]: mark({ solved: true }), nonsense: mark({ solved: true }) });
       expect((await own(c)).me.lamps).toBe(0);
@@ -495,7 +497,7 @@ describe.each(stores)('accounts in %s', (_, makeStore) => {
       const guest = async () => (await browser()('GET', '/api/rating')).data;
       expect(await guest()).toMatchObject({ me: null });
       expect((await guest()).top[0]).toEqual({ name: null, lamps: count(all), me: false });
-      await b.go('POST', '/api/daily/listed', { on: true });
+      await b.go('POST', '/api/listed', { on: true });
       expect((await guest()).top[0].name).toBe(b.name);
       expect((await own(b)).top[0].me).toBe(true);
 
@@ -515,7 +517,7 @@ describe.each(stores)('accounts in %s', (_, makeStore) => {
 
     test('only for players, and marks of recent days are kept', async () => {
       await restart();
-      for (const path of ['start', 'finish', 'listed']) expect((await browser()('POST', `/api/daily/${path}`, { day, on: true })).status).toBe(401);
+      for (const path of ['daily/start', 'daily/finish', 'listed']) expect((await browser()('POST', `/api/${path}`, { day, on: true })).status).toBe(401);
       const a = await join('d4');
       const marks = { [dayId(day)]: mark({ solved: true }), [dayId(day - 30)]: mark({ solved: true }), [dayId(day + 9)]: mark({ solved: true }) };
       expect(Object.keys((await a.go('PUT', '/api/marks', { marks })).data.marks)).toEqual([dayId(day)]);

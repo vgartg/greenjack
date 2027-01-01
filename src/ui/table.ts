@@ -32,7 +32,7 @@ export function tableView(account: Account, onSignIn: () => void): HTMLElement {
         ? h('p', { class: 'note' }, t(S.moment))
         : rows(table),
     account.state === 'guest' && h('div', { class: 'table-foot' }, h('p', {}, t(S.tableGuest)), h('button', { type: 'button', class: 'key', onclick: onSignIn }, t(S.signIn))),
-    !!table?.me && mine(table.me, account),
+    !!table?.me && table.me.streak > 1 && h('div', { class: 'table-foot' }, h('p', {}, fill(t(S.streak), { n: table.me.streak }))),
   );
 }
 
@@ -47,15 +47,5 @@ function rows(table: Table): HTMLElement {
     { class: 'rows' },
     ...table.top.map((r, i) => line(i + 1, r.me ? `${r.name ?? t(S.nameless)} (${t(S.you)})` : (r.name ?? t(S.nameless)), r.seconds, r.hints, r.me)),
     far ? line(me.place!, t(S.you), me.seconds!, me.hints, true) : null,
-  );
-}
-
-function mine(me: NonNullable<Table['me']>, account: Account): HTMLElement {
-  const box = h('input', { type: 'checkbox', checked: me.listed, onchange: () => void account.setListed(box.checked) });
-  return h(
-    'div',
-    { class: 'table-foot' },
-    me.streak > 1 && h('p', {}, fill(t(S.streak), { n: me.streak })),
-    h('label', {}, box, h('span', {}, t(S.listMe))),
   );
 }

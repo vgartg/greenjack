@@ -24,6 +24,8 @@ export interface Profile {
   password: boolean;
   github: string | null;
   sessions: number;
+  /** Do others see the name in the tables? */
+  listed: boolean;
 }
 
 /** The shift of the day: the fastest players and how this one is doing. */
@@ -32,13 +34,13 @@ export interface Table {
   total: number;
   top: { name: string | null; seconds: number; hints: number; me: boolean }[];
   /** `running`: seconds since the start, null before it and after the end. */
-  me: { listed: boolean; place: number | null; seconds: number | null; hints: number; running: number | null; streak: number } | null;
+  me: { place: number | null; seconds: number | null; hints: number; running: number | null; streak: number } | null;
 }
 
 /** Players with the most lamps. Only those in it and the player at the keyboard are known here. */
 export interface Rating {
   top: { name: string | null; lamps: number; me: boolean }[];
-  me: { listed: boolean; place: number | null; lamps: number } | null;
+  me: { place: number | null; lamps: number } | null;
 }
 
 interface Reply {
@@ -179,8 +181,11 @@ export class Account {
   }
 
   async setListed(on: boolean) {
-    await this.askTable('POST', 'daily/listed', { on }).catch(() => {});
-    if (this.rating) await this.loadRating();
+    const { user } = await api('POST', 'listed', { on });
+    this.learn(user!);
+    // What is loaded still shows the row as it was.
+    if (this.table) this.loadTable();
+    if (this.rating) void this.loadRating();
   }
 
   get name() {

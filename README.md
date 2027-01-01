@@ -6,7 +6,7 @@ Play it: https://greenjack.onrender.com (with accounts) or https://vgartg.github
 
 ![A chase in Zaton](docs/screenshots/board.png)
 
-The cities, their servers and the radio bus are simulated inside the page. `curl` in the game console never touches the network, and the hosts end in `.test`, which does not exist on the internet. The interface is in English and Russian.
+The cities, their servers and the radio bus are simulated inside the page. `curl` in the game console never touches the network, and the hosts end in `.test`, which does not exist on the internet. The interface is in English and Russian, dark by default, with a light theme a click away.
 
 ## How a mission goes
 
@@ -16,7 +16,7 @@ The cities, their servers and the radio bus are simulated inside the page. `curl
 4. Send the car. In most missions it must not stop, in a chase it may stop but must not be caught.
 5. Choose the right fix out of three and read why the other two leave the hole open.
 
-A mission has three lamps: the car has arrived, the hole is closed, no hints were used. The fix lamp is only given for a right answer at the first try. A lost lamp can be earned back by playing the mission again from memory. Lamps give ranks, and enough finished missions open the next city. "Top" in the header shows the five players with the most lamps, and a page with the first twenty; everybody below sees only their own count. Names appear there, as in the table of the day, only if their owner has ticked the box.
+A mission has three lamps: the car has arrived, the hole is closed, no hints were used. The fix lamp is only given for a right answer at the first try. A lost lamp can be earned back by playing the mission again from memory. Lamps give ranks, and enough finished missions open the next city. "Top" in the header shows the five players with the most lamps, and a page with the first twenty; everybody below sees only their own count. Names appear there, as in the table of the day, only if their owner has ticked the box in the account.
 
 Hints follow what you have already done in the console or the request form, so the next one is about the step you are stuck on.
 
@@ -41,7 +41,7 @@ Here the car has already got through at night, and you have the logs: web server
 
 ## Shift of the day
 
-Every day at midnight UTC there is a new route and a new hole, the same for everybody, made from the date. The clock starts when you open the shift and stops when the car arrives, and every hint costs five minutes. Signed-in players get into the table of the day, and a name is shown there only if its owner ticks the box. The last seven days can still be played without the clock.
+Every day at midnight UTC there is a new route and a new hole, the same for everybody, made from the date. The clock starts when you open the shift and stops when the car arrives, and every hint costs five minutes. Signed-in players get into the table of the day, and a name is shown there only if its owner allows it in the account. The last seven days can still be played without the clock.
 
 The server keeps the time itself and replays your requests against its own copy of the mission, so a result without the hack is refused. The number of hints is what the page reports, so that part is a matter of honour.
 

@@ -153,6 +153,7 @@ export function createApp({ store, production, github, files }: Options): Server
     password: !!user.pass,
     github: user.githubName,
     sessions: await store.countSessions(user.id),
+    listed: user.listed,
   });
 
   /** The player proves once more who is at the keyboard. */
@@ -187,14 +188,14 @@ export function createApp({ store, production, github, files }: Options): Server
       day,
       total,
       top: top.map(({ userId, ...row }) => ({ ...row, me: userId === user?.id })),
-      me: user && { listed: user.listed, place, seconds: mine?.seconds ?? null, hints: mine?.hints ?? 0, running: mine && mine.seconds === null ? Math.floor((Date.now() - mine.started.getTime()) / 1000) : null, streak },
+      me: user && { place, seconds: mine?.seconds ?? null, hints: mine?.hints ?? 0, running: mine && mine.seconds === null ? Math.floor((Date.now() - mine.started.getTime()) / 1000) : null, streak },
     };
   }
 
   /** The rating: who has the most lamps. The player's own place is told to nobody else. */
   async function ratingFor(user: User | null) {
     const { top, place, lamps } = await store.rating(RATED, user?.id ?? null);
-    return { top: top.map(({ userId, ...row }) => ({ ...row, me: userId === user?.id })), me: user && { listed: user.listed, place, lamps } };
+    return { top: top.map(({ userId, ...row }) => ({ ...row, me: userId === user?.id })), me: user && { place, lamps } };
   }
 
   /** Whoever looks at a table, or null for a guest. */
@@ -335,11 +336,11 @@ export function createApp({ store, production, github, files }: Options): Server
       }
       return tableFor(user);
     },
-    'POST /api/daily/listed': async (req, res) => {
+    'POST /api/listed': async (req, res) => {
       const user = await need(req, res);
       const listed = (await readJson(req)).on === true;
       await store.setListed(user.id, listed);
-      return tableFor({ ...user, listed });
+      return { user: await profile({ ...user, listed }) };
     },
     'POST /api/github/start': async (req, res) => {
       if (!github) throw new Refuse(404, 'route');

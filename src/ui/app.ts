@@ -32,6 +32,7 @@ import { splitter } from './splitter';
 import { fill, S } from './strings';
 import { Strip } from './strip';
 import { timeOf } from './table';
+import { isLight, paintBar, switchTheme } from './theme';
 import { taskView } from './task';
 
 type Tab = 'task' | 'console' | 'request' | 'fix' | 'logs' | 'patch';
@@ -154,6 +155,7 @@ export class App {
     addEventListener('hashchange', () => this.route());
     this.open(this.unsolved() ?? missions[0]);
     this.route(true);
+    paintBar();
     this.watchRefs(root);
     document.fonts.addEventListener('loadingdone', () => this.board.paintBase());
     requestAnimationFrame((now) => {
@@ -445,6 +447,8 @@ export class App {
       ? ''
       : active!.closest('.lang')
         ? '[aria-pressed=true]'
+        : active!.closest('.theme')
+          ? '.theme'
         : active!.closest('.town')
           ? '.town'
           : active!.closest('.leaf')
@@ -473,6 +477,7 @@ export class App {
           h('button', { type: 'button', 'aria-pressed': String(getLang() === l), onclick: () => this.switchLang(l) }, l.toUpperCase()),
         ),
       ),
+      this.themeKey(),
     );
     if (refocus) this.focusIn(this.head, refocus);
   }
@@ -486,6 +491,11 @@ export class App {
       { type: 'button', class: `leaf${this.progress.solved(m.id) ? ' done' : ''}`, 'aria-label': label, title: label, onclick: () => this.region.show(this.mission, true) },
       String(dayOfMonth(m.day!)),
     );
+  }
+
+  private themeKey() {
+    const label = t(isLight() ? S.toDark : S.toLight);
+    return h('button', { type: 'button', class: 'theme', 'aria-label': label, title: label, onclick: () => (switchTheme(), this.renderHead()) });
   }
 
   private accountKey() {
