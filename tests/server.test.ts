@@ -643,24 +643,26 @@ describe.each(stores)('accounts in %s', (_, makeStore) => {
       await deed(b, { do: 'drive', id: 'cabinet', trace: win(byId('cabinet'), solutions.cabinet, 31) });
       await deed(b, { do: 'answer', id: 'cabinet', i: (RIGHT + 1) % 3 });
       await deed(b, { do: 'answer', id: 'cabinet', i: RIGHT });
-      expect(await lampsNow(b)).toBe(1);
+      // Home and not noticed, but with a hint. The answers about the hole have no lamp.
+      expect(await lampsNow(b)).toBe(2);
 
       const { lines, patch } = caseRows(byId('loud'));
       await deed(b, { do: 'night', id: 'loud', patch });
-      expect(await lampsNow(b)).toBe(1);
+      expect(await lampsNow(b)).toBe(2);
       await deed(b, { do: 'lines', id: 'loud', lines });
       await deed(b, { do: 'night', id: 'loud', patch });
-      expect(await lampsNow(b)).toBe(4);
+      expect(await lampsNow(b)).toBe(5);
       await leave(a, b);
     });
 
     test('a page of one’s own: only with consent, at an address that can be changed', async () => {
       await restart();
       const a = await join('p1', YES);
-      await store.prove(a.id, () => ({ cabinet: settle(byId('cabinet'), undefined, { do: 'drive', id: 'cabinet', trace: [] }, { drive: { won: true, used: ['light'], peak: 9, t: 40 } }) }));
+      const home = (id: string, peak: number) => settle(byId(id), undefined, { do: 'drive', id, trace: [] }, { drive: { won: true, used: ['light'], peak, t: 40 } });
+      await store.prove(a.id, () => ({ cabinet: home('cabinet', 9), neighbour: home('neighbour', 60) }));
       const page = async (id: string, by = browser()) => by('GET', `/api/player?id=${encodeURIComponent(id)}`);
       const seen = (await page(a.handle)).data;
-      expect(seen).toMatchObject({ name: a.name, me: false, lamps: { cabinet: [true, false, true] }, levels: [] });
+      expect(seen).toMatchObject({ name: a.name, me: false, lamps: { cabinet: [true, true, true], neighbour: [true, false, true] }, levels: [] });
       expect(Object.keys(seen).sort()).toEqual(['awards', 'lamps', 'levels', 'me', 'name', 'shifts', 'since']);
       expect(a.handle).toMatch(/^[a-z0-9]{12}$/);
       for (const id of ['', a.id, a.name, '../me', "x' OR 1=1", 'a'.repeat(12), a.handle.toUpperCase()]) expect((await page(id)).data).toEqual({ error: 'gone' });

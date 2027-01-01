@@ -29,7 +29,7 @@ export class Strip {
     const last = rest.pop()!;
     const stops = rest.map((p) => {
       const b = badge(p);
-      b.style.left = `${this.percent(game.map.routeLanes(game.mission.route).indexOf(p.lane), p.s / p.lane.len)}%`;
+      b.style.left = `${this.percent(game.map.routeLanes(game.route).indexOf(p.lane), p.s / p.lane.len)}%`;
       return b;
     });
     this.el.replaceChildren(
@@ -40,7 +40,7 @@ export class Strip {
   }
 
   update() {
-    const { world, needs, mission, map } = this.game;
+    const { world, needs, route, map } = this.game;
     needs.forEach(({ id, axis }, i) => {
       const s = world.signals.get(id)!;
       const dark = world.traffic.dark.has(id);
@@ -57,7 +57,7 @@ export class Strip {
     const { car } = world;
     this.car.hidden = !car;
     if (!car) return;
-    const i = map.routeLanes(mission.route).indexOf(car.lane);
+    const i = map.routeLanes(route).indexOf(car.lane);
     this.car.style.left = `${this.percent(i, car.inTurn ? 1 : car.s / car.lane.len)}%`;
   }
 

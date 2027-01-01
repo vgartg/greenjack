@@ -13,6 +13,22 @@ export const solutions: Record<string, (game: Game) => void> = {
     run(g, 'curl -d "user=service&pass=tl300" http://cabinet.veresk.test/service/login');
     run(g, 'curl -d "signal=M-02&phase=NS" http://cabinet.veresk.test/service/phase');
   },
+  folder: (g) => {
+    g.vars.K = /X-Api-Key: (\S+)/.exec(run(g, 'curl http://album.veresk.test/photos/lights-key.txt'))![1];
+    run(g, `curl -H "X-Api-Key: $K" -d '{"phase":"EW"}' http://lights.veresk.test/signals/M-08`);
+    g.avoid('M-17', 'M-18');
+  },
+  referer: (g) => {
+    const order = (data: string, to: string) => run(g, `curl -H "Referer: http://duty.solonets.test/desk" -d "${data}" http://duty.solonets.test/${to}`);
+    order('signal=M-08&phase=EW', 'phase');
+    order('camera=C2', 'loop');
+    g.avoid('M-10', 'M-11');
+  },
+  asterisk: (g) => {
+    run(g, 'curl -d "name=vasina&pin=*" http://desk.zlatov.test/login');
+    run(g, 'curl -d "signal=M-07&phase=EW" http://desk.zlatov.test/phase');
+    run(g, 'curl -d "camera=C1" http://desk.zlatov.test/loop');
+  },
   neighbour: (g) => {
     run(g, `curl -X PUT -H "Authorization: Bearer roadworks-22" -d '{"phase":"EW"}' http://api.veresk.test/v1/signals/M-29`);
   },
@@ -307,6 +323,8 @@ export const plans: Record<string, { plan: Step[]; lead?: number }> = {
   'everything/air': { plan: [[2.5, 'radio', 'M-10'], [5.5, 'garage', 'G1']] },
   'everything/water': { plan: [[0.75, 'truck', 'M-14:M-08'], [4.75, 'bridge', 'B2']] },
   'everything/dark': { plan: [[2.75, 'power', 'P1']], lead: 7 },
+  referer: { plan: [[6.3, 'camera', 'C2']], lead: 7 },
+  asterisk: { plan: [[3.3, 'camera', 'C1']], lead: 7 },
   posts: { plan: [[1.6, 'post', 'K1'], [2.75, 'post', 'K1'], [4.7, 'post', 'K2'], [5.75, 'post', 'K2']] },
   eyes: { plan: [[1.4, 'camera', 'C1'], [3.3, 'camera', 'C2'], [6.3, 'camera', 'C3']] },
   points: { plan: [[3.1, 'tram', 'Y1']] },

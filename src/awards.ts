@@ -27,7 +27,7 @@ export interface Award {
 }
 
 const solved = (r: Career, id: string) => !!r.proofs[id]?.solved;
-const lampsOf = (r: Career) => missions.filter((m) => solved(r, m.id)).map((m) => lamps(r.proofs[m.id], !!(m.fix || m.case)));
+const lampsOf = (r: Career) => missions.filter((m) => solved(r, m.id)).map((m) => lamps(r.proofs[m.id], m));
 
 /** The longest row of days without a gap. */
 export function streakOf(days: number[]): number {
@@ -42,8 +42,6 @@ export function streakOf(days: number[]): number {
 
 /** What the award asks for. Later devices do not count, or it would be given for other things than it says. */
 const TOOLS: Tool[] = ['light', 'sign', 'radio', 'bridge', 'power', 'truck', 'garage'];
-/** Under this the operators have not even looked up. */
-export const SILENT = 15;
 export const SPRINT = 300;
 
 const city = (id: string, name: Text): Award => {
@@ -75,7 +73,7 @@ export const awards: Award[] = [
     id: 'watch',
     name: { en: 'Night watch', ru: 'Ночной дозор' },
     how: { en: 'Close every case on the other side.', ru: 'Закрой все дела на обратной стороне.' },
-    count: (r) => [watch.missions.filter((m) => r.proofs[m.id]?.solved && lamps(r.proofs[m.id])[1]).length, watch.missions.length],
+    count: (r) => [watch.missions.filter((m) => r.proofs[m.id]?.solved && lamps(r.proofs[m.id], m)[1]).length, watch.missions.length],
   },
   {
     id: 'blind',
@@ -87,13 +85,13 @@ export const awards: Award[] = [
     id: 'mechanic',
     name: { en: 'Right the first time', ru: 'С первого раза' },
     how: { en: 'Close twenty holes at the first try.', ru: 'Закрой двадцать дыр с первой попытки.' },
-    count: (r) => [lampsOf(r).filter((l) => l[1]).length, 20],
+    count: (r) => [missions.filter((m) => solved(r, m.id) && r.proofs[m.id].fixed).length, 20],
   },
   {
     id: 'silent',
     name: { en: 'Nobody noticed', ru: 'Никто не заметил' },
-    how: { en: `Bring the car home with the attention never above ${SILENT} per cent.`, ru: `Доведи машину так, чтобы внимание ни разу не поднялось выше ${SILENT} процентов.` },
-    count: (r) => [Object.entries(r.proofs).some(([id, p]) => p.solved && p.tools && p.quiet <= SILENT && missions.some((m) => m.id === id)) ? 1 : 0, 1],
+    how: { en: 'Get through fifteen missions without the operators noticing.', ru: 'Пройди пятнадцать миссий так, чтобы операторы ничего не заметили.' },
+    count: (r) => [missions.filter((m) => !m.case && solved(r, m.id) && lamps(r.proofs[m.id], m)[1]).length, 15],
   },
   {
     id: 'tail',

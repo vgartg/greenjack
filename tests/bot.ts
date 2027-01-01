@@ -11,7 +11,7 @@ export type Step = [at: number, tool: Exclude<Tool, 'light'>, id: string];
 /** Follows a plan made in advance, the same one whatever the traffic does. `lead` above zero uses the lights too. */
 export function follow(game: Game, plan: Step[], lead = 0): Run {
   const { world } = game;
-  const lanes = game.map.routeLanes(game.mission.route);
+  const lanes = game.map.routeLanes(game.route);
   const todo = [...plan].sort((a, b) => a[0] - b[0]);
   const act = (now: number) => {
     // Somebody who is told "not now" tries again.
@@ -38,7 +38,7 @@ export function follow(game: Game, plan: Step[], lead = 0): Run {
  * turns the lights against the patrols, which `block` can switch off.
  */
 export function drive(game: Game, lead: number, block = true, each?: () => void): Run {
-  const lanes = game.map.routeLanes(game.mission.route);
+  const lanes = game.map.routeLanes(game.route);
   const { world } = game;
   game.launch();
   for (let step = 0; world.running && step < 120 / DT; step++) {

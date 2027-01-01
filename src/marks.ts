@@ -10,7 +10,7 @@ export interface Mark {
   hints: number;
   /** Which hints are open, one bit each: with steps already taken they do not open in a row. */
   seen?: number;
-  /** The hole was closed at the first try. */
+  /** The hole was closed at the first try. On the other side this is the second lamp, elsewhere it only counts for an award. */
   fixed: boolean;
   /** The first try was wrong. The lamp can only come back with a new run from memory. */
   missed?: boolean;
@@ -130,10 +130,16 @@ export function answered(mark: Mark, right: boolean, first: boolean, again = fal
   return right ? { fixed: true } : { missed: true };
 }
 
-/** The three lamps of a mission: driven through, hole closed at once, no hints. */
-export const lamps = (m: Mark, hasFix = true): [boolean, boolean, boolean] => [
+/**
+ * Up to here the operators do not look up. Lights are seen by everybody in the street, so they may cost more;
+ * a bridge or a camera is one line in a journal, and with those a run can be very quiet.
+ */
+export const quietLine = ({ gear, chase }: Pick<Mission, 'gear' | 'chase'>) => (gear && !gear.detour ? 15 : chase ? 30 : 45);
+
+/** The three lamps of a mission: driven through, nobody has noticed, no hints. On the other side the second one is for the closed hole. */
+export const lamps = (m: Mark, mission: Pick<Mission, 'gear' | 'chase' | 'case'>): [boolean, boolean, boolean] => [
   m.solved,
-  m.solved && (m.fixed || !hasFix),
+  m.solved && (mission.case ? m.fixed : m.quiet <= quietLine(mission)),
   m.solved && m.alone,
 ];
 
@@ -145,7 +151,7 @@ export const RANKS: { from: number; name: Text }[] = [
   { from: 30, name: { en: 'Shift lead', ru: 'Старший смены' } },
   { from: 54, name: { en: 'Signal engineer', ru: 'Инженер светофоров' } },
   { from: 92, name: { en: 'Chief engineer', ru: 'Главный инженер' } },
-  { from: 198, name: { en: 'Greenjacker', ru: 'Хозяин города' } },
+  { from: 207, name: { en: 'Greenjacker', ru: 'Хозяин города' } },
 ];
 
 export const rankOf = (count: number) => RANKS.findLast((r) => count >= r.from)!;

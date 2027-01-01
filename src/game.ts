@@ -2,6 +2,7 @@ import type { Site } from './cities/types';
 import type { Axis, CityMap } from './city/map';
 import { findLane, placeBridge, placeCamera, placePost, placeSign, placeTram, shutLanes, toolsOf, type Tool } from './city/gear';
 import { plots, type Placed } from './city/places';
+import { fits, streetOf, wayRound } from './city/way';
 import { World, type Devices, type Run } from './city/world';
 import { Trace } from './trace';
 import { Steps, type Act } from './missions/steps';
@@ -23,6 +24,8 @@ export interface Events {
   tried(): void;
   /** A click on the map was repeated as a request. */
   replay(what: string, answer: string): void;
+  /** A service has turned a request down. */
+  refused(host: string, status: number): void;
 }
 
 export interface Sent {
@@ -32,13 +35,21 @@ export interface Sent {
 }
 
 const HISTORY = 50;
+/** What one refused request adds to the attention, and one of thousands from a tool. */
+const REFUSED = 3;
+const GUESSED = 0.5;
+const isRefusal = (status: number) => status === 401 || status === 403 || status === 429 || status >= 500;
 
 /** One attempt at one mission: the city, the servers and what the player has so far. */
 export class Game {
   world: World;
   readonly map: CityMap;
   readonly places: Placed[];
-  readonly needs: { id: string; axis: Axis }[];
+  needs: { id: string; axis: Axis }[];
+  /** The way the car will take. It starts as the one of the mission. */
+  route: string[];
+  /** Streets the player has shut for the car. */
+  shut = new Set<string>();
   vars: Record<string, string> = {};
   history: Sent[] = [];
   /** Cookies the servers have set. */
@@ -68,6 +79,7 @@ export class Game {
     const { map } = site;
     this.map = map;
     this.places = plots(site, mission).places;
+    this.route = mission.route;
     this.world = this.build();
     this.needs = map.routeNeeds(mission.route);
     this.backend = mission.create();
@@ -108,7 +120,7 @@ export class Game {
       cameras: (gear.cameras ?? []).map((c) => placeCamera(site, c)),
       shut: shutLanes(site),
     };
-    const world = new World(site.map, mission.route, mission.seed, mission.chase ?? null, places, devices, mission.limit);
+    const world = new World(site.map, this.route, mission.seed, mission.chase ?? null, places, devices, mission.limit, mission.traffic, !!mission.free);
     world.onRunEnd = (run) => this.events.runEnd?.(run);
     return world;
   }
@@ -128,7 +140,34 @@ export class Game {
   anew() {
     this.past = this.now;
     this.trace.anew(this.past);
+    if (this.route !== this.mission.route) this.trace.add([this.past, 'way', this.route]);
     this.world = this.build();
+  }
+
+  /** Sends the car another way. False if it cannot be driven or the car is already out. */
+  reroute(route: string[]): boolean {
+    const { mission, map, world } = this;
+    if (!mission.gear?.detour || world.running || !fits(map, mission.route, route)) return false;
+    this.route = route;
+    this.needs = map.routeNeeds(route);
+    world.route = route;
+    return true;
+  }
+
+  /** Shuts a street for the car or opens it again. False if there is no other way. */
+  avoid(a: string, b: string): boolean {
+    const street = streetOf(a, b);
+    const shut = new Set(this.shut);
+    if (!shut.delete(street)) shut.add(street);
+    const { mission, map } = this;
+    const free = mission.route.slice(1).every((to, i) => !shut.has(streetOf(mission.route[i], to)));
+    const { walks, rails } = this.world.gear.shut;
+    const never = [...walks, ...rails].map((key) => streetOf(...(key.split('>') as [string, string])));
+    const route = free ? mission.route : wayRound(map, mission.route, new Set([...shut, ...never]));
+    if (!route || !this.reroute(route)) return false;
+    this.shut = shut;
+    this.trace.add([this.now, 'way', route]);
+    return true;
   }
 
   /** Returns null if the host does not exist as far as the player can see. */
@@ -143,10 +182,21 @@ export class Game {
     const res = all.find((r) => r && r.status < 400) ?? all[0];
     this.trace.request(this.now, req, res, !!this.forced, this.quiet, times);
     if (!this.quiet) this.history = [{ req, status: res?.status ?? 0 }, ...this.history].slice(0, HISTORY);
+    if (!this.mission.case) this.suspect(req, all);
     this.note({ sent: written(req), got: res ? `HTTP ${res.status}\n${lines(res.headers)}\n\n${res.body}` : '', unseen: this.quiet });
     const hit = this.takeForced();
     if (hit) this.gain({ kind: 'http', req, id: hit.id }, hit);
     return all;
+  }
+
+  /** The operators see doors being tried. */
+  private suspect(req: Req, all: (Res | null)[]) {
+    const bad = all.filter((r) => r && isRefusal(r.status));
+    if (!bad.length || this.mission.free) return;
+    const amount = bad.length * (this.quiet ? GUESSED : REFUSED);
+    this.trace.noise(this.now, amount);
+    this.world.suspect(amount);
+    if (!this.quiet) this.events.refused?.(req.host, bad[0]!.status);
   }
 
   sniff(): string | null {
@@ -176,7 +226,7 @@ export class Game {
 
   /** Anything at all under control? */
   get access() {
-    return Object.keys(this.templates).length > 0;
+    return !!this.mission.free || Object.keys(this.templates).length > 0;
   }
 
   /** Did the player bring the car home, or was it luck? */
@@ -184,7 +234,7 @@ export class Game {
     return this.access && this.world.used.size > 0;
   }
 
-  owns = (tool: Tool) => !!this.templates[tool];
+  owns = (tool: Tool) => !!this.mission.free || !!this.templates[tool];
 
   /** Would a click on this very thing do something? */
   obeys = (tool: Tool, id: string) => this.owns(tool) || (!!this.mine && tool === 'light' && this.isOwn(id));
@@ -196,6 +246,7 @@ export class Game {
 
   /** The same for any device. The axis only matters to lights. */
   fire(tool: Tool, id: string, axis: Axis = 'NS'): 'locked' | 'busy' | 'done' {
+    if (this.mission.free) return this.direct(tool, id, axis);
     const tpl = this.templates[tool] ?? (this.obeys(tool, id) ? this.mine : null);
     if (!tpl) return 'locked';
     this.trace.add([this.now, 'use', tool, id, axis]);
@@ -209,6 +260,12 @@ export class Game {
       this.events.replay?.(tool === 'light' ? `${req.method} ${id} ${axis}` : `${req.method} ${id}`, String(res?.status ?? 'no answer'));
     }
     return this.takeForced() ? 'done' : 'busy';
+  }
+
+  /** In the sandbox a click needs no request. */
+  private direct(tool: Tool, id: string, axis: Axis): 'busy' | 'done' {
+    const done = tool === 'light' ? this.world.force(id, axis) : this.world.act(tool, id) === 'done';
+    return done ? 'done' : 'busy';
   }
 
   private send(req: Req): Res | null {

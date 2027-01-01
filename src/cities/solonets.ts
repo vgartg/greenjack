@@ -9,6 +9,7 @@ import { ping } from '../missions/solonets/s6-ping';
 import { letter } from '../missions/solonets/s7-letter';
 import { weakKey } from '../missions/solonets/s8-weak-key';
 import { prototype } from '../missions/solonets/s9-prototype';
+import { referer } from '../missions/solonets/s10-referer';
 import type { City } from './types';
 
 export const solonets: City = {
@@ -70,5 +71,5 @@ export const solonets: City = {
     ],
     seed: 41,
   },
-  missions: [backup, header, cookie, pin, operatorQuery, ping, letter, weakKey, prototype],
+  missions: [backup, header, referer, cookie, pin, operatorQuery, ping, letter, weakKey, prototype],
 };

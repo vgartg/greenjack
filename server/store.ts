@@ -687,6 +687,12 @@ export class PgStore implements Store {
     // The policy promises it.
     await this.pool.query("DELETE FROM letters WHERE at < now() - interval '1 year'");
     if (this.owner) await this.pool.query(APPOINT, [this.owner.key, this.owner.github]);
+    // What a lamp is given for has changed before and may change again: the rating counts by the rule of today.
+    const { rows: counted } = await this.pool.query<{ id: string; proofs: Proofs; proven: number }>("SELECT id::text, proofs, proven FROM users WHERE proofs <> '{}'");
+    for (const { id, proofs, proven } of counted) {
+      const lamps = countLamps(proofs);
+      if (lamps !== proven) await this.pool.query('UPDATE users SET proven = $2 WHERE id = $1', [id, lamps]);
+    }
     // Players from before there were pages.
     const { rows } = await this.pool.query<{ id: string }>('SELECT id::text FROM users WHERE handle IS NULL');
     for (const { id } of rows) await this.pool.query('UPDATE users SET handle = $2 WHERE id = $1 AND handle IS NULL', [id, newHandle()]);

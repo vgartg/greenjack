@@ -3,7 +3,7 @@ import type { Bridge, Camera, Sign, Tool } from '../city/gear';
 import { ROAD_HALF, type Axis, type Lane } from '../city/map';
 import type { Box, Placed } from '../city/places';
 import { CAR, Traffic } from '../city/traffic';
-import { LASTS, VIEW, type World } from '../city/world';
+import { LASTS, type World } from '../city/world';
 import { sea, type Ctx } from './aerial';
 import { t } from './i18n';
 import { drawPoints, drawPosts, drawTram, drawWalkers, stuckFor } from './oldtown';
@@ -122,11 +122,11 @@ function drawCamera(g: Ctx, c: Camera, time: number) {
   const blind = c.left > 0;
   const [x, y] = [c.x + MAST, c.y - MAST];
   const paint = blind ? '120, 200, 255' : c.seen ? '255, 74, 54' : '255, 120, 96';
-  const view = g.createRadialGradient(x, y, 0.2, c.x, c.y, VIEW + 0.3);
+  const view = g.createRadialGradient(x, y, 0.2, c.x, c.y, c.view + 0.3);
   view.addColorStop(0, `rgba(${paint}, ${blind ? 0.2 : 0.42})`);
   view.addColorStop(1, `rgba(${paint}, ${blind ? 0.05 : 0.1})`);
   g.fillStyle = view;
-  circle(g, c.x, c.y, VIEW);
+  circle(g, c.x, c.y, c.view);
   g.fill();
   g.strokeStyle = `rgba(${paint}, .8)`;
   g.lineWidth = 0.07;
@@ -158,7 +158,7 @@ function drawCamera(g: Ctx, c: Camera, time: number) {
   circle(g, -0.18, 0, 0.08);
   g.fill();
   g.restore();
-  if (blind) ring(g, c.x, c.y, VIEW, c.left / LASTS.camera, '#78c8ff');
+  if (blind) ring(g, c.x, c.y, c.view, c.left / LASTS.camera, '#78c8ff');
   tag(g, x + 1.25, y - 0.15, c.id, blind ? c.left / LASTS.camera : 0);
 }
 
@@ -356,4 +356,5 @@ function circle(g: Ctx, x: number, y: number, r: number) {
   g.arc(x, y, r, 0, Math.PI * 2);
 }
 
-export type Hit = { tool: Tool; id: string; axis: Axis };
+/** `way`: a street the car is to go round, or may use again. */
+export type Hit = { tool: Tool | 'way' | 'memory'; id: string; axis: Axis };

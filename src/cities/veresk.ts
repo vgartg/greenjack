@@ -5,6 +5,7 @@ import { badge } from '../missions/veresk/m5-badge';
 import { cabinet } from '../missions/veresk/m1-cabinet';
 import { camera } from '../missions/veresk/m7-camera';
 import { dayShift } from '../missions/veresk/m0-day-shift';
+import { folder } from '../missions/veresk/m9-folder';
 import { login } from '../missions/veresk/m4-login';
 import { neighbour } from '../missions/veresk/m2-neighbour';
 import { night } from '../missions/veresk/m8-night';
@@ -68,5 +69,5 @@ export const veresk: City = {
     ],
     seed: 12,
   },
-  missions: [dayShift, cabinet, neighbour, promotion, login, badge, ambulance, camera, night],
+  missions: [dayShift, cabinet, neighbour, folder, promotion, login, badge, ambulance, camera, night],
 };

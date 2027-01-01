@@ -23,7 +23,7 @@ export function levelCard({ slug, level, author, wins }: StoredLevel): CardText 
 }
 
 export function playerCard({ name, handle, proofs, awards }: User): CardText {
-  const lit = missions.filter((m) => Object.hasOwn(proofs, m.id)).flatMap((m) => lamps(proofs[m.id], !!(m.fix || m.case))).filter(Boolean).length;
+  const lit = missions.filter((m) => Object.hasOwn(proofs, m.id)).flatMap((m) => lamps(proofs[m.id], m)).filter(Boolean).length;
   const all = missions.length * 3;
   const n = Object.keys(awards).length;
   return {

@@ -4,6 +4,7 @@ import { alarm } from '../missions/zlatov/z1-alarm';
 import { postcard } from '../missions/zlatov/z3-postcard';
 import { receipt } from '../missions/zlatov/z2-receipt';
 import { vault } from '../missions/zlatov/z4-vault';
+import { asterisk } from '../missions/zlatov/z5-asterisk';
 import type { City } from './types';
 
 const CANAL: Point[] = [[32.4, -3], [32.4, 5], [32, 11], [33, 17], [34.4, 23], [33.6, 29], [33.2, 36]];
@@ -58,5 +59,5 @@ export const zlatov: City = {
     ],
     seed: 9,
   },
-  missions: [alarm, receipt, postcard, vault],
+  missions: [alarm, asterisk, receipt, postcard, vault],
 };

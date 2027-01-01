@@ -241,7 +241,7 @@ export class Account {
 
   /** Lamps the server has seen being lit. */
   get proven(): number {
-    return missions.filter((m) => this.me && Object.hasOwn(this.me.proofs, m.id)).reduce((n, m) => n + lamps(this.me!.proofs[m.id], !!(m.fix || m.case)).filter(Boolean).length, 0);
+    return missions.filter((m) => this.me && Object.hasOwn(this.me.proofs, m.id)).reduce((n, m) => n + lamps(this.me!.proofs[m.id], m).filter(Boolean).length, 0);
   }
 
   /** Seconds since the shift of today was opened, or null if the clock stands still. */

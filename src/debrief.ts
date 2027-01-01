@@ -22,6 +22,23 @@ const JWT = ps('JWT attacks', 'jwt');
 const LLM = ps('LLM attacks', 'llm-attacks');
 
 const notes: Record<number, Debrief> = {
+  548: d('nginx', `location /uploads/ {
+  root /srv/site;
+  autoindex on;
+}`, `location /uploads/ {
+  root /srv/site;
+  autoindex off;
+}
+# and nothing private under the web root at all`, 'Take the address of a picture and cut off its name. If a list comes back, read it to the end.', 'Возьми адрес картинки и отрежь имя файла. Если пришёл список, дочитай его до конца.', ps('Information disclosure', 'information-disclosure')),
+  293: d('Express', `if (!req.get('Referer')?.startsWith('https://shop.example/admin'))
+  return res.sendStatus(403);
+deleteUser(req.body.id);`, `if (req.session.user?.role !== 'admin')
+  return res.sendStatus(403);
+deleteUser(req.body.id);`, 'Repeat a request of an administrator with your own cookie and keep the Referer. Then take the Referer away and compare.', 'Повтори запрос администратора со своей cookie и оставь Referer. Потом убери Referer и сравни.', ps('Access control', 'access-control'), AUTHZ),
+  90: d('Python', `conn.search('ou=staff,dc=city',
+  f'(&(uid={name})(pin={pin}))')`, `from ldap3.utils.conv import escape_filter_chars as esc
+conn.search('ou=staff,dc=city',
+  f'(&(uid={esc(name)})(pin={esc(pin)}))')`, 'Put an asterisk or a single bracket into the sign-in form of a company. An error about a filter, or a longer list, gives it away.', 'Поставь звёздочку или одну скобку в форму входа какой-нибудь корпоративной системы. Выдаст её ошибка про фильтр или слишком длинный список.', sheet('LDAP injection', 'LDAP_Injection_Prevention')),
   1392: d('docker-compose', `environment:
   ADMIN_USER: admin
   ADMIN_PASS: admin`, `environment:

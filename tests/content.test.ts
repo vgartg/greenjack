@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { awards, given, SILENT } from '../src/awards';
+import { awards, given } from '../src/awards';
 import { missions } from '../src/cities';
 import { holes } from '../src/daily/holes';
 import { debriefOf } from '../src/debrief';
@@ -24,7 +24,7 @@ test('awards: none for nothing, each can be had, and a given one stays', () => {
   const none = { proofs: {}, days: [], sprint: null, guests: 0, visits: 0 };
   expect(given(none, {}, 1)).toEqual({});
   expect(new Set(awards.map((a) => a.id)).size).toBe(awards.length);
-  const all = Object.fromEntries(missions.map((m) => [m.id, { solved: true, fixed: true, alone: true, hints: 0, quiet: SILENT, tools: ['light', 'sign', 'radio', 'bridge', 'power', 'truck', 'garage'] as const, ways: Object.fromEntries((m.ways ?? []).map((w) => [w.id, { hints: 0, done: true }])) }]));
+  const all = Object.fromEntries(missions.map((m) => [m.id, { solved: true, fixed: true, alone: true, hints: 0, quiet: 10, tools: ['light', 'sign', 'radio', 'bridge', 'power', 'truck', 'garage'] as const, ways: Object.fromEntries((m.ways ?? []).map((w) => [w.id, { hints: 0, done: true }])) }]));
   const best = { proofs: all as never, days: Array.from({ length: 30 }, (_, i) => 20000 - i), sprint: 200, guests: 10, visits: 5 };
   const got = given(best, {}, 7);
   expect(Object.keys(got).sort()).toEqual(awards.map((a) => a.id).sort());

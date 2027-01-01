@@ -33,7 +33,7 @@ export class GearBar {
     const tools = toolsOf(game.mission);
     const aimed = tools.filter((x): x is Aimed => AIMED.includes(x));
     if (!keep) this.aim = aimed[0] ?? 'light';
-    const all = spots(game.world);
+    const all = spots(game.world).filter((s) => !game.world.gear.cameras.some((c) => c.id === s.id && c.sealed));
     this.keys = tools.flatMap((tool): Key[] => {
       // One thing to aim and nothing else to choose from: a key all the same, it shows the state.
       if (AIMED.includes(tool)) return [this.key(tool, '')];

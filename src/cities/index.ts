@@ -27,7 +27,7 @@ export const cityBefore = (city: City) => cities.find((c) => c.id === city.after
 export const siteOf = (mission: Mission): Site => mission.site ?? cityOf(mission);
 
 /** Missions of a city that have to be driven before the next one opens. */
-export const toOpen = (before: City) => Math.min(5, before.missions.length - 1);
+export const toOpen = (before: City) => Math.min(5, Math.ceil(before.missions.length * 0.6));
 
 /** The first city is always open, the others wait for another one. */
 export function isOpen(city: City, solved: (id: string) => boolean): boolean {

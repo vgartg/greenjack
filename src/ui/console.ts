@@ -104,6 +104,12 @@ export class Console {
     this.field.toEnd();
   }
 
+  /** As if it had been typed. */
+  enter(line: string) {
+    this.field.value = line;
+    this.submit();
+  }
+
   focus() {
     this.field.input.focus({ preventScroll: true });
     this.out.scrollTop = this.out.scrollHeight;

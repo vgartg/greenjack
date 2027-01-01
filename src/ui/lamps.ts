@@ -4,8 +4,8 @@ import { h } from './dom';
 import { getLang, t } from './i18n';
 import { S } from './strings';
 
-const NAMES = [S.lampDriven, S.lampFixed, S.lampAlone] as const;
-const HOW = [S.lampDrivenHow, S.lampFixedHow, S.lampAloneHow] as const;
+const NAMES = [S.lampDriven, S.lampQuiet, S.lampAlone] as const;
+const HOW = [S.lampDrivenHow, S.lampQuietHow, S.lampAloneHow] as const;
 const CASE_NAMES = [S.lampFound, S.lampFixed, S.lampAlone] as const;
 const CASE_HOW = [S.lampFoundHow, S.lampShutHow, S.lampAloneCase] as const;
 
@@ -16,7 +16,7 @@ export const lampList = (mission: Mission, mark: Mark) =>
   h(
     'ul',
     { class: 'lamp-list' },
-    ...lamps(mark, !!(mission.fix || mission.case)).map((on, i) => h('li', { class: on ? 'on' : '' }, h('i', {}), t((mission.case ? CASE_NAMES : NAMES)[i]))),
+    ...lamps(mark, mission).map((on, i) => h('li', { class: on ? 'on' : '' }, h('i', {}), t((mission.case ? CASE_NAMES : NAMES)[i]))),
   );
 
 /** 1 lamp, 2 lamps. */

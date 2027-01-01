@@ -32,6 +32,11 @@ export class Signal {
     this.timer = Math.max(0.1, green - (at % half));
   }
 
+  /** Seconds until this stage ends by itself. */
+  get rest() {
+    return this.timer;
+  }
+
   copy(): Signal {
     return Object.assign(Object.create(Signal.prototype), this);
   }

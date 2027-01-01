@@ -110,7 +110,11 @@ export interface Mission {
   case?: Case;
   /** A mission made for one day, counted from 1970. */
   day?: number;
-  /** Made by a player: the end of its address. */
+  /** Made by a player: the end of its address. `free` is the sandbox. */
   level?: string;
+  /** Everything obeys at once and nothing is counted. */
+  free?: boolean;
+  /** Cars in the town, if not as many as usual. */
+  traffic?: number;
   create(): Backend;
 }

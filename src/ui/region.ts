@@ -12,12 +12,15 @@ import { Dialog } from './dialog';
 import { h } from './dom';
 import { t } from './i18n';
 import { lampHelp, lampRow } from './lamps';
+import { freeHash, towns } from '../sandbox';
+import { chapterOf } from '../story';
 import { SHELF } from './levels';
+import { PAPER } from './paper';
 import { ME } from './names';
 import { fill, S } from './strings';
 import { tableView, untilNext } from './table';
 
-export const lampsOf = (progress: Progress, m: Mission) => lamps(progress.get(m.id), !!(m.fix || m.case));
+export const lampsOf = (progress: Progress, m: Mission) => lamps(progress.get(m.id), m);
 export const countLamps = (progress: Progress, list: Mission[]) =>
   list.reduce((n, m) => n + lampsOf(progress, m).filter(Boolean).length, 0);
 
@@ -30,12 +33,12 @@ export const townOf = (m: Mission): City => (m.day ? daily() : m.level ? guestTo
 let guest: City | null = null;
 /** A mission of a player stands alone in a city of its own. */
 function guestTown(m: Mission): City {
-  if (guest?.missions[0] !== m) guest = { ...m.site!, id: 'players', name: S.levelsShort, about: S.levelsAbout, missions: [m] };
+  if (guest?.missions[0] !== m) guest = { ...m.site!, id: 'players', name: m.free ? m.title : S.levelsShort, about: S.levelsAbout, missions: [m] };
   return guest!;
 }
 
 export const lampWords = (on: boolean[], m: Mission) =>
-  [m.case ? S.lampFound : S.lampDriven, S.lampFixed, S.lampAlone]
+  [m.case ? S.lampFound : S.lampDriven, m.case ? S.lampFixed : S.lampQuiet, S.lampAlone]
     .filter((_, i) => on[i])
     .map((x) => t(x))
     .join(', ') || t(S.lampNone);
@@ -112,7 +115,7 @@ export class Region {
       h('div', { class: 'cities', role: 'group', 'aria-label': t(S.cities) }, ...cities.filter((c) => c !== watch).map((c) => this.stop(c))),
       h('div', { class: 'cities wide', role: 'group', 'aria-label': t(S.moreWork) }, this.stop(watch), this.stop(daily())),
       this.details(this.chosen),
-      h('nav', { class: 'more-pages' }, this.page(ME, t(S.myPage), t(S.skills)), this.account.state !== 'none' && this.page(SHELF, t(S.levels), t(S.levelsMake))),
+      h('nav', { class: 'more-pages' }, this.page(freeHash((towns.find((c) => c === this.chosen) ?? towns[0]).id), t(S.free), t(S.freeAbout)), this.page(PAPER, t(S.paperTitle), fill(t(S.paperHow), { n: all.filter((m) => this.progress.solved(m.id)).length, all: all.length })), this.page(ME, t(S.myPage), t(S.skills)), this.account.state !== 'none' && this.page(SHELF, t(S.levels), t(S.levelsMake))),
     );
   }
 
@@ -170,6 +173,7 @@ export class Region {
         { class: 'about' },
         h('h3', {}, t(city.name)),
         h('p', {}, t(city.about)),
+        open && city.id !== 'daily' ? h('p', { class: 'intro' }, t(chapterOf(city.missions[0])!.intro)) : null,
         open || !before ? null : h('p', { class: 'gate' }, fill(t(S.shut), { city: t(before.name), n: done, all: toOpen(before) })),
         city.id === 'daily' && this.todayKey(city.missions.at(-1)!),
       ),

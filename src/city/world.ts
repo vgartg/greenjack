@@ -63,8 +63,7 @@ const CHASE_PACE = 1.12;
 /** Seconds each trick lasts, and how much attention it draws. */
 export const LASTS = { sign: 20, radio: 14, bridge: 14, power: 16, truck: 24, garage: 15, post: 10, tram: 14, camera: 16 } as const;
 const COSTS: Record<Exclude<Tool, 'light'>, number> = { sign: 6, radio: 8, bridge: 12, power: 14, truck: 5, garage: 3, post: 4, tram: 9, camera: 5 };
-/** How far from the middle of its junction a camera knows a car, and how long it needs. */
-export const VIEW = 2.3;
+/** How long a camera needs to know a car. */
 const KNOWS = 0.5;
 /** A recording is made of the seconds before it. With the car on it, it would be no help. */
 export const TAPE = 4;
@@ -89,6 +88,8 @@ const HEAT_CHANGE = 9;
 const HEAT_DECAY = 1.2;
 const PATIENCE = 14;
 const HEAT_WAITING = 0.6;
+/** Refused requests make the operators suspicious, but for that alone nobody steps in. */
+const SUSPECT = 60;
 
 /** The city: signals, traffic, the player's car and how nervous the operators are. */
 export class World {
@@ -112,6 +113,8 @@ export class World {
   hidden: Car | null = null;
   /** The patrols have given up. */
   lost = false;
+  /** Every light in the town is switched off. Only in the sandbox. */
+  off = false;
   /** What has helped in this run. */
   used = new Set<Tool>();
   heat = 0;
@@ -120,7 +123,7 @@ export class World {
 
   constructor(
     readonly map: CityMap,
-    readonly route: string[],
+    public route: string[],
     seed: number,
     readonly chase: Chase | null = null,
     /** Start, stops and finish. Without them the car crosses the whole map. */
@@ -129,6 +132,8 @@ export class World {
     /** Seconds the car may take. With a limit it may also stop. */
     readonly limit = Infinity,
     population = 70,
+    /** Nobody sits in the control room: the sandbox. */
+    private readonly empty = false,
   ) {
     const rnd = rng(seed);
     for (const j of map.junctions) this.signals.set(j.id, new Signal(6.5 + rnd() * 1.5, rnd() * 20));
@@ -257,7 +262,7 @@ export class World {
 
   private camera(id: string): Outcome {
     const camera = this.gear.cameras.find((c) => c.id === id);
-    if (!camera) return 'none';
+    if (!camera || camera.sealed) return 'none';
     if (camera.left || camera.ago < TAPE) return 'busy';
     camera.left = LASTS.camera;
     return 'done';
@@ -336,11 +341,11 @@ export class World {
     const at = this.car && !this.hidden ? Traffic.pose(this.car) : null;
     for (const c of this.gear.cameras) {
       c.left = Math.max(0, c.left - dt);
-      const inView = !!at && dist(at[0] - c.x, at[1] - c.y) < VIEW;
+      const inView = !!at && dist(at[0] - c.x, at[1] - c.y) < c.view;
       c.ago = inView ? 0 : c.ago + dt;
       c.seen = inView && !c.left ? c.seen + dt : 0;
     }
-    return this.gear.cameras.find((c) => c.seen >= KNOWS) ?? null;
+    return this.empty ? null : (this.gear.cameras.find((c) => c.seen >= KNOWS) ?? null);
   }
 
   private stepGear(dt: number) {
@@ -365,6 +370,7 @@ export class World {
     if (gear.tram) this.stepTram(gear.tram, dt);
 
     traffic.dark.clear();
+    if (this.off) for (const id of this.signals.keys()) traffic.dark.add(id);
     if (gear.power) {
       const p = gear.power;
       if (p.out > 0) {
@@ -486,13 +492,20 @@ export class World {
 
   private addHeat(amount: number) {
     // Without power the control room sees nothing.
-    if (this.gear.power?.out) return;
+    if (this.gear.power?.out || this.empty) return;
     this.heat += amount;
     this.run.peak = Math.max(this.run.peak, Math.min(100, this.heat));
     if (this.heat < 100) return;
     for (const s of this.signals.values()) s.release();
     this.heat = 50;
     this.end('noticed');
+  }
+
+  /** Somebody is trying doors: a line in the journal of the service. */
+  suspect(amount: number) {
+    if (this.gear.power?.out || this.empty) return;
+    this.heat = Math.max(this.heat, Math.min(SUSPECT, this.heat + amount));
+    this.run.peak = Math.max(this.run.peak, Math.min(100, this.heat));
   }
 
   private stepRun(dt: number) {
@@ -517,7 +530,7 @@ export class World {
       else if (this.isHome(this.car)) this.end(this.danger < (this.chase?.unseen ?? 0) ? 'followed' : 'arrived');
       else if (this.atGarage(this.car)) this.pullIn(this.car);
       else if (!this.chase) {
-        if (this.limit === Infinity && this.car.wait > 0.4 && !this.atStop(this.car)) this.end('stopped');
+        if (this.limit === Infinity && !this.empty && this.car.wait > 0.4 && !this.atStop(this.car)) this.end('stopped');
       } else if (this.danger < (this.isShut(this.car) ? NOWHERE : CATCH)) this.end('caught');
       else this.sendPatrols(this.chase);
       if (this.car && !this.hidden && this.atStop(this.car)) this.board(dt);

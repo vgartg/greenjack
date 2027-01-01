@@ -26,8 +26,10 @@ export interface Gear {
   posts?: boolean;
   /** The number of the points that may be thrown. */
   tram?: string;
-  /** Cameras over junctions. They know the orange car. */
-  cameras?: { id: string; at: string }[];
+  /** Cameras over a junction or over the middle of a street. They know the orange car. A sealed one is on no network. */
+  cameras?: { id: string; at?: string; on?: string; sealed?: boolean }[];
+  /** The car may take another way: the player shuts streets on the map and it goes round them. */
+  detour?: boolean;
   /** Nobody has written down where the cameras hang. */
   unmarked?: boolean;
 }
@@ -61,10 +63,12 @@ export interface Tram {
 
 export interface Camera {
   id: string;
-  /** The junction below and its middle. */
+  /** The junction or the street below, its middle, and how far from there it knows a car. */
   at: string;
   x: number;
   y: number;
+  view: number;
+  sealed: boolean;
   /** Seconds of the recording still to run. */
   left: number;
   /** How long it has been looking at the car, and how long ago that was. */
@@ -116,14 +120,14 @@ export interface Garage {
 /** What the player can use in a mission. Without gear it is the lights alone. */
 export function toolsOf({ gear, ways }: { gear?: Gear; ways?: { tools: Tool[] }[] }): Tool[] {
   if (!gear) return ['light'];
-  const out: Tool[] = ways?.some((w) => w.tools.includes('light')) ? ['light'] : [];
+  const out: Tool[] = gear.detour || ways?.some((w) => w.tools.includes('light')) ? ['light'] : [];
   if (gear.signs) out.push('sign');
   if (gear.radio) out.push('radio');
   if (gear.bridges) out.push('bridge');
   if (gear.power) out.push('power');
   if (gear.trucks) out.push('truck');
   if (gear.garage) out.push('garage');
-  if (gear.cameras) out.push('camera');
+  if (gear.cameras?.some((c) => !c.sealed)) out.push('camera');
   if (gear.posts) out.push('post');
   if (gear.tram) out.push('tram');
   return out;
@@ -208,7 +212,11 @@ export function placeTram(site: Site, id: string): Tram {
   return { id, at, line: lanes, stop: lanes[stop], car: null, stage: 'away', left: 0, trail: [] };
 }
 
-export function placeCamera({ map }: Site, { id, at }: { id: string; at: string }): Camera {
-  const { x, y } = map.nodes.get(at)!;
-  return { id, at, x, y, left: 0, seen: 0, ago: Infinity };
+/** How far from the middle of its junction a camera knows a car. Over a street it must not see what crosses at the next corner. */
+const VIEW = { at: 2.3, on: 1.7 };
+
+export function placeCamera({ map }: Site, { id, at, on, sealed = false }: { id: string; at?: string; on?: string; sealed?: boolean }): Camera {
+  const nodes = (at ? [at] : ends(on!)).map((n) => map.nodes.get(n)!);
+  const [x, y] = [nodes.reduce((n, p) => n + p.x, 0) / nodes.length, nodes.reduce((n, p) => n + p.y, 0) / nodes.length];
+  return { id, at: at ?? on!, x, y, view: at ? VIEW.at : VIEW.on, sealed, left: 0, seen: 0, ago: Infinity };
 }

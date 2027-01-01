@@ -5,10 +5,8 @@ import { S } from './strings';
 
 export interface FixState {
   solved: boolean;
-  /** The lamp is lit. */
+  /** Answered right at the first try. */
   fixed: boolean;
-  /** The first try is gone. */
-  missed: boolean;
   /** Ways the player has found. */
   ways: string[];
   /** Options opened so far. */
@@ -48,9 +46,9 @@ export function fixView(
       ? h(
           'section',
           { class: `quiz${done ? ' done' : ''}` },
-          h('p', { class: 'quiz-tag' }, t(!done ? S.quiz : state.fixed ? S.quizDone : S.quizLate)),
+          h('p', { class: 'quiz-tag' }, t(done ? S.quizDone : S.quiz)),
           h('h3', {}, t(fix.ask)),
-          done ? null : h('p', { class: 'note' }, t(state.missed ? S.quizMissed : S.quizHow)),
+          done ? null : h('p', { class: 'note' }, t(S.quizHow)),
           ...state.order.map((i, place) => {
             const o = fix.options[i];
             const open = state.tried.includes(i) || (done && o.ok);

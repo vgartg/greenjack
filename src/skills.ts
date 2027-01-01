@@ -22,7 +22,7 @@ export const skills: Skill[] = [
     id: 'sql',
     name: { en: 'Database queries', ru: 'Запросы к базе' },
     about: { en: 'A value becomes a part of the query', ru: 'Значение становится частью запроса' },
-    cwe: [89, 943],
+    cwe: [89, 943, 90],
   },
   {
     id: 'text',
@@ -34,7 +34,7 @@ export const skills: Skill[] = [
     id: 'trust',
     name: { en: 'Taking your word', ru: 'Вера на слово' },
     about: { en: 'Headers, cookies and links are written by the visitor', ru: 'Заголовки, cookie и ссылки пишет сам гость' },
-    cwe: [290, 565, 352, 235, 436, 601, 1025, 1284, 1339, 942, 807],
+    cwe: [290, 565, 352, 235, 436, 601, 293, 1025, 1284, 1339, 942, 807],
   },
   {
     id: 'guess',
@@ -52,7 +52,7 @@ export const skills: Skill[] = [
     id: 'leaks',
     name: { en: 'Things left lying about', ru: 'Забытое на виду' },
     about: { en: 'Backups, logs, old versions and talkative errors', ru: 'Копии, журналы, старые версии и болтливые ошибки' },
-    cwe: [530, 532, 209, 215, 256, 522, 1059],
+    cwe: [530, 532, 209, 215, 256, 522, 1059, 548],
   },
   {
     id: 'inside',

@@ -73,15 +73,17 @@ test('what a deed is worth: the same rules as on the page', () => {
   const again: Deed = { do: 'again', id: m.id };
   const right: Deed = { do: 'answer', id: m.id, i: RIGHT(m.id) };
   const wrong: Deed = { do: 'answer', id: m.id, i: (RIGHT(m.id) + 1) % 3 };
-  expect(lamps(play('home', right))).toEqual([true, true, true]);
-  expect(lamps(play(hint, 'home', right))).toEqual([true, true, false]);
-  expect(lamps(play(right))).toEqual([false, false, false]);
-  expect(lamps(play('home', wrong, right, right))).toEqual([true, false, true]);
-  // From memory: a new drive first, then one answer.
-  expect(lamps(play(hint, 'home', wrong, again, right))).toEqual([true, false, false]);
-  expect(lamps(play(hint, 'home', wrong, again, 'home', right))).toEqual([true, true, true]);
-  expect(lamps(play(hint, 'home', wrong, again, 'home', wrong, right))).toEqual([true, false, true]);
-  expect(lamps(play(hint, 'home', wrong, again, hint, 'home', right))).toEqual([true, true, false]);
+  // The quiz is not about lamps any more: the second one is for a run nobody has noticed.
+  const worth = (p: Proof) => lamps(p, m);
+  expect(worth(play('home', right))).toEqual([true, true, true]);
+  expect(worth(play(hint, 'home', right))).toEqual([true, true, false]);
+  expect(worth(play(right))).toEqual([false, false, false]);
+  expect(worth(play('home', wrong))).toEqual([true, true, true]);
+  expect(worth(play(hint, 'home', again, right))).toEqual([true, true, false]);
+  expect(worth(play(hint, 'home', again, 'home'))).toEqual([true, true, true]);
+  expect(worth(play(hint, 'home', again, hint, 'home'))).toEqual([true, true, false]);
+  home.drive!.peak = 60;
+  expect(worth(play('home', right))).toEqual([true, false, true]);
 });
 
 test('cases: answers and nights are checked too', () => {

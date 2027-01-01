@@ -82,7 +82,7 @@ export class PlayerPage extends Page {
 
   /** What is lit here: on one's own page straight from this browser, so a guest sees it too. */
   private mine(): Lamps {
-    return Object.fromEntries(missions.filter((m) => this.progress.solved(m.id)).map((m) => [m.id, lamps(this.progress.get(m.id), !!(m.fix || m.case))]));
+    return Object.fromEntries(missions.filter((m) => this.progress.solved(m.id)).map((m) => [m.id, lamps(this.progress.get(m.id), m)]));
   }
 
   private draw() {

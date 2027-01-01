@@ -1,7 +1,9 @@
 import type { Game } from '../game';
 import { opened, type Mark, type WayMark } from '../marks';
+import { cityOf } from '../cities';
 import { nextHint, type Hint } from '../missions/steps';
 import type { Way } from '../missions/types';
+import { chapterOf, storyOf } from '../story';
 import { h, refs, rich, type Uses } from './dom';
 import { t } from './i18n';
 import { lampHelp, lampList } from './lamps';
@@ -21,11 +23,12 @@ export interface TaskActions {
 /** `byHeart`: hints opened before are hidden, and only those opened now count. */
 export function taskView(game: Game, mark: Mark, byHeart: { seen: Record<string, number> } | null, act: TaskActions): HTMLElement {
   const { mission } = game;
+  const story = storyOf(mission);
   const letters = game.places.map((p) => p.letter);
   const seen = (m: { hints: number; seen?: number }, way = '') => (byHeart ? (byHeart.seen[way] ?? 0) : opened(m));
   // A case is over when the hole is closed, not when the trace is found.
   const over = mission.case ? mark.fixed || !!mark.missed : mark.solved;
-  const missed = !!mark.missed && !mark.fixed;
+  const missed = !!mission.case && !!mark.missed && !mark.fixed;
   const hinted = !mark.alone && (!mission.case || mark.hints > 0);
   const costs = !mark.alone && (byHeart ? !Object.keys(byHeart.seen).length : !(mission.case ? mark.fixed : over) && !mark.hints);
   return h(
@@ -39,6 +42,8 @@ export function taskView(game: Game, mark: Mark, byHeart: { seen: Record<string,
       over &&
       (hinted || missed) &&
       h('div', { class: 'memo' }, h('p', {}, t(!hinted ? S.lampMissed : missed ? S.lampBoth : S.lampLost)), h('button', { type: 'button', class: 'key', onclick: act.onByHeart }, t(S.byHeart))),
+    story && cityOf(mission).missions[0] === mission && h('p', { class: 'intro' }, t(chapterOf(mission)!.intro)),
+    story && h('blockquote', { class: 'nika' }, h('p', {}, t(mark.solved && !byHeart ? story.home : story.say)), h('footer', {}, t(mark.solved && !byHeart ? S.nikaHome : S.nika))),
     h('p', { class: 'brief' }, ...refs(t(mission.brief))),
     h(
       'ol',

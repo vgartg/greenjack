@@ -10,6 +10,7 @@ import { paintAerial, type Ctx } from './aerial';
 import { drawAim, drawDevices, drawGround, spots, type Hit } from './devices';
 import type { Aimed } from './gearbar';
 import { getLang, t } from './i18n';
+import { drawMemory, type Memory } from './memory';
 import { LABEL_HEIGHT, placeLabels } from './labels';
 import { drawTram } from './oldtown';
 import { Fleet } from './ships';
@@ -42,6 +43,9 @@ export class Board {
   private hover: Hit | null = null;
   /** Named in the text under the mouse: a junction, a street or a device. */
   mark = '';
+  /** The junction a newcomer has to click now. */
+  hint = '';
+  private memories: Memory[] = [];
   private lamps!: Record<Shown, HTMLCanvasElement>;
   private fleet: Fleet | null = null;
   /** What a click between the devices means. */
@@ -84,6 +88,12 @@ export class Board {
     if (site === this.site && game.mission === this.mission) return;
     this.site = site;
     this.mission = game.mission;
+    this.paintBase();
+  }
+
+  /** What earlier missions have left in these streets. */
+  remember(list: Memory[]) {
+    this.memories = list;
     this.paintBase();
   }
 
@@ -149,6 +159,7 @@ export class Board {
     const extra = [world.gear.power?.plot, world.gear.garage?.plot].filter((p) => !!p);
     paintAerial(g, this.site, [...places, ...extra]);
     paintLabels(g, freeLabels(this.site, [...places, ...extra]), this.site);
+    for (const m of this.memories) drawMemory(g, m);
     for (const j of this.game.map.junctions) this.drawPlate(g, j);
     const copy = this.stage.getContext('2d')!;
     copy.setTransform(1, 0, 0, 1, 0, 0);
@@ -164,14 +175,19 @@ export class Board {
     const box = this.el.getBoundingClientRect();
     const x = ((e.clientX - box.left) / box.width) * WIDTH;
     const y = ((e.clientY - box.top) / box.height) * HEIGHT;
-    const spot = this.spots.find((s) => Math.hypot(s.x - x, s.y - y) < 1.5);
+    const detour = !!this.mission?.gear?.detour;
+    // A camera over a street is a reason to close the street. Its recording has a key below the map.
+    const spot = this.spots.find((s) => Math.hypot(s.x - x, s.y - y) < 1.5 && !(detour && s.tool === 'camera' && this.game.world.gear.cameras.find((c) => c.id === s.id)!.at.includes(':')));
     if (spot) return { tool: spot.tool, id: spot.id, axis: 'NS' };
+    const memory = !this.game.world.running && this.memories.find((m) => Math.hypot(m.x - x, m.y - y) < 0.8);
+    if (memory) return { tool: 'memory', id: memory.mission.id, axis: 'NS' };
     if (this.aim === 'truck') {
       const lane = this.laneAt(x, y);
       return lane && { tool: 'truck', id: `${lane.from}:${lane.to}`, axis: lane.axis };
     }
     let best: Hit | null = null;
-    let near = 2.6;
+    // Where streets can be closed, the lights leave them some room.
+    let near = detour ? 1.9 : 2.6;
     for (const j of this.game.map.junctions) {
       const dx = x - j.x;
       const dy = y - j.y;
@@ -181,7 +197,9 @@ export class Board {
         best = { tool: this.aim, id: j.id, axis: Math.abs(dx) > Math.abs(dy) ? 'EW' : 'NS' };
       }
     }
-    return best;
+    if (best || !detour) return best;
+    const lane = this.laneAt(x, y);
+    return lane && { tool: 'way', id: `${lane.from}:${lane.to}`, axis: lane.axis };
   }
 
   /** The side of a street under the pointer. */
@@ -212,9 +230,10 @@ export class Board {
     this.drawRoute(g, this.calm ? 0 : time);
     // After the route, which does not lead over open water.
     drawGround(g, world, this.site, this.calm ? 0 : time, (gap) => this.fleet?.draw(g, this.calm ? 0 : time, gap));
-    if (this.hover && this.game.obeys(this.hover.tool, this.hover.id)) this.drawHover(g, this.hover);
+    if (this.hover && (this.hover.tool === 'way' || this.hover.tool === 'memory' ? !world.running : this.game.obeys(this.hover.tool, this.hover.id))) this.drawHover(g, this.hover);
+    for (const street of this.game.shut) this.drawShut(g, street);
     // Under the numbers, so the one that is looked for can be read.
-    if (this.mark) this.drawMark(g, this.calm ? 0.5 : (time * 1.1) % 1);
+    for (const id of [this.mark, this.hint]) if (id) this.drawMark(g, id, this.calm ? 0.5 : (time * 1.1) % 1);
     this.drawSignals(g);
     for (const car of world.traffic.cars) if (car !== world.car && !car.kind) drawCar(g, Traffic.pose(car), PAINTS[car.paint], night);
     const pose = this.heroPose(dt);
@@ -266,12 +285,12 @@ export class Board {
     return driveway(places[0], 0, false);
   }
 
-  private drawMark(g: Ctx, pulse: number) {
-    const lane = this.game.map.lanes.get(this.mark.replace(':', '>'));
+  private drawMark(g: Ctx, mark: string, pulse: number) {
+    const lane = this.game.map.lanes.get(mark.replace(':', '>'));
     if (lane) drawAim(g, lane);
     const at = lane
       ? { x: (lane.x0 + lane.x1) / 2, y: (lane.y0 + lane.y1) / 2 }
-      : (this.game.map.nodes.get(this.mark) ?? this.spots.find((s) => s.id === this.mark));
+      : (this.game.map.nodes.get(mark) ?? this.spots.find((s) => s.id === mark));
     if (!at) return;
     // Dark under light, so the ring is seen on snow and at night.
     for (const [colour, width] of [['rgba(16, 20, 20, .8)', 0.62], ['#fff', 0.3]] as const) {
@@ -285,10 +304,48 @@ export class Board {
     circle(g, at.x, at.y, 2.3 + pulse * 2.4);
     g.stroke();
     // The number that is looked for stays readable.
-    if (this.game.world.signals.has(this.mark)) this.drawPlate(g, { id: this.mark, x: at.x, y: at.y });
+    if (this.game.world.signals.has(mark)) this.drawPlate(g, { id: mark, x: at.x, y: at.y });
+  }
+
+  /** A striped bar across a street the car is not to take. */
+  private drawShut(g: Ctx, street: string, faint = false) {
+    const l = this.game.map.lanes.get(street.replace(':', '>'));
+    if (!l) return;
+    const back = this.game.map.lanes.get(`${l.to}>${l.from}`)!;
+    g.save();
+    g.globalAlpha = faint ? 0.55 : 1;
+    g.translate((l.x0 + back.x0) / 2, (l.y0 + back.y0) / 2);
+    g.rotate(l.axis === 'EW' ? Math.PI / 2 : 0);
+    const [w, high] = [ROAD_HALF * 2 + 0.5, 0.5];
+    g.fillStyle = 'rgba(0, 0, 0, .4)';
+    g.fillRect(-w / 2 + 0.08, -high / 2 + 0.1, w, high);
+    g.beginPath();
+    g.rect(-w / 2, -high / 2, w, high);
+    g.clip();
+    g.fillStyle = '#fff';
+    g.fillRect(-w / 2, -high / 2, w, high);
+    g.fillStyle = '#c8281c';
+    for (let x = -w; x < w; x += 0.7) {
+      g.beginPath();
+      g.moveTo(x, high / 2);
+      g.lineTo(x + 0.35, high / 2);
+      g.lineTo(x + 0.35 + high, -high / 2);
+      g.lineTo(x + high, -high / 2);
+      g.fill();
+    }
+    g.restore();
   }
 
   private drawHover(g: Ctx, { tool, id, axis }: Hit) {
+    if (tool === 'way') return this.drawShut(g, id, true);
+    if (tool === 'memory') {
+      const m = this.memories.find((x) => x.mission.id === id)!;
+      g.strokeStyle = '#fff';
+      g.lineWidth = 0.16;
+      circle(g, m.x, m.y, 1);
+      g.stroke();
+      return;
+    }
     if (tool === 'truck') return drawAim(g, this.game.map.lanes.get(id.replace(':', '>'))!);
     const n = this.game.map.nodes.get(id);
     if (tool !== 'light') {
@@ -306,7 +363,7 @@ export class Board {
   }
 
   private drawRoute(g: Ctx, time: number) {
-    const route = this.game.map.routeLanes(this.game.mission.route);
+    const route = this.game.map.routeLanes(this.game.route);
     g.beginPath();
     const { places } = this.game;
     const [from, to] = [places[0], places[places.length - 1]];
@@ -377,7 +434,7 @@ export class Board {
   /** On top of the route: its own lamps, and how long a forced light still holds. */
   private drawSignals(g: Ctx) {
     const { signals, traffic } = this.game.world;
-    for (const lane of this.game.map.routeLanes(this.game.mission.route)) {
+    for (const lane of this.game.map.routeLanes(this.game.route)) {
       const s = signals.get(lane.to);
       if (s) this.drawLamp(g, lane, traffic.dark.has(lane.to) ? 'dark' : s.light(lane.axis));
     }
@@ -396,7 +453,7 @@ export class Board {
   }
 
   private drawPlate(g: Ctx, j: { id: string; x: number; y: number }) {
-    const route = this.game.mission.route.includes(j.id);
+    const route = this.game.route.includes(j.id);
     const own = this.game.isOwn(j.id);
     g.fillStyle = own ? C.own : route ? C.route : C.plate;
     g.fillRect(j.x - 1.15 - PLATE, j.y - 1.95, PLATE, 0.85);

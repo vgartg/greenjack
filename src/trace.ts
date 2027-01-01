@@ -1,6 +1,7 @@
 import type { Axis } from './city/map';
 import type { Tool } from './city/gear';
 import type { Site } from './cities/types';
+import { wayRound } from './city/way';
 import { Game } from './game';
 import type { Mission } from './missions/types';
 import { makeReq, type Req, type Res } from './net/http';
@@ -14,6 +15,10 @@ export type Entry =
   | [at: number, what: 'bus', frame: number[]]
   | [at: number, what: 'use', tool: Tool, id: string, axis: Axis]
   | [at: number, what: 'go']
+  /** Requests that were refused: nothing has changed, but the operators have seen them. */
+  | [at: number, what: 'noise', amount: number]
+  /** Another way through the town, from junction to junction. */
+  | [at: number, what: 'way', route: string[]]
   /** The quiet city has started again from its first second. What came before only matters to the servers. */
   | [at: number, what: 'anew'];
 
@@ -32,11 +37,18 @@ export class Trace {
     this.add(entry);
   }
 
+  /** Thousands of guesses in one moment are one entry. */
+  noise(at: number, amount: number) {
+    const last = this.list[this.list.length - 1];
+    if (last?.[1] === 'noise' && last[0] === at) last[2] += amount;
+    else this.add([at, 'noise', amount]);
+  }
+
   add(entry: Entry) {
     this.list.push(entry);
     if (this.list.length <= MOST.entries) return;
     // Somebody reads and reads. What was only read can go.
-    const i = this.list.findIndex((e) => e[1] === 'http' && e[2] === 'GET');
+    const i = this.list.findIndex((e) => e[1] === 'noise' || (e[1] === 'http' && e[2] === 'GET'));
     this.list.splice(Math.max(0, i), 1);
   }
 
@@ -101,6 +113,11 @@ export function replay(mission: Mission, site: Site, raw: unknown): Verdict | nu
       if (old >= 0 || game.world.running || ++runs > MOST.runs) return null;
       game.launch();
       if (game.world.looked > MOST.looked) return null;
+    } else if (what === 'noise') {
+      if (typeof a !== 'number' || !(a > 0) || a > 1e6) return null;
+      if (old < 0) game.world.suspect(a);
+    } else if (what === 'way') {
+      if (!Array.isArray(a) || a.length > 40 || !a.every((x) => isText(x, 5)) || !game.reroute(a)) return null;
     } else if (what === 'anew') {
       if (game.world.running) return null;
       game.anew();
@@ -114,6 +131,8 @@ export function replay(mission: Mission, site: Site, raw: unknown): Verdict | nu
 
 /** Nobody gets here faster than the car, even with the city at double speed. */
 export function leastSeconds(mission: Mission, site: Site): number {
-  const tiles = site.map.routeLanes(mission.route).slice(1, -1).reduce((n, l) => n + l.len + 2, 0);
+  // Where the car may be sent another way, the shortest one counts.
+  const route = (mission.gear?.detour && wayRound(site.map, mission.route, new Set())) || mission.route;
+  const tiles = site.map.routeLanes(route).slice(1, -1).reduce((n, l) => n + l.len + 2, 0);
   return Math.floor(tiles / 2.6 / 2);
 }
