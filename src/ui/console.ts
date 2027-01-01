@@ -13,6 +13,11 @@ import { fill, S } from './strings';
 
 const KEEP = 300;
 const OFFER = 8;
+/** So many letters of it outlive the page, the newest ones. */
+const LETTERS = 150_000;
+const LINES = 100;
+
+type Kind = 'answer' | 'bad' | 'note' | 'good' | 'echo';
 
 export class Console {
   readonly el: HTMLElement;
@@ -20,8 +25,10 @@ export class Console {
   private field = new Field({ enterkeyhint: 'send' }, true);
   private choices = h('div', { class: 'choices', role: 'status' });
   private go = h('button', { type: 'submit' });
-  /** What was typed since the page was loaded. */
-  readonly past: string[] = [];
+  /** What was typed, in all missions. */
+  past: string[] = [];
+  /** What stands on the screen, to be written there again. */
+  private log: [kind: Kind | 'line' | 'reply', text: string][] = [];
   private at = 0;
   /** What was typed before walking into the history. */
   private draft = '';
@@ -60,7 +67,7 @@ export class Console {
   start(game: Game, urls: string[]) {
     this.game = game;
     this.urls = urls;
-    this.out.replaceChildren();
+    this.wipe();
     this.choices.replaceChildren();
     this.field.value = '';
     this.draft = '';
@@ -68,7 +75,33 @@ export class Console {
     this.print(t(S.greet), 'note');
   }
 
-  print(text: string, kind: 'answer' | 'bad' | 'note' | 'good' | 'echo') {
+  private wipe() {
+    this.out.replaceChildren();
+    this.log = [];
+  }
+
+  /** Nothing while the screen belongs to somebody else. */
+  keep() {
+    if (this.field.input.disabled) return null;
+    let room = LETTERS;
+    const from = this.log.findLastIndex(([, text]) => (room -= text.length) < 0) + 1;
+    return { log: this.log.slice(from), past: this.past.slice(-LINES), draft: this.field.value };
+  }
+
+  resume({ log, past, draft }: NonNullable<ReturnType<Console['keep']>>) {
+    this.wipe();
+    for (const [kind, text] of log) {
+      if (kind === 'line') this.entry(text);
+      else if (kind === 'reply') this.showAnswer(text);
+      else this.print(text, kind);
+    }
+    this.past = past;
+    this.at = past.length;
+    this.field.value = draft;
+  }
+
+  print(text: string, kind: Kind) {
+    this.log.push([kind, text]);
     this.add(h('pre', { class: kind }, ...(kind === 'good' ? refs(text) : [text])));
   }
 
@@ -113,7 +146,7 @@ export class Console {
     this.el.classList.toggle('blocked', on);
     this.field.input.disabled = on;
     this.choices.replaceChildren();
-    if (!on) this.out.replaceChildren();
+    if (!on) this.wipe();
   }
 
   /** Puts a command on the prompt without running it. */
@@ -139,6 +172,7 @@ export class Console {
     const { out } = this;
     out.append(el);
     while (out.childElementCount > KEEP) out.firstElementChild!.remove();
+    if (this.log.length > KEEP) this.log.splice(0, this.log.length - KEEP);
     out.scrollTop = out.scrollHeight;
   }
 
@@ -155,10 +189,10 @@ export class Console {
 
   private exec(line: string) {
     if (/^\/?clear$/.test(line)) {
-      this.out.replaceChildren();
+      this.wipe();
       return;
     }
-    this.add(this.entry(line));
+    this.entry(line);
     try {
       const answer = run(this.game, line);
       if (answer) this.showAnswer(answer);
@@ -168,14 +202,15 @@ export class Console {
     if (/^\s*\/?vpn\b/.test(line)) this.offerNodes();
   }
 
-  private entry(line: string): HTMLElement {
+  private entry(line: string) {
+    this.log.push(['line', line]);
     const tools = [
       h('button', { type: 'button', class: 'mini', onclick: () => this.suggest(line) }, t(S.edit)),
       copyButton(() => line, t(S.copy), t(S.copied)),
     ];
     const req = this.requestOf(line);
     if (req) tools.unshift(h('button', { type: 'button', class: 'mini', onclick: () => this.toForm(req) }, t(S.toForm)));
-    return h('div', { class: 'entry' }, h('pre', { class: 'in' }, ...paint(line)), h('div', { class: 'tools' }, ...tools));
+    this.add(h('div', { class: 'entry' }, h('pre', { class: 'in' }, ...paint(line)), h('div', { class: 'tools' }, ...tools)));
   }
 
   private requestOf(line: string): Req | null {
@@ -191,6 +226,7 @@ export class Console {
     const cut = answer.startsWith('HTTP ') ? answer.indexOf('\n\n') : -1;
     const bad = /^HTTP [45]/.test(answer);
     if (cut < 0) return this.print(answer, bad ? 'bad' : 'answer');
+    this.log.push(['reply', answer]);
     const pick = (value: string) => {
       this.choices.replaceChildren();
       this.field.insert(value);
@@ -217,7 +253,7 @@ export class Console {
       if (this.complete()) e.preventDefault();
     } else if (e.key.toLowerCase() === 'l' && e.ctrlKey) {
       e.preventDefault();
-      this.out.replaceChildren();
+      this.wipe();
     } else if (e.key === 'Escape') this.choices.replaceChildren();
     else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') this.recall(e, e.key === 'ArrowUp' ? -1 : 1);
   }

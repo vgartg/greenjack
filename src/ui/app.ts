@@ -10,7 +10,7 @@ import { WIDTH } from '../city/map';
 import { Traffic } from '../city/traffic';
 import type { Wreck } from '../city/world';
 import { COUNTDOWN, type Run } from '../city/world';
-import { Game } from '../game';
+import { Game, type Kept } from '../game';
 import type { Step } from '../letters';
 import type { Mission } from '../missions/types';
 import type { Entry } from '../trace';
@@ -28,7 +28,7 @@ import { KEYS, TRACE } from '../city/watchers';
 import { beforeStep } from './motion';
 import { Wire } from './wire';
 import { freeHash, freeMission, setupOf, townIn, type Setup } from '../sandbox';
-import { load, store } from '../storage';
+import { load, loadRun, store, storeRun } from '../storage';
 import { chapterOf, chapters, storyOf } from '../story';
 import { cast, type Cast } from '../story/cast';
 import { EDITOR, isDoc, levelHash, PAPER, paperHash, SHELF, slugIn } from './addresses';
@@ -105,6 +105,31 @@ const GOT = {
   taxi: S.gotTaxi,
 } as const;
 
+/** One run as it is written down for the next time the page is opened. */
+interface Saved {
+  v: 1;
+  id: string;
+  tab: Tab;
+  top: number;
+  byHeart: App['byHeart'];
+  order: number[];
+  tried: number[];
+  sentFix: boolean;
+  game: Kept;
+  desk?: ReturnType<Desk['keep']>;
+  console: NonNullable<ReturnType<Console['keep']>>;
+  request: ReturnType<RequestForm['keep']>;
+}
+
+const lastRun = (): Saved | null => {
+  try {
+    const run = JSON.parse(loadRun() ?? 'null') as Saved | null;
+    return run?.v === 1 ? run : null;
+  } catch {
+    return null;
+  }
+};
+
 export class App {
   private progress = new Progress();
   private mission: Mission = missions[0];
@@ -114,8 +139,10 @@ export class App {
   /** The answer about the hole has gone to the server. */
   private sentFix = false;
   /** A second go for the third lamp: hints opened in it, one bit each, per way. */
-  private byHeart: { seen: Record<string, number>; done: boolean } | null = null;
+  byHeart: { seen: Record<string, number>; done: boolean } | null = null;
   private order: number[] = [];
+  /** The run of the last visit, until its mission is open again. */
+  private kept: Saved | null = null;
   private speed = 1;
   private sound = new Sound();
   private volume = new Volume(this.sound);
@@ -274,8 +301,12 @@ export class App {
     this.account.onRefused = (deed) => deed.do === 'drive' && this.console.print(t(S.refused), 'echo');
     addEventListener('hashchange', () => this.route());
     this.meet();
-    this.open(this.unsolved() ?? missions[0]);
+    if (!this.coach) this.kept = lastRun();
+    this.open([...missions, ...daily().missions].find((m) => m.id === this.kept?.id) ?? this.unsolved() ?? missions[0]);
     this.route(true);
+    if (!slugIn(location.hash)) this.kept = null;
+    setInterval(() => this.keep(), 2000);
+    addEventListener('pagehide', () => this.keep());
     void import('../chat').then(({ pack }) => this.radio.bring((this.chat = pack)), () => {});
     paintBar();
     this.watchRefs(root);
@@ -323,6 +354,7 @@ export class App {
       if (!isLevel(level)) throw new ApiError('gone');
       this.open(missionOf(level, slug), false, shown);
     } catch (e) {
+      this.kept = null;
       const gone = e instanceof ApiError && e.code === 'gone';
       if (slugIn(location.hash) === slug) this.say(t(S.levels), t(gone ? S.levelGone : S.errOffline));
     }
@@ -436,7 +468,10 @@ export class App {
     };
   }
 
-  private open(mission: Mission, byHeart = false, shown: Shown | null = null) {
+  private open(mission: Mission, byHeart = false, shown: Shown | null = null): void {
+    const kept = !byHeart && this.kept?.id === mission.id ? this.kept : null;
+    // A level of a player comes later than the page: its run waits for it.
+    if (kept || this.game) this.kept = null;
     this.mission = mission;
     if (!mission.free) {
       this.setup = null;
@@ -488,10 +523,22 @@ export class App {
         if (ok) this.sound.over();
       },
     });
+    if (kept) {
+      try {
+        this.game.resume(kept.game);
+      } catch {
+        // Written by another version of the game.
+        return this.open(mission, false, shown);
+      }
+      this.byHeart = kept.byHeart;
+      this.sentFix = kept.sentFix;
+      this.tried = kept.tried;
+      if (kept.order.length === this.order.length) this.order = kept.order;
+    }
     this.board.show(this.game, siteOf(mission));
     this.tune();
     this.replay = null;
-    if (mission.case) this.openCase(byHeart);
+    if (mission.case) this.openCase(byHeart, kept?.desk);
     this.strip.show(this.game);
     this.gear.show(this.game);
     this.fit.afresh();
@@ -503,14 +550,29 @@ export class App {
     this.console.blocked(false);
     this.console.start(this.game, urls);
     this.request.start(this.game, urls[0] ?? '');
+    if (kept) {
+      this.console.resume(kept.console);
+      this.request.resume(kept.request);
+    }
     this.hideVerdict();
     this.renderHead();
     if (this.coach) this.wait();
-    else this.show('task');
+    else this.show(kept && (this.desk ? CASE_TABS : TABS).includes(kept.tab) ? kept.tab : 'task');
+    if (kept) this.pane.scrollTop = kept.top;
     this.startShift();
     // Somebody has stayed to read it.
     clearTimeout(this.staying);
     this.staying = window.setTimeout(() => this.step('open'), 8000);
+  }
+
+  /** Writes the run down, so that a reload costs nothing. The sandbox and a draft have no goal that could be lost. */
+  private keep() {
+    const { mission, game, tab, byHeart, order, tried, sentFix } = this;
+    if (this.kept || this.coach || mission.free || mission.level === 'draft') return;
+    const screen = this.console.keep();
+    if (!screen) return;
+    const run: Saved = { v: 1, id: mission.id, tab, top: this.pane.scrollTop, byHeart, order, tried, sentFix, game: game.keep(), desk: this.desk?.keep(), console: screen, request: this.request.keep() };
+    storeRun(JSON.stringify(run));
   }
 
   /** The voices of this town, and what it remembers. */
@@ -586,10 +648,11 @@ export class App {
     return this.game.map.junctions.map((j) => j.id);
   }
 
-  private openCase(afresh: boolean) {
+  private openCase(afresh: boolean, kept?: Saved['desk']) {
     const { mission } = this;
     if (afresh || !this.desk) this.desks.set(mission.id, new Desk(mission, this.ids, !afresh && this.progress.solved(mission.id)));
     const desk = this.desk!;
+    if (kept) desk.resume(kept);
     desk.found.forEach((_, i) => this.game.note({ sent: `found ${i + 1}`, got: '' }));
     if (desk.night?.quiet) this.game.note({ sent: 'quiet', got: '' });
     this.logs.show(desk);

@@ -14,6 +14,8 @@ export interface Stop {
   x: number;
   y: number;
   box: Box;
+  /** The same as it is painted: round the bus, which reaches further back than forward. */
+  paint: { x: number; y: number; box: Box };
 }
 
 /** How long and how deep the bay is, and how much the shelter takes behind it. */
@@ -21,6 +23,8 @@ export const LONG = 2.3;
 export const DEEP = 0.5;
 const SHELTER = 0.4;
 const MOST = 9;
+/** From the middle of the chosen place to the middle of a bus that stands there. */
+const BACK = 0.7;
 
 const all = new WeakMap<Site, Stop[]>();
 
@@ -49,7 +53,8 @@ function every(site: Site): Stop[] {
     const box: Box = [x - w / 2, y - h / 2, x + w / 2, y + h / 2];
     if (built.some((b) => overlap(b, box))) continue;
     if (closed.some((z) => [0, 0.5, 1].some((u) => [0, 1].some((v) => inside(z, box[0] + w * u, box[1] + h * v))))) continue;
-    free.push({ lane, s: s - 0.3, x, y, box });
+    const [bx, by] = [lane.dx * BACK, lane.dy * BACK];
+    free.push({ lane, s: s - 0.3, x, y, box, paint: { x: x - bx, y: y - by, box: [box[0] - bx, box[1] - by, box[2] - bx, box[3] - by] } });
   }
   const out: Stop[] = [];
   while (free.length && out.length < MOST) {

@@ -11,7 +11,7 @@ export const BUS = 0.8;
 /** What comes along, again and again in this order. Chance has no part in it, or every town would change. */
 const STREAM = ['', 'moto', 'taxi', 'van', '', 'bus', 'lorry', '', 'moto', '', 'taxi', '', 'van', '', '', 'ambulance', 'moto', 'bus', '', 'van', 'taxi', '', 'lorry', ''] as const;
 /** In its bay a bus is beside the street and nobody has to wait for it. In rows, like everything across a street. */
-const BAY = -0.9;
+export const BAY = -0.9;
 const ASIDE = -0.62;
 /** Seconds at a stop, and how long a driver waits for a gap after that. */
 const STOPS = 4;

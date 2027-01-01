@@ -2,7 +2,8 @@ import { expect, test } from 'vitest';
 import { missions, siteOf } from '../src/cities';
 import { BUS, TRAILER, type Car } from '../src/city/traffic';
 import { Game } from '../src/game';
-import { beforePicture, beforeStep, behind, seat } from '../src/ui/motion';
+import { HEIGHT, ROW, WIDTH } from '../src/city/map';
+import { beforePicture, beforeStep, behind, leaving, seat } from '../src/ui/motion';
 
 const turned = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
@@ -17,7 +18,7 @@ test.each(['veresk', 'kremen', 'polyn', 'gromada'])('nothing jumps on the street
       world.step(1 / 30);
     }
     beforePicture(f % 2 ? 0 : 1 / 60);
-    for (const car of world.traffic.cars) {
+    for (const car of [...world.traffic.cars, ...leaving(world.traffic.cars)]) {
       let at: number[] = seat(car);
       if (car.long) {
         const [x, y] = behind(car, car.body === 'bus' ? BUS : TRAILER);
@@ -39,4 +40,50 @@ test.each(['veresk', 'kremen', 'polyn', 'gromada'])('nothing jumps on the street
     }
   }
   expect(long).toBeGreaterThan(0);
-});
+}, 30000);
+
+/** The two ends of what is drawn. */
+function ends(car: Car): [number, number][] {
+  const [x, y, a] = seat(car);
+  const nose: [number, number] = [x + Math.cos(a) * 0.43, y + Math.sin(a) * 0.43];
+  if (!car.long) return [nose, [x - Math.cos(a) * 0.43, y - Math.sin(a) * 0.43]];
+  const [near, far] = car.body === 'bus' ? [[x, y], behind(car, BUS)] : [behind(car, 0.2), behind(car, TRAILER + 0.1)];
+  const half = (car.body === 'bus' ? 0.825 : 0.8) / Math.hypot(near[0] - far[0], near[1] - far[1]);
+  const end = (k: number): [number, number] => [(near[0] + far[0]) / 2 + (near[0] - far[0]) * k, (near[1] + far[1]) / 2 + (near[1] - far[1]) * k];
+  return [car.body === 'bus' ? end(half) : nose, end(-half)];
+}
+
+test.each(['veresk', 'gromada'])('in %s nobody appears or disappears in the picture, and a bus stands straight in its bay', (town) => {
+  const mission = missions.find((m) => siteOf(m).id === town)!;
+  const { world } = new Game(mission, siteOf(mission));
+  let last = new Map<Car, boolean>();
+  let [come, gone, stood] = [0, 0, 0];
+  for (let f = 0; f < 30 * 120; f++) {
+    beforeStep();
+    world.step(1 / 30);
+    beforePicture(0);
+    const now = new Map<Car, boolean>();
+    for (const car of [...world.traffic.cars, ...leaving(world.traffic.cars)]) {
+      const seen = ends(car).some(([x, y]) => x > 0 && y > 0 && x < WIDTH && y < HEIGHT);
+      if (f && !last.has(car)) {
+        expect(seen, `${car.body} comes on ${car.lane.key}`).toBe(false);
+        come++;
+      }
+      now.set(car, seen);
+      if (car.body !== 'bus' || car.rest === null || !car.halt || car.halt.s - car.s > 0.06 || car.v > 0.05 || car.inTurn) continue;
+      const { lane } = car;
+      for (const [x, y] of ends(car)) {
+        const aside = Math.abs(lane.dx ? y - lane.y0 : x - lane.x0) / ROW;
+        expect(aside, `bus on ${lane.key}`).toBeGreaterThan(0.85);
+      }
+      stood++;
+    }
+    for (const [car, seen] of last) {
+      if (now.has(car) || car.smashed) continue;
+      expect(seen, `${car.body} leaves by ${car.lane.key}`).toBe(false);
+      gone++;
+    }
+    last = now;
+  }
+  expect(Math.min(come, gone, stood)).toBeGreaterThan(5);
+}, 30000);

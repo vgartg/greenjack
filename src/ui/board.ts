@@ -3,7 +3,7 @@ import { halfOf, HEIGHT, ROAD_HALF, ROW, turn, WIDTH, type Lane, type Node } fro
 import { HOLD } from '../city/signal';
 import { driveway, freeLabels, PLATE, plateAt, type Placed } from '../city/places';
 import { BUS, CAR, TRAILER, type Car } from '../city/traffic';
-import { beforePicture, behind, seat } from './motion';
+import { beforePicture, behind, leaving, seat } from './motion';
 import { BOARDING, COUNTDOWN, LEAVING, SEES } from '../city/world';
 import type { Game } from '../game';
 import { h } from './dom';
@@ -280,7 +280,7 @@ export class Board {
     // Under the numbers, so the one that is looked for can be read.
     for (const id of [this.mark, this.hint]) if (id) this.drawMark(g, id, this.calm ? 0.5 : (time * 1.1) % 1);
     this.drawSignals(g);
-    for (const car of world.traffic.cars) {
+    for (const car of [...world.traffic.cars, ...leaving(world.traffic.cars)]) {
       if (car === world.car || (car.kind && car.kind !== 'taxi' && car.kind !== 'prey')) continue;
       const [x, y, a] = seat(car);
       // Thrown off its line by the blow.

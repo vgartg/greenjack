@@ -22,7 +22,8 @@ export const sent = (re: RegExp) => (a: Act) => re.test(a.sent);
 
 /** Which hints of a list are no longer needed. */
 export class Steps {
-  private reached = new Set<number>();
+  /** Numbers of the hints that are behind the player. */
+  readonly reached = new Set<number>();
 
   constructor(
     readonly hints: Hint[],

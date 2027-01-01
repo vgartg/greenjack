@@ -40,7 +40,7 @@ export function paintAerial(g: Ctx, site: Site, places: Placed[] = []) {
   const taken = new Taken(map, look);
   for (const { box: b } of places) taken.reserve(...b);
   const stops = stopsOf(site, places);
-  for (const { box: b } of stops) taken.reserve(...b);
+  for (const { paint } of stops) taken.reserve(...paint.box);
   const houses = build(taken, look, rnd);
   paintLots(g, houses, look);
   for (const l of look.landmarks) if (l.kind === 'runway' || l.kind === 'salt') drawLandmark(g, l);
@@ -338,7 +338,7 @@ function paintStreets(g: Ctx, { streets, lanes, junctions, nodes }: CityMap, loo
 
 
 /** A bay beside the street, a zigzag on it, and a glass shelter on the pavement. */
-function paintStop(g: Ctx, { lane, x, y }: Stop) {
+function paintStop(g: Ctx, { lane, paint: { x, y } }: Stop) {
   g.save();
   g.translate(x, y);
   // The street is above, the pavement below.

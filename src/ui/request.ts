@@ -105,6 +105,18 @@ export class RequestForm {
     this.relabel();
   }
 
+  keep() {
+    const { method, url, headers, body, part } = this;
+    return { method, url: url.value, headers: headers.filter((r) => r.name || r.value), body: body.value, part };
+  }
+
+  resume(kept: ReturnType<RequestForm['keep']>) {
+    this.fill(kept.method, kept.url, [], kept.body);
+    this.headers = kept.headers;
+    if (PARTS.includes(kept.part)) this.part = kept.part;
+    this.relabel();
+  }
+
   /** The console may have added requests, cookies and variables since the tab was last open. */
   refresh() {
     this.renderTabs();

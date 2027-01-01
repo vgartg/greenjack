@@ -5,10 +5,10 @@ import { plots, type Placed } from './city/places';
 import { stopsOf } from './city/stops';
 import { fits, streetOf, wayRound } from './city/way';
 import { World, type Devices, type Run } from './city/world';
-import { Trace } from './trace';
+import { Trace, type Entry } from './trace';
 import { Steps, type Act } from './missions/steps';
 import type { Backend, Ctx, Mission } from './missions/types';
-import type { Req, Res } from './net/http';
+import { makeReq, type Req, type Res } from './net/http';
 
 /** A command that worked once. Clicks on the map repeat it for other junctions. */
 type Template =
@@ -35,6 +35,21 @@ export interface Sent {
   req: Req;
   /** 0 if nobody answered. */
   status: number;
+}
+
+/** All that is left of a game when the page is closed. */
+export interface Kept {
+  now: number;
+  list: Entry[];
+  vars: Record<string, string>;
+  jar: Record<string, string>;
+  history: Sent[];
+  hit: Req | null;
+  templates: Partial<Record<Tool, Template>>;
+  mine: Template | null;
+  steps: [way: string, reached: number[]][];
+  route: string[];
+  shut: string[];
 }
 
 const HISTORY = 50;
@@ -153,6 +168,34 @@ export class Game {
     this.trace.anew(this.past);
     if (this.route !== this.mission.route) this.trace.add([this.past, 'way', this.route]);
     this.world = this.build();
+  }
+
+  keep(): Kept {
+    const { now, trace, vars, jar, history, hit, templates, mine, route, shut } = this;
+    return { now, list: trace.list, vars, jar, history, hit, templates, mine, route, shut: [...shut], steps: [...this.steps].map(([way, s]) => [way, [...s.reached]]) };
+  }
+
+  /** Goes on where a page that was closed has stopped: the servers hear the same once more, the city begins from its first second. */
+  resume(kept: Kept) {
+    const { events } = this;
+    this.events = {};
+    try {
+      for (const entry of kept.list) {
+        this.past = entry[0];
+        if (entry[1] === 'http') this.together(makeReq(entry[2], entry[3], entry[4], entry[5]), entry[6] ?? 1);
+        else if (entry[1] === 'bus') this.sendFrame(entry[2]);
+      }
+      this.past = kept.now;
+      this.world = this.build();
+      Object.assign(this, { vars: kept.vars, jar: kept.jar, history: kept.history, hit: kept.hit, templates: kept.templates, mine: kept.mine });
+      for (const [way, reached] of kept.steps) for (const i of reached) this.steps.get(way)?.reached.add(i);
+      if (kept.route.join() !== this.mission.route.join() && this.reroute(kept.route)) this.shut = new Set(kept.shut);
+      this.trace.list = kept.list;
+      this.trace.anew(this.past);
+      if (this.route !== this.mission.route) this.trace.add([this.past, 'way', this.route]);
+    } finally {
+      this.events = events;
+    }
   }
 
   /** Sends the car another way. False if it cannot be driven or the car is already out. */

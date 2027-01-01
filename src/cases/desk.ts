@@ -32,6 +32,17 @@ export class Desk {
     if (solved) this.found = questions.map((q) => this.logs[q.log].find((r) => q.right.includes(r.tag))!);
   }
 
+  keep() {
+    const { log, filter, patch, nights } = this;
+    return { log, filter, patch, nights, found: this.found.map((row) => [row.log, this.logs[row.log].indexOf(row)] as const) };
+  }
+
+  resume(kept: ReturnType<Desk['keep']>) {
+    const found = kept.found.map(([log, i]) => this.logs[log]?.[i]);
+    if (!this.logs[kept.log] || !found.every(Boolean)) return;
+    Object.assign(this, { log: kept.log, filter: kept.filter, patch: { ...this.patch, ...kept.patch }, nights: kept.nights, found });
+  }
+
   get question(): Question | null {
     return this.mission.case!.questions[this.found.length] ?? null;
   }

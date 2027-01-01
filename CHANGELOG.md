@@ -2,6 +2,12 @@
 
 Every release has a tag and a section here. The number stands under the name of the game and leads to its release.
 
+## 2.17.0
+
+- A reload no longer loses the mission. The console, variables, cookies, the access you have won, the request form, the lines found in a case and the tab you were on come back. The car waits at its gate again.
+- Buses go all the way into their bay, stand straight in it and pull out smoothly.
+- Cars, buses and lorries drive in and out over the edge of the map, not half of them at once.
+
 ## 2.16.3
 
 - Every command in the text of a mission goes to the console on a click. `crc HEX`, `xor HEX HEX` and `jwt decode TOKEN` were copied before. What you have to fill in yourself is left off, and the caret waits in its place.

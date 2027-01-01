@@ -162,7 +162,7 @@ The number in `package.json` is shown under the name of the game. A change playe
 - `curl` and the shell know only the options listed in `/help`. No pipes.
 - On a phone the map scrolls sideways and follows the car. It works, a big screen is nicer.
 - Lamps in the rating come only from runs the server has repeated itself, and a run copied from another player is refused. It still cannot know whether somebody has read the hints or the solutions in this repository elsewhere.
-- Without an account progress is kept in the browser's local storage.
+- Without an account progress is kept in the browser's local storage. So is the mission in progress, with or without an account: a reload brings back the console, the variables and the access, and the car waits at its gate again.
 
 Try these techniques only on systems you own or have permission to test.
 
