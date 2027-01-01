@@ -1,9 +1,14 @@
 import { expect, test } from 'vitest';
-import { cities, veresk } from '../src/cities';
+import { cities, missions, siteOf, veresk } from '../src/cities';
+import { FOOTPRINT } from '../src/cities/types';
 import { turn } from '../src/city/map';
+import { overlap, type Box } from '../src/city/places';
 import { Signal } from '../src/city/signal';
 import { Traffic } from '../src/city/traffic';
 import { World } from '../src/city/world';
+
+/** Every map once. */
+const sites = [...new Map([...cities, ...missions.map(siteOf)].map((s) => [s.map, s])).values()];
 
 const DT = 1 / 30;
 const ROUTE = ['W2', 'M-15', 'M-16', 'M-17', 'M-18', 'M-25', 'M-32', 'S3'];
@@ -75,4 +80,12 @@ test('operators notice when lights keep flipping', () => {
   }
   expect(world.run.state).toBe('noticed');
   expect([...world.signals.values()].some((s) => s.forced)).toBe(false);
+});
+
+test.each(sites)('$id: nothing that stands or is moored lies on a street', ({ look, map }) => {
+  for (const l of look.landmarks.filter((x) => ['ship', 'boat', 'stadium', 'bank', 'theatre', 'hospital', 'church', 'police'].includes(x.kind))) {
+    const [w, h] = (l.turn ?? 0) % 2 ? [...FOOTPRINT[l.kind]].reverse() : FOOTPRINT[l.kind];
+    const box: Box = [l.x - w / 2, l.y - h / 2, l.x + w / 2, l.y + h / 2];
+    for (const [a, b] of map.streets) expect(overlap([a.x - 0.8, a.y - 0.8, b.x + 0.8, b.y + 0.8], box), `${l.kind} on ${a.id}:${b.id}`).toBe(false);
+  }
 });

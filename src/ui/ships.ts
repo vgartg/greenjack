@@ -3,7 +3,7 @@ import { HEIGHT, ROAD_HALF, WIDTH } from '../city/map';
 import { overlap, type Box } from '../city/places';
 import type { Point } from '../city/shapes';
 import type { Ctx } from './aerial';
-import { drawLandmark } from './landmarks';
+import { drawLandmark, drawWake } from './landmarks';
 
 /** Tiles per second: slow enough not to distract from the cars. */
 const SPEED = 0.45;
@@ -53,7 +53,9 @@ export class Fleet {
       picture.height = Math.ceil(w * 2 * unit);
       const g = picture.getContext('2d')!;
       g.scale(unit, unit);
-      drawLandmark(g, { kind: ship.kind, x: l, y: w, paint: ship.paint });
+      const mark = { kind: ship.kind, x: l, y: w, paint: ship.paint };
+      drawWake(g, mark);
+      drawLandmark(g, mark);
       return { ship, picture, ...along(ship.line) };
     });
     const half = ROAD_HALF + 0.42;
@@ -69,13 +71,13 @@ export class Fleet {
       if (!overlap(box, [0, 0, WIDTH, HEIGHT])) continue;
       const over = this.bridges.filter((b) => overlap(box, b));
       g.save();
-      if (over.length) {
-        // Streets lie above the water, so nothing is drawn there.
+      // Streets lie above the water, so nothing is drawn there. One cut at a time:
+      // where two streets meet, holes in a single outline would cancel each other.
+      for (const [x0, y0, x1, y1] of over) {
         g.beginPath();
         g.rect(box[0], box[1], reach * 2, reach * 2);
-        // The other way round, which makes it a hole.
-        for (const [x0, y0, x1, y1] of over) g.rect(x0, y1, x1 - x0, y0 - y1);
-        g.clip();
+        g.rect(x0, y0, x1 - x0, y1 - y0);
+        g.clip('evenodd');
       }
       g.translate(x, y);
       g.rotate(angle);

@@ -29,6 +29,8 @@ function pitched(g: Ctx, x: number, y: number, w: number, h: number, light: stri
 
 const DRAW: Record<LandmarkKind, (g: Ctx, paint?: string) => void> = {
   stadium(g) {
+    // It has to fit between four streets.
+    g.scale(0.86, 0.86);
     const ring = (rx: number, ry: number) => () => {
       g.beginPath();
       g.ellipse(0, 0, rx, ry, 0, 0, 7);
@@ -198,15 +200,6 @@ const DRAW: Record<LandmarkKind, (g: Ctx, paint?: string) => void> = {
     g.fillRect(1.3, -0.22, 0.4, 0.44);
   },
   ship(g, paint = '#2f5a6d') {
-    // Wake.
-    g.strokeStyle = 'rgba(255, 255, 255, .3)';
-    g.lineWidth = 0.09;
-    g.beginPath();
-    g.moveTo(3.2, 0);
-    g.quadraticCurveTo(0, -1.2, -3.4, -1.15);
-    g.moveTo(3.2, 0);
-    g.quadraticCurveTo(0, 1.2, -3.4, 1.15);
-    g.stroke();
     const hull = () => {
       g.beginPath();
       g.moveTo(-2.7, -0.62);
@@ -235,10 +228,6 @@ const DRAW: Record<LandmarkKind, (g: Ctx, paint?: string) => void> = {
     g.fillRect(-2.3, -0.16, 0.3, 0.32);
   },
   boat(g, paint = '#e9e4d4') {
-    g.strokeStyle = 'rgba(255, 255, 255, .35)';
-    g.lineWidth = 0.06;
-    line(g, -0.7, -0.24, -1.9, -0.5);
-    line(g, -0.7, 0.24, -1.9, 0.5);
     const hull = () => {
       g.beginPath();
       g.moveTo(-0.7, -0.24);
@@ -435,6 +424,28 @@ function line(g: Ctx, x0: number, y0: number, x1: number, y1: number) {
   g.moveTo(x0, y0);
   g.lineTo(x1, y1);
   g.stroke();
+}
+
+/** What a ship under way leaves behind. One at the quay has none. */
+export function drawWake(g: Ctx, { kind, x, y }: Landmark) {
+  g.save();
+  g.translate(x, y);
+  if (kind === 'ship') {
+    g.strokeStyle = 'rgba(255, 255, 255, .3)';
+    g.lineWidth = 0.09;
+    g.beginPath();
+    g.moveTo(3.2, 0);
+    g.quadraticCurveTo(0, -1.2, -3.4, -1.15);
+    g.moveTo(3.2, 0);
+    g.quadraticCurveTo(0, 1.2, -3.4, 1.15);
+    g.stroke();
+  } else {
+    g.strokeStyle = 'rgba(255, 255, 255, .35)';
+    g.lineWidth = 0.06;
+    line(g, -0.7, -0.24, -1.9, -0.5);
+    line(g, -0.7, 0.24, -1.9, 0.5);
+  }
+  g.restore();
 }
 
 export function drawLandmark(g: Ctx, { kind, x, y, turn = 0, paint }: Landmark) {

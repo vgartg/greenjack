@@ -38,7 +38,7 @@ export type LandmarkKind =
 
 /** Room to keep free, width and height in tiles before turning. */
 export const FOOTPRINT: Record<LandmarkKind, [number, number]> = {
-  stadium: [6.4, 4.8],
+  stadium: [5.4, 4.2],
   church: [3, 2.2],
   bank: [4.4, 2.6],
   theatre: [3.6, 2.6],

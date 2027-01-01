@@ -43,7 +43,7 @@ export const kremen: City = {
     landmarks: [
       { kind: 'shaft', x: 8.8, y: 6.5 },
       { kind: 'chimney', x: 43.4, y: 11.2 },
-      { kind: 'tanks', x: 39.2, y: 12.8 },
+      { kind: 'tanks', x: 39.7, y: 12.8 },
       { kind: 'station', x: 25.5, y: 22.9 },
       { kind: 'church', x: 33.5, y: 12.2 },
     ],

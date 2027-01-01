@@ -50,8 +50,9 @@ export const solonets: City = {
       { kind: 'salt', x: 7, y: 7.6 },
       { kind: 'fountain', x: 21, y: 8.4 },
       { kind: 'lighthouse', x: 15.6, y: 28.3 },
-      { kind: 'crane', x: 36.5, y: 23, turn: 2 },
-      { kind: 'ship', x: 34.6, y: 24.4, turn: 1, paint: '#b4432f' },
+      { kind: 'crane', x: 36.3, y: 23, turn: 2 },
+      { kind: 'boat', x: 33.8, y: 22.3, turn: 3, paint: '#b4432f' },
+      { kind: 'boat', x: 35.2, y: 22.5, turn: 3, paint: '#2f5a6d' },
       { kind: 'church', x: 13.5, y: 15 },
     ],
     ships: [
