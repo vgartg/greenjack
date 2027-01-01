@@ -14,9 +14,8 @@ import { Dialog } from './dialog';
 import { h } from './dom';
 import { t } from './i18n';
 import { lampHelp, lampRow } from './lamps';
-import { freeHash, towns } from '../sandbox';
 import { chapterOf } from '../story';
-import { PAPER, SHELF, SKILLS } from './addresses';
+import { placeRow, type Shelf } from './menu';
 import { fill, S } from './strings';
 import { tableView, untilMonday, untilNext, weekView } from './table';
 
@@ -25,7 +24,7 @@ export const countLamps = (progress: Progress, list: Mission[]) =>
   list.reduce((n, m) => n + lampsOf(progress, m).filter(Boolean).length, 0);
 
 /** Day shift is the training run, so the first city counts from zero. */
-export const numberOf = (city: City, index: number) => (city.id === 'weekly' ? '★' : city.id === 'daily' ? dayOfMonth(city.missions[index].day!) : city === cities[0] ? index : index + 1);
+export const numberOf = (city: City, index: number) => (city.id === 'daily' ? dayOfMonth(city.missions[index].day!) : city === cities[0] ? index : index + 1);
 
 /** The city on the plate: the days have one of their own. */
 export const townOf = (m: Mission): City => (m.day ? daily() : m.week ? weekly() : m.level ? guestTown(m) : cityOf(m));
@@ -72,6 +71,7 @@ export class Region {
     private onPick: (m: Mission) => void,
     private account: Account,
     private onSignIn: () => void,
+    private places: () => Shelf[],
   ) {}
 
   get open() {
@@ -122,18 +122,14 @@ export class Region {
         h('progress', { max: String(next ? next.from - rank.from : 1), value: String(next ? count - rank.from : 1) }),
         h('p', {}, next ? fill(t(S.nextRank), { name: t(next.name), n: next.from - count }) : t(S.topRank)),
       ),
+      placeRow(this.places(), () => this.dialog.close()),
       h('div', { class: 'cities', role: 'group', 'aria-label': t(S.cities) }, ...grades.map((g, i) =>
           h('div', { class: 'grade', role: 'group', 'aria-label': t(g.name), 'data-size': String(g.cities.length) }, h('p', {}, h('b', {}, String(i + 1)), ` ${t(g.name)}`), h('div', {}, ...g.cities.map((c) => this.stop(c)))),
         ),
       ),
       h('div', { class: 'cities wide', role: 'group', 'aria-label': t(S.moreWork) }, this.stop(daily()), this.stop(weekly()), this.stop(watch)),
       this.details(this.chosen),
-      h('nav', { class: 'more-pages' }, this.page(freeHash((towns.find((c) => c === this.chosen) ?? towns[0]).id), t(S.free), t(S.freeAbout)), this.page(PAPER, t(S.paperTitle), fill(t(S.paperHow), { n: all.filter((m) => this.progress.solved(m.id)).length, all: all.length })), this.page(SKILLS, t(S.skillMap), t(S.skillMapAbout)), this.account.state !== 'none' && this.page(SHELF, t(S.levels), t(S.levelsMake))),
     );
-  }
-
-  private page(hash: string, name: string, more: string) {
-    return h('a', { href: hash, onclick: () => this.dialog.close() }, h('b', {}, name), h('small', {}, more));
   }
 
   private stop(city: City): HTMLElement {

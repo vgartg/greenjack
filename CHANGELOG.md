@@ -2,6 +2,12 @@
 
 Every release has a tag and a section here. The number stands under the name of the game and leads to its release.
 
+## 2.20.0
+
+- A menu in the header: the shift of the day, the mission of the week, the sandbox, missions by players, the newspapers, the skill map and the rating. The same places stand above the towns in the list, where they used to hide below it.
+- The leaf of the calendar and the star are gone from the header.
+- A click on the number of the mission you are in no longer throws your progress in it away.
+
 ## 2.19.1
 
 - `/help` in the console is a card with topics. Every command is explained in plain words, with an example that a click puts on the prompt.

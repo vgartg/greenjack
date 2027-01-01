@@ -4151,51 +4151,6 @@ mark {
   font: 600 18px/1.3 var(--head);
 }
 
-/* Shift of the day: a leaf of the calendar in the header, a wide card in the list */
-
-.leaf {
-  position: relative;
-  flex: none;
-  min-width: 44px;
-  height: 46px;
-  padding: 12px 6px 0;
-  border: 0;
-  border-radius: 4px;
-  background: linear-gradient(#d5402f 11px, #57150d 11px 12px, var(--tile) 12px);
-  color: var(--ink);
-  font: 700 21px/1.1 var(--head);
-  text-align: center;
-  box-shadow: 0 3px 0 #8b958a;
-}
-
-/* The mission of the week: the same size, a dark field and a star. */
-.star {
-  flex: none;
-  width: 44px;
-  height: 46px;
-  padding: 0;
-  border: 0;
-  border-radius: 4px;
-  background: #2b2f52;
-  color: #ffd166;
-  font: 400 25px/46px var(--mono);
-  box-shadow: 0 3px 0 #171a33;
-}
-
-.star:hover {
-  background: #3a3f6c;
-}
-
-.star:active {
-  transform: translateY(3px);
-  box-shadow: none;
-}
-
-.star.done {
-  background: #14553a;
-  box-shadow: 0 3px 0 #0a2f20;
-}
-
 .city .knows {
   color: var(--soft);
 }
@@ -4217,46 +4172,6 @@ mark {
 .coach .versed {
   margin-top: 18px;
   color: var(--soft);
-}
-
-/* What the number on it is for, where there is room to say it. */
-.today {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 0;
-  border: 0;
-  background: none;
-  font-size: 15px;
-  line-height: 1.15;
-  text-align: left;
-}
-
-.today > span:last-child {
-  max-width: 4.6em;
-}
-
-.today:hover > span:last-child {
-  text-decoration: underline;
-}
-
-@media (max-width: 1500px) {
-  .today > span:last-child {
-    display: none;
-  }
-}
-
-.today:hover .leaf {
-  background: linear-gradient(#e8604f 11px, #57150d 11px 12px, var(--tile) 12px);
-}
-
-.today:active .leaf {
-  transform: translateY(3px);
-  box-shadow: none;
-}
-
-.leaf.done {
-  background: linear-gradient(var(--lit) 11px, #0b3d23 11px 12px, var(--tile) 12px);
 }
 
 .cities.wide {
@@ -5306,37 +5221,6 @@ button.node:hover {
 
 .sign dd.stack {
   flex-wrap: wrap;
-}
-
-/* The links below the map of the region */
-.more-pages {
-  flex-wrap: wrap;
-  gap: 10px;
-  width: auto;
-  margin-top: 20px;
-}
-
-.more-pages a {
-  flex: 1 1 220px;
-  padding: 11px 14px 10px;
-  border-radius: 4px;
-  background: var(--over);
-  color: var(--ink);
-  text-decoration: none;
-}
-
-.more-pages a:hover {
-  background: var(--chip);
-}
-
-.more-pages b {
-  display: block;
-  font: 700 17px/1.1 var(--head);
-}
-
-.more-pages small {
-  color: var(--soft);
-  font-size: 14px;
 }
 
 /* After the mission: the hole as it looks at work */
@@ -6544,8 +6428,7 @@ dialog.raid.off:not(.told)::before {
 
 /* What has a colour of its own by day and would shine at night */
 :root:not([data-theme='light']) {
-  .pick,
-  .leaf {
+  .pick {
     box-shadow: inset 0 1px 0 #55625f, 0 3px 0 #141a1c;
   }
 
@@ -6644,13 +6527,8 @@ dialog.raid.off:not(.told)::before {
   }
 }
 
-/* Narrow screens with one row in the header: the leaf and the star give way first. */
+/* Narrow screens with one row in the header: the gaps give way first. */
 @media (min-width: 761px) and (max-width: 1100px) {
-  header .star,
-  header .leaf {
-    width: 32px;
-  }
-
   header {
     gap: 5px;
     padding-inline: 10px;
@@ -6658,5 +6536,96 @@ dialog.raid.off:not(.told)::before {
 
   header h1 {
     font-size: 21px;
+  }
+}
+
+/* The menu: three short lists, and the same places in a row above the towns */
+dialog.menu {
+  width: min(620px, calc(100vw - 24px));
+}
+
+.menu section + section {
+  margin-top: 20px;
+}
+
+.menu h3 {
+  margin: 14px 0 6px;
+  color: var(--soft);
+  font: 600 16px/1.3 var(--sans);
+}
+
+.places {
+  display: grid;
+  gap: 2px;
+}
+
+.places > * {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1px 14px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--chip);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+}
+
+.places > :hover {
+  background: var(--over);
+}
+
+.places b {
+  font: 700 19px/1.25 var(--head);
+}
+
+.places i {
+  color: var(--soft);
+  font: 600 15px/1.5 var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.places small {
+  grid-column: 1 / -1;
+  color: var(--soft);
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.place-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 14px 0 4px;
+}
+
+.place-row > * {
+  padding: 8px 12px 7px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--chip);
+  color: var(--ink);
+  font: 600 16px/1.2 var(--head);
+  text-decoration: none;
+}
+
+.place-row > :hover {
+  background: var(--over);
+}
+
+@media (max-width: 520px) {
+  header .me {
+    padding-inline: 9px;
+  }
+
+  header .town {
+    gap: 7px;
+    padding-inline: 10px;
+  }
+
+  header .town b {
+    font-size: 17px;
   }
 }

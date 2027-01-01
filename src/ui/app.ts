@@ -4,7 +4,7 @@ import { spend } from '../cases/night';
 import { Replay } from '../cases/replay';
 import { cities, isOpen, missions, siteOf } from '../cities';
 import { daily } from '../daily';
-import { dateOf, dayOfMonth, today } from '../daily/days';
+import { today } from '../daily/days';
 import { weekly } from '../daily/weekly';
 import { type Tool } from '../city/gear';
 import { WIDTH } from '../city/map';
@@ -51,6 +51,7 @@ import { getLang, setLang, t, type Text } from './i18n';
 import { lampList, lampRow } from './lamps';
 import { LazyPage, partLater } from './lazy';
 import { LetterDialog } from './letter';
+import { Menu, type Shelf } from './menu';
 import { Logs } from './logs';
 import { memories } from './memory';
 import { isPlayer, ME } from './names';
@@ -70,7 +71,7 @@ import { fill, S } from './strings';
 import { advice } from './advice';
 import { Fit } from './fit';
 import { Strip } from './strip';
-import { timeOf, untilMonday } from './table';
+import { timeOf, untilMonday, untilNext } from './table';
 import { isLight, paintBar, switchTheme } from './theme';
 import { taskView } from './task';
 import { Volume } from './volume';
@@ -204,10 +205,12 @@ export class App {
   private sign = new SignDialog(this.account, this.progress);
   private region = new Region(
     this.progress,
-    (m) => this.open(m),
+    (m) => (m === this.mission && !this.page ? this.show('task') : this.open(m)),
     this.account,
     () => this.sign.show(),
+    () => this.places().slice(1),
   );
+  private menu = new Menu(() => this.places());
   private letter = new LetterDialog(this.account);
   private rating = new RatingView(this.account, () => this.sign.show());
   private signIn = () => this.sign.show();
@@ -796,12 +799,10 @@ export class App {
         h('span', {}, this.setup ? t(S.free) : `${countLamps(this.progress, this.city.missions)}/${this.city.missions.length * 3}`),
         h('span', { class: 'spoken' }, t(S.toRegion)),
       ),
-      this.leaf(),
-      this.star(),
       h(
         'nav',
         { 'aria-label': t(S.mission) },
-        ...(this.setup ? [] : this.city.missions).map((m, i) => {
+        ...(this.setup || !cities.includes(this.city) ? [] : this.city.missions).map((m, i) => {
           // Twenty keys do not fit: of the other levels there is one key each.
           if (m.case && m.case.level !== this.mission.case?.level) return this.levelKey(m.case.level, i);
           const on = lampsOf(this.progress, m);
@@ -815,7 +816,8 @@ export class App {
               'aria-label': label,
               title: label,
               'aria-current': m === this.mission ? 'true' : undefined,
-              onclick: () => this.open(m),
+              // Where the player is already nothing may be lost by a click.
+              onclick: () => (m === this.mission ? this.show('task') : this.open(m)),
             },
             // Dark lamps on a mission nobody has started say nothing.
             on.some(Boolean) && lampRow(on),
@@ -823,9 +825,6 @@ export class App {
           );
         }),
       ),
-      ...(this.account.state === 'none'
-        ? []
-        : [h('button', { type: 'button', class: 'me top-key', title: t(S.rating), onclick: () => this.rating.show() }, t(S.ratingKey))]),
     ];
   }
 
@@ -839,12 +838,10 @@ export class App {
           ? '.theme'
         : active!.closest('.town')
           ? '.town'
-          : active!.closest('.today')
-            ? '.today'
-          : active!.closest('.top-key')
-            ? '.top-key'
+          : active!.closest('.menu-key')
+            ? '.menu-key'
           : active!.closest('.me')
-            ? '.me'
+            ? '.account-key'
             : '[aria-current]';
     document.documentElement.lang = getLang();
     document.title = t(S.title);
@@ -855,6 +852,7 @@ export class App {
     this.head.replaceChildren(
       h('h1', { class: 'name' }, h('a', { href: './', title: t(S.toHome), onclick: (e: MouseEvent) => this.home(e) }, t(S.title)), h('a', { class: 'version', href: `${REPO}/releases/tag/${VERSION}`, target: '_blank', rel: 'noopener', title: fill(t(S.versionNote), { v: VERSION }) }, VERSION)),
       ...(this.main.hidden ? [] : this.cityKeys()),
+      h('button', { type: 'button', class: 'me menu-key', 'aria-haspopup': 'dialog', onclick: () => this.menu.show() }, t(S.menu)),
       ...(this.account.state === 'none' ? [] : [this.accountKey()]),
       h(
         'div',
@@ -881,23 +879,36 @@ export class App {
     scrollTo(0, 0);
   }
 
-  /** A leaf of the calendar: today's shift. */
-  private leaf() {
-    const m = daily().missions.at(-1)!;
-    const label = fill(t(S.toShift), { date: t(dateOf(m.day!)) });
-    return h(
-      'button',
-      { type: 'button', class: 'today', 'aria-label': label, title: label, onclick: () => this.region.show(this.mission, daily()) },
-      h('span', { class: `leaf${this.progress.solved(m.id) ? ' done' : ''}` }, String(dayOfMonth(m.day!))),
-      h('span', {}, t(S.shiftName)),
-    );
-  }
-
-  /** The hard one, next to the leaf. */
-  private star() {
-    const [m] = weekly().missions;
-    const label = `${t(S.weekName)}, ${untilMonday()}`;
-    return h('button', { type: 'button', class: `star${this.progress.solved(m.id) ? ' done' : ''}`, 'aria-label': label, title: label, onclick: () => this.region.show(this.mission, weekly()) }, '★');
+  /** What there is besides the towns. */
+  private places(): Shelf[] {
+    const [shift, [week]] = [daily().missions.at(-1)!, weekly().missions];
+    const { progress, account } = this;
+    const ours = account.state !== 'none';
+    const city = cities.includes(this.city) && this.city.id !== 'watch' ? this.city.id : cities[0].id;
+    return [
+      {
+        name: S.menuNow,
+        places: [
+          { name: S.shiftName, about: S.menuShift, state: progress.solved(shift.id) ? t(S.menuDone) : untilNext(), to: () => this.region.show(this.mission, daily()) },
+          { name: S.weekName, about: S.menuWeek, state: progress.solved(week.id) ? t(S.menuDone) : untilMonday(), to: () => this.region.show(this.mission, weekly()) },
+        ],
+      },
+      {
+        name: S.menuPlay,
+        places: [
+          { name: S.free, about: S.freeAbout, to: freeHash(city) },
+          ...(ours ? [{ name: S.levels, about: S.menuLevels, to: SHELF }] : []),
+        ],
+      },
+      {
+        name: S.menuYours,
+        places: [
+          { name: S.menuPapers, about: S.menuPaper, state: `${missions.filter((m) => progress.solved(m.id)).length}/${missions.length}`, to: PAPER },
+          { name: S.skillMap, about: S.skillMapAbout, to: SKILLS },
+          ...(ours ? [{ name: S.menuTop, about: S.menuRating, to: () => this.rating.show() }] : []),
+        ],
+      },
+    ];
   }
 
   private themeKey() {
@@ -910,7 +921,7 @@ export class App {
     const deeds = this.progress.deeds.length > 2;
     return h(
       'button',
-      { type: 'button', class: `me ${state === 'in' ? (me!.asks || deeds ? 'waiting' : sync) : ''}`, title: state === 'in' ? t(S[sync]) : undefined, onclick: () => this.sign.show() },
+      { type: 'button', class: `me account-key ${state === 'in' ? (me!.asks || deeds ? 'waiting' : sync) : ''}`, title: state === 'in' ? t(S[sync]) : undefined, onclick: () => this.sign.show() },
       state === 'in' ? name : t(S.signIn),
     );
   }
