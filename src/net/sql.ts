@@ -45,6 +45,25 @@ function tokenize(sql: string): Tok[] {
 
 const truthy = (v: Value | boolean) => v !== null && v !== false && v !== 0 && v !== '' && v !== '0';
 
+/** `%` is anything, `_` one character. Goes back to the last `%` only, so no pattern can make it slow. */
+function like(text: string, pattern: string): boolean {
+  let [i, j, star, from] = [0, 0, -1, 0];
+  while (i < text.length) {
+    if (pattern[j] === '%') {
+      star = j++;
+      from = i;
+    } else if (pattern[j] === '_' || pattern[j] === text[i]) {
+      i++;
+      j++;
+    } else if (star >= 0) {
+      j = star + 1;
+      i = ++from;
+    } else return false;
+  }
+  while (pattern[j] === '%') j++;
+  return j === pattern.length;
+}
+
 function compare(op: string, a: Value | boolean, b: Value | boolean): boolean {
   if (a === null || b === null) return false;
   const same = typeof a === typeof b;
@@ -64,13 +83,8 @@ function compare(op: string, a: Value | boolean, b: Value | boolean): boolean {
       return x <= y;
     case '>=':
       return x >= y;
-    default: {
-      const re = String(b)
-        .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-        .replace(/%/g, '.*')
-        .replace(/_/g, '.');
-      return new RegExp(`^${re}$`, 'is').test(String(a));
-    }
+    default:
+      return like(String(a).toLowerCase(), String(b).toLowerCase());
   }
 }
 
