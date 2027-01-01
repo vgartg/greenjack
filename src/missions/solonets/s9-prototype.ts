@@ -25,8 +25,8 @@ export const prototype: Mission = {
   title: { en: 'Family traits', ru: 'Фамильные черты' },
   weakness: { name: { en: 'Prototype pollution', ru: 'Загрязнение прототипа' }, cwe: 1321 },
   brief: {
-    en: 'The last lock in the port. You may change the settings of your screen, and nothing else: extra fields end up in your settings, not in your account. The developers are proud of their little merge function and publish it.',
-    ru: 'Последний замок порта. Тебе можно менять настройки своего экрана, и только: лишние поля попадают в настройки, а не в учётную запись. Разработчики гордятся своей маленькой функцией слияния и выложили её.',
+    en: 'You may change the settings of your screen, and nothing else: extra fields end up in your settings, not in your account. The code of the merge function is public.',
+    ru: 'Тебе можно менять настройки своего экрана, и только: лишние поля попадают в настройки, а не в учётную запись. Код функции слияния выложен в открытый доступ.',
   },
   known: [
     { en: 'You: {{http://hub.solonets.test/me}}', ru: 'Ты: {{http://hub.solonets.test/me}}' },

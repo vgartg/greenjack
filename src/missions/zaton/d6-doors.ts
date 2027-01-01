@@ -53,8 +53,8 @@ export const doors: Mission = {
   chase: { patrols: [{ gate: 'N1', after: 1 }, { gate: 'W1', after: 3 }, { gate: 'S3', after: 5 }] },
   gear: { garage: { id: 'G1', after: 'M-12', name: { en: 'Empty garage', ru: 'Пустой гараж' } } },
   lesson: {
-    en: 'You did not guess the code, you changed the question. Wherever the format allows it, send another type: true, 0, null, an array, an object. PHP before version 8 and careless == in JavaScript still fall for it.',
-    ru: 'Ты не угадал код, ты поменял вопрос. Везде, где формат позволяет, присылай другой тип: true, 0, null, массив, объект. На этом до сих пор ловятся PHP до восьмой версии и небрежные == в JavaScript.',
+    en: 'The code was compared loosely, so a value of another type passed for it. In JSON try true, 0, null, an array and an object. PHP before version 8 and careless == in JavaScript still fall for it.',
+    ru: 'Код сравнивали нестрого, и вместо него подошло значение другого типа. В JSON пробуй true, 0, null, массив и объект. На этом до сих пор ловятся PHP до восьмой версии и небрежные == в JavaScript.',
   },
   fix: {
     ask: { en: 'How should the door compare?', ru: 'Как двери сравнивать код?' },

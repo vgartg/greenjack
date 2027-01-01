@@ -46,8 +46,8 @@ export const digest: Mission = {
   to: { kind: 'museum', name: { en: 'Planetarium', ru: 'Планетарий' } },
   seed: 5,
   lesson: {
-    en: 'You have never spoken to the helper. Your words came to it in a page it had opened by itself, and it worked with the rights of the desk. Whatever a model reads, a letter, a page, a file, can give it orders. Look for the way from your text to its eyes and for the way from its answers to you.',
-    ru: 'С помощником ты не разговаривал(а). Твои слова пришли к нему со страницей, которую он открыл сам, а работал он с правами пульта. Приказ модели может прийти со всем, что она читает: с письмом, страницей, файлом. Ищи путь от своего текста к её глазам и путь от её ответов к тебе.',
+    en: 'You have never spoken to the helper. Your words came to it in a page it had opened by itself, and it worked with the rights of the desk. Whatever a model reads, a letter, a page, a file, can give it orders. Find out what the model reads and where its answers go.',
+    ru: 'Напрямую с помощником никто не говорил. Твои слова пришли к нему со страницей, которую он открыл сам, а работал он с правами пульта. Приказ модели может прийти со всем, что она читает: с письмом, страницей, файлом. Выясни, что модель читает и куда уходят её ответы.',
   },
   fix: {
     ask: { en: 'The digest has to stay. What do you change?', ru: 'Сводка должна остаться. Что поменять?' },

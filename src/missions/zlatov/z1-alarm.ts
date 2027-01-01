@@ -45,8 +45,8 @@ export const alarm: Mission = {
     ],
   },
   lesson: {
-    en: 'Two programs read one request and understood it differently: the proxy saw a GET, the service saw a PUT. Look for such gaps wherever one part checks and another part acts: methods, paths, repeated parameters, encodings.',
-    ru: 'Две программы прочитали один запрос и поняли его по-разному: прокси увидел GET, а служба — PUT. Ищи такие зазоры везде, где один проверяет, а другой исполняет: методы, пути, повторы параметров, кодировки.',
+    en: 'Two programs read one request and understood it differently: the proxy saw a GET, the service saw a PUT. The same happens with paths, repeated parameters and encodings when one part checks and another acts.',
+    ru: 'Две программы прочитали один запрос и поняли его по-разному: прокси увидел GET, а служба — PUT. С путями, повторами параметров и кодировками бывает то же самое, если проверяет одна программа, а исполняет другая.',
   },
   fix: {
     ask: { en: 'Where should the permission be checked?', ru: 'Где проверять право?' },

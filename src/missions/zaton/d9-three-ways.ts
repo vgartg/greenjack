@@ -87,8 +87,8 @@ export const threeWays: Mission = {
   chase: { patrols: [{ gate: 'N5', after: 2 }, { gate: 'W3', after: 5 }] },
   gear: { bridges: [{ id: 'B1', street: 'M-08:M-14' }, { id: 'B2', street: 'M-10:M-16' }], trucks: 3 },
   lesson: {
-    en: 'A city, like a company, is as strong as its most forgotten service. Before you dig deep in one place, walk round the whole building: old versions, debug switches and odd headers cost a minute each.',
-    ru: 'Город, как и любая компания, защищён настолько, насколько защищена самая забытая из его служб. Прежде чем копать в одном месте, обойди всё здание: старые версии, отладка и странные заголовки — это по минуте на каждую.',
+    en: 'Each of the three ways went through a service somebody had forgotten. Before you dig deep in one place, spend a minute each on old versions, debug switches and odd headers.',
+    ru: 'Все три пути шли через службы, о которых забыли. Прежде чем копать в одном месте, потрать по минуте на старые версии, отладку и странные заголовки.',
   },
   fix: {
     ask: { en: 'Three holes. What would have caught them all?', ru: 'Дыр три. Что поймало бы все сразу?' },

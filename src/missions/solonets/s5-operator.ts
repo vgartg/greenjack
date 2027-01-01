@@ -92,8 +92,8 @@ export const operatorQuery: Mission = {
   to: { kind: 'museum', name: { en: 'Archive', ru: 'Архив' } },
   seed: 1,
   lesson: {
-    en: 'Injection is not about quotes. It happens wherever input can change the structure of a query and not just a value in it. Send the wrong type everywhere: an object, an array, a number, null.',
-    ru: 'Инъекция — это не про кавычки. Она есть везде, где ввод меняет структуру запроса, а не только значение внутри. Подсовывай не тот тип всюду: объект, массив, число, null.',
+    en: 'There were no quotes here, but you still changed the structure of the query by sending an object where text was expected. An array, a number or null are worth trying too.',
+    ru: 'Кавычек здесь не было, но структура запроса всё равно поменялась: вместо строки пришёл объект. Массив, число и null тоже стоит пробовать.',
   },
   fix: {
     ask: { en: 'How should the login look a user up?', ru: 'Как входу искать пользователя?' },

@@ -54,8 +54,8 @@ export const bread: Mission = {
   chase: { patrols: [{ gate: 'N5', after: 3 }] },
   gear: { posts: true, tram: 'Y3' },
   lesson: {
-    en: 'The terminal asked the visitor for the time, and the depot threw away most of its own signature to make it short. Both had a good lock and took out the one part that made it one. Look at what you send and ask of every field: why does the server not know this itself?',
-    ru: 'Терминал спросил время у гостя, а депо выбросило почти всю собственную подпись, чтобы было покороче. У обоих был хороший замок, и оба вынули из него главное. Смотри, что отправляешь, и спрашивай о каждом поле: почему сервер не знает этого сам?',
+    en: 'The terminal asked the visitor for the time, and the depot threw away most of its own signature to make it short. Go through the fields you send and pick out those the server could work out for itself, like the time. Those are worth changing first.',
+    ru: 'Терминал спросил время у гостя, а депо выбросило почти всю собственную подпись, чтобы было покороче. Просмотри поля, которые отправляешь, и отметь те, что сервер мог бы узнать сам, например время. Их и меняй первыми.',
   },
   fix: {
     ask: { en: 'What should the depot change?', ru: 'Что поменять в депо?' },

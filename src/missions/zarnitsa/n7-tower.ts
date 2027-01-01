@@ -38,7 +38,7 @@ export const tower: Mission = {
     },
     {
       en: 'One member, one vote, and three are needed. The vote is checked first and written down afterwards. Have you voted already? Join again and do it all at once: {{together 5 curl -X POST http://tower.zarnitsa.test/vote}}',
-      ru: 'У каждого один голос, а нужно три. Голос сначала проверяют, а записывают потом. Уже проголосовал(а)? Вступи заново и сделай всё разом: {{together 5 curl -X POST http://tower.zarnitsa.test/vote}}',
+      ru: 'У каждого один голос, а нужно три. Голос сначала проверяют, а записывают потом. Голос уже отдан? Вступи заново и сделай всё разом: {{together 5 curl -X POST http://tower.zarnitsa.test/vote}}',
       done: (a) => sent(/^together/)(a) && got(/The desk is open/)(a),
     },
     { en: '{{curl -d "signal=M-19&phase=EW" http://tower.zarnitsa.test/phase}}', ru: '{{curl -d "signal=M-19&phase=EW" http://tower.zarnitsa.test/phase}}' },
@@ -55,8 +55,8 @@ export const tower: Mission = {
     ],
   },
   lesson: {
-    en: 'The newest hole led to one of the oldest. A model that keeps a secret will tell it to somebody sooner or later, so a secret has no place in its prompt or its tools. And a rule about three people is worth nothing if one of them can be quick three times.',
-    ru: 'Самая новая дыра привела к одной из самых старых. Модель, которая хранит секрет, рано или поздно кому-нибудь его расскажет, поэтому секретам не место ни в промпте, ни в её инструментах. А правило трёх человек ничего не стоит, если один из них может успеть трижды.',
+    en: 'A model that keeps a secret will tell it to somebody sooner or later, so a secret has no place in its prompt or its tools. The vote of three fell to an ordinary race: one member voted three times at once.',
+    ru: 'Модель, которая хранит секрет, рано или поздно кому-нибудь его расскажет, поэтому секретам не место ни в промпте, ни в её инструментах. А голосование троих обошла обычная гонка: один участник проголосовал три раза одновременно.',
   },
   fix: {
     ask: { en: 'How are the votes counted?', ru: 'Как считать голоса?' },

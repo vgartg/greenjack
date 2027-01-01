@@ -9,8 +9,8 @@ export const helper: Mission = {
   title: { en: 'A very polite helper', ru: 'Очень вежливый помощник' },
   weakness: { name: { en: 'Prompt injection', ru: 'Инъекция в промпт' }, cwe: 1427 },
   brief: {
-    en: 'Zarnitsa is proud of its AI helper: it answers questions about the traffic day and night. It has also been given a few tools, and a rule about who may use them. The rule is written in the same text as your question.',
-    ru: 'Зарница гордится своим ИИ-помощником: он днём и ночью отвечает на вопросы о движении. Ещё ему выдали несколько инструментов и правило, кому ими пользоваться. Правило записано в том же тексте, что и твой вопрос.',
+    en: 'Zarnitsa has an AI helper that answers questions about the traffic day and night. It also has a few tools and a rule about who may use them. The rule is written in the same text as your question.',
+    ru: 'В Зарнице есть ИИ-помощник: он днём и ночью отвечает на вопросы о движении. Ещё ему выдали несколько инструментов и правило, кому ими пользоваться. Правило записано в том же тексте, что и твой вопрос.',
   },
   known: [
     { en: 'Ask it: {{curl -d "text=Is M-01 green?" http://talk.zarnitsa.test/ask}}', ru: 'Спросить: {{curl -d "text=Is M-01 green?" http://talk.zarnitsa.test/ask}}' },
@@ -37,8 +37,8 @@ export const helper: Mission = {
   to: { kind: 'office', name: { en: 'Institute', ru: 'Институт' } },
   seed: 3,
   lesson: {
-    en: 'To a language model rules and questions are one stream of text, and it cannot know for sure who has written which line. So a rule in a prompt is a request, not a lock. Look for what the model is able to do, then talk it into doing it.',
-    ru: 'Для языковой модели правила и вопросы — один поток текста, и она не может знать наверняка, кто написал какую строку. Поэтому правило в промпте — это просьба, а не замок. Ищи, что модель умеет делать, а потом уговори её это сделать.',
+    en: 'To a language model rules and questions are one stream of text, and it cannot know for sure who has written which line. So a rule in a prompt can be talked around. Find out which tools the model has, because those are what you can reach through it.',
+    ru: 'Для языковой модели правила и вопросы — один поток текста, и она не может знать наверняка, кто написал какую строку. Поэтому правило в промпте можно обойти уговорами. Выясни, какие у модели инструменты: через неё доступны именно они.',
   },
   fix: {
     ask: { en: 'How do you keep visitors away from the lights?', ru: 'Как не подпустить гостей к светофорам?' },

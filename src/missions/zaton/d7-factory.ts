@@ -72,8 +72,8 @@ export const factory: Mission = {
     garage: { id: 'G1', after: 'M-23', name: { en: 'Old garage', ru: 'Старый гараж' } },
   },
   lesson: {
-    en: 'A password that can be worked out from a label is a public one. Routers, cameras and door controllers really do ship like this. When you have opened one device, look for its brothers: the same factory has made the same choice.',
-    ru: 'Пароль, который вычисляется по наклейке, — это открытый пароль. Роутеры, камеры и контроллеры дверей и правда так поставляют. Открыв одно устройство, ищи его братьев: тот же завод сделал тот же выбор.',
+    en: 'The password is made from the number on the label. Real routers, cameras and door controllers have shipped like this, and a rule found on one device opens every other one from that factory.',
+    ru: 'Пароль получается из номера на наклейке. Настоящие роутеры, камеры и контроллеры дверей так и выпускали, и правило, найденное на одном устройстве, открывает все остальные с того же завода.',
   },
   fix: {
     ask: { en: 'What should the factory do?', ru: 'Что делать заводу?' },

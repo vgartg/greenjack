@@ -17,8 +17,8 @@ export const veresk: City = {
   id: 'veresk',
   name: { en: 'Veresk', ru: 'Вереск' },
   about: {
-    en: 'A town on a river. One hole per mission, the kind every tester meets first.',
-    ru: 'Город на реке. В каждой миссии одна дыра, из тех, что встречаются первыми.',
+    en: 'A town on a river with the most common holes, one per mission.',
+    ru: 'Город на реке. Здесь самые частые дыры, по одной на миссию.',
   },
   map: new CityMap({
     cols: [5, 12, 18, 25, 33, 39, 46],

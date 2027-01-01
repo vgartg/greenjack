@@ -66,8 +66,8 @@ export const list: Mission = {
   chase: { patrols: [{ gate: 'S0', after: 3 }, { gate: 'W3', after: 8 }] },
   gear: { posts: true, cameras: [{ id: 'C1', at: 'M-20' }, { id: 'C2', at: 'M-10' }] },
   lesson: {
-    en: 'Two old friends in new coats. A rule "once each" holds only if looking and writing are one step. And a filter that compares letters loses to everything that can be spelled in two ways: addresses, paths, names of hosts.',
-    ru: 'Две старые знакомые в новых пальто. Правило «по одному разу» работает, только если проверка и запись — одно действие. А фильтр, который сравнивает буквы, проигрывает всему, что пишется по-разному: адресам, путям, именам серверов.',
+    en: 'You have met both bugs before. A rule "once each" holds only if looking and writing are one step. And a filter that compares letters loses to everything that can be spelled in two ways: addresses, paths, names of hosts.',
+    ru: 'Обе дыры уже встречались. Правило «по одному разу» работает, только если проверка и запись — одно действие. А фильтр, который сравнивает буквы, проигрывает всему, что пишется по-разному: адресам, путям, именам серверов.',
   },
   fix: {
     ask: { en: 'The wall first: how should it check an address?', ru: 'Сначала стена: как ей проверять адрес?' },

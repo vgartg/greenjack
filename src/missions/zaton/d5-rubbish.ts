@@ -45,8 +45,8 @@ export const rubbish: Mission = {
   chase: { patrols: [{ gate: 'N4', after: 2 }, { gate: 'N3', after: 4 }] },
   gear: { trucks: 3 },
   lesson: {
-    en: 'An app shows what it needs, the schema shows what there is. Ask every GraphQL address for its schema first, then read the mutations. If the schema is closed, spelling mistakes help: many servers suggest the right name.',
-    ru: 'Приложение показывает то, что нужно ему, а схема — всё, что есть. У каждого адреса GraphQL сначала спрашивай схему, потом читай мутации. Если схема закрыта, помогают опечатки: многие серверы подсказывают верное имя.',
+    en: 'The app shows residents one query, and the schema listed everything else. With GraphQL start from the schema and read the mutations. If it is closed, misspell a name: many servers suggest the right one.',
+    ru: 'Жильцам приложение показывает один запрос, а в схеме нашлось и всё остальное. С GraphQL начинай со схемы и читай мутации. Если она закрыта, ошибись в имени: многие серверы подскажут верное.',
   },
   fix: {
     ask: { en: 'What closes the hole?', ru: 'Что закроет дыру?' },

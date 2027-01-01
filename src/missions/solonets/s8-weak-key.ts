@@ -11,7 +11,7 @@ export const weakKey: Mission = {
   title: { en: 'A word by the sea', ru: 'Слово у моря' },
   weakness: { name: { en: 'Guessable signing key', ru: 'Угадываемый ключ подписи' }, cwe: 1391 },
   brief: {
-    en: 'The pass office learned its lesson: only HS256, every signature is checked, “none” is refused. Everything rests on one secret now. The secret was chosen at lunch, with a view of the harbour.',
+    en: 'The pass office learned its lesson: only HS256, every signature is checked, “none” is refused. Everything rests on one secret now. The secret was made up over lunch, looking at the harbour.',
     ru: 'Бюро пропусков сделало выводы: только HS256, каждая подпись проверяется, «none» не проходит. Теперь всё держится на одном секрете. Секрет придумали за обедом, с видом на гавань.',
   },
   known: [

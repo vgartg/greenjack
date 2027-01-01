@@ -9,8 +9,8 @@ export const signboard: Mission = {
   title: { en: 'A picture of the shop', ru: 'Фото вывески' },
   weakness: { name: { en: 'Upload of a file that runs', ru: 'Загрузка исполняемого файла' }, cwe: 434 },
   brief: {
-    en: 'Every trader of Polyn may put a picture of their shop on the city map. The site is an old PHP one and lives on the same machine as the lights. Only pictures are taken: the name of the file is looked at very closely.',
-    ru: 'Каждый торговец Полыни может добавить на карту города фото своей лавки. Сайт старый, на PHP, и живёт на одной машине со светофорами. Принимают только картинки: имя файла проверяют очень внимательно.',
+    en: 'Every trader of Polyn may put a picture of their shop on the city map. The site is an old PHP one and lives on the same machine as the lights. Only pictures are accepted, and the site checks the file name.',
+    ru: 'Каждый торговец Полыни может добавить на карту города фото своей лавки. Сайт старый, на PHP, и живёт на одной машине со светофорами. Принимают только картинки, сайт проверяет имя файла.',
   },
   known: [
     { en: 'The site: {{curl -i http://shops.polyn.test/}}', ru: 'Сайт: {{curl -i http://shops.polyn.test/}}' },
@@ -43,8 +43,8 @@ export const signboard: Mission = {
   to: { kind: 'market', name: { en: 'Carpet row', ru: 'Ковровый ряд' } },
   seed: 5,
   lesson: {
-    en: 'The check and the web server read the same name differently, and the folder for pictures was also a folder where scripts run. On a site you may test, try x.png.php, x.pHp, x.phtml, a wrong Content-Type. Then open the file and see whether you get its text or its work.',
-    ru: 'Проверка и веб-сервер по-разному прочитали одно имя, а папка для картинок оказалась папкой, где выполняются скрипты. На сайте, который тебе разрешено проверять, попробуй x.png.php, x.pHp, x.phtml, чужой Content-Type. Потом открой файл и посмотри, что придёт: его текст или результат работы.',
+    en: 'The check and the web server read the same name differently, and the folder for pictures was also a folder where scripts run. On a site you may test, try x.png.php, x.pHp, x.phtml, a wrong Content-Type. Then open the file and see whether the code ran.',
+    ru: 'Проверка и веб-сервер по-разному прочитали одно имя, а папка для картинок оказалась папкой, где выполняются скрипты. На сайте, который тебе разрешено проверять, попробуй x.png.php, x.pHp, x.phtml, чужой Content-Type. Потом открой файл и посмотри, выполнился ли код.',
   },
   fix: {
     ask: { en: 'How should the pictures be taken?', ru: 'Как принимать картинки?' },

@@ -46,7 +46,7 @@ export const plan: Mission = {
   seed: 6,
   lesson: {
     en: 'You sent one request, and the cache repeated its answer to the whole city. Look for headers that change the answer but are not part of the cache\'s key: X-Forwarded-Host, X-Forwarded-Scheme, X-Original-URL. Always add a tail like ?try=1 on a real site, or real visitors will get your experiment.',
-    ru: 'Ты отправил(а) один запрос, а кэш повторил ответ всему городу. Ищи заголовки, которые меняют ответ, но не входят в ключ кэша: X-Forwarded-Host, X-Forwarded-Scheme, X-Original-URL. На настоящем сайте всегда добавляй хвост вроде ?try=1, иначе твой опыт достанется живым посетителям.',
+    ru: 'Хватило одного запроса: кэш раздал ответ всему городу. Ищи заголовки, которые меняют ответ, но не входят в ключ кэша: X-Forwarded-Host, X-Forwarded-Scheme, X-Original-URL. На настоящем сайте всегда добавляй хвост вроде ?try=1, иначе твой опыт достанется живым посетителям.',
   },
   fix: {
     ask: { en: 'What makes the plan safe to share?', ru: 'Как сделать план безопасным для общей полки?' },

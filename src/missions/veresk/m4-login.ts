@@ -41,8 +41,8 @@ export const login: Mission = {
   to: { kind: 'museum', name: { en: 'Library', ru: 'Библиотека' } },
   seed: 54,
   lesson: {
-    en: 'A surname broke the query, which means input was being read as code. That is the whole bug. A single quote in every field is the cheapest test there is, and a database error in the answer is a gift.',
-    ru: 'Фамилия сломала запрос, значит ввод читается как код. В этом вся ошибка. Одинарная кавычка в каждом поле — самая дешёвая проверка, а ошибка базы в ответе — просто подарок.',
+    en: 'A surname broke the query, which means input was being read as code. Try a single quote in every field. If the answer is a database error, you have found it.',
+    ru: 'Фамилия сломала запрос, значит ввод читается как код. Попробуй одинарную кавычку в каждом поле. Если в ответ пришла ошибка базы, дыра найдена.',
   },
   fix: {
     ask: { en: 'Which query is safe?', ru: 'Какой запрос безопасен?' },

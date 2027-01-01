@@ -1,4 +1,3 @@
-import '@fontsource-variable/sofia-sans';
 import '@fontsource-variable/sofia-sans-extra-condensed';
 import '@fontsource-variable/martian-mono';
 import './style.css';

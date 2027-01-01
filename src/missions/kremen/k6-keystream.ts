@@ -64,8 +64,8 @@ export const keystream: Mission = {
   to: { kind: 'villa', name: { en: 'Ski lodge', ru: 'Лыжная база' } },
   seed: 1,
   lesson: {
-    en: 'A stream cipher is safe only while the stream is new each time. One known message gives the stream, and then you both read and write. Encryption is not a signature: nobody checked who had sent the frame.',
-    ru: 'Потоковый шифр надёжен, только пока поток каждый раз новый. Одно известное сообщение отдаёт поток, и дальше можно и читать, и писать. Шифрование — не подпись: кто отправил кадр, никто не проверил.',
+    en: 'A stream cipher is safe only while the stream is new each time. One known message gives you the stream, and with it you can read and write the rest. The frames also carried no signature, so the lights could not tell who had sent them.',
+    ru: 'Потоковый шифр надёжен, только пока поток каждый раз новый. Одно известное сообщение отдаёт поток, и дальше можно и читать, и писать. Подписи в кадрах тоже не было, поэтому светофор не мог понять, кто их отправил.',
   },
   fix: {
     ask: { en: 'What should a radio frame look like?', ru: 'Каким должен быть кадр?' },

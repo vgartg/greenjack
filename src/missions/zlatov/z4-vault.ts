@@ -63,8 +63,8 @@ export const vault: Mission = {
     ],
   },
   lesson: {
-    en: 'The hole was not where the data came in but where it was used later. That is why a scanner that looks at the next answer misses it. Leave a quote in every field you may fill in, then walk through all the pages that show it: cards, reports, exports, admin lists.',
-    ru: 'Дыра была не там, где данные вошли, а там, где их использовали позже. Поэтому сканер, который смотрит на следующий ответ, её не видит. Оставь кавычку в каждом поле, которое можно заполнить, и пройди по всем страницам, где оно всплывёт: карточки, отчёты, выгрузки, списки админа.',
+    en: 'Your name was saved safely and broke a different query later. A scanner that only looks at the next answer misses this. Leave a quote in every field you may fill in, then walk through all the pages that show it: cards, reports, exports, admin lists.',
+    ru: 'Имя сохранили безопасно, а сломало оно другой запрос, позже. Сканер, который смотрит только на следующий ответ, такого не видит. Оставь кавычку в каждом поле, которое можно заполнить, и пройди по всем страницам, где оно всплывёт: карточки, отчёты, выгрузки, списки админа.',
   },
   fix: {
     ask: { en: 'The join form is already safe. What about the card?', ru: 'Форма записи уже безопасна. А что с карточкой?' },

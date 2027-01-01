@@ -65,8 +65,8 @@ export const ambulance: Mission = {
   to: { kind: 'hospital', name: { en: 'Hospital', ru: 'Больница' } },
   seed: 76,
   lesson: {
-    en: 'A checksum catches noise, not people: anyone can count it. The frames also had no counter, so even a plain recording would have worked again. Look for both in any radio, bus or webhook protocol.',
-    ru: 'Контрольная сумма ловит помехи, а не людей: посчитать её может кто угодно. К тому же в кадрах нет счётчика, и сработал бы даже обычный повтор записи. Ищи и то и другое в любом протоколе: радио, шина, вебхук.',
+    en: 'A checksum is there against noise, and anyone can compute it. The frames also had no counter, so replaying a recording would have worked too. Radio, buses and webhooks often miss one of the two or both.',
+    ru: 'Контрольная сумма спасает от помех, но посчитать её может кто угодно. Счётчика в кадрах тоже нет, так что сработал бы и обычный повтор записи. В радио, шинах и вебхуках часто забывают что-то одно, а то и оба.',
   },
   fix: {
     ask: { en: 'What should the frame carry?', ru: 'Что должно быть в кадре?' },

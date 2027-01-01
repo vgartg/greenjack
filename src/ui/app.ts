@@ -559,7 +559,8 @@ export class App {
               'aria-current': m === this.mission ? 'true' : undefined,
               onclick: () => this.open(m),
             },
-            lampRow(on),
+            // Dark lamps on a mission nobody has started say nothing.
+            on.some(Boolean) && lampRow(on),
             String(n),
           );
         }),
@@ -582,8 +583,8 @@ export class App {
           ? '.sound'
         : active!.closest('.town')
           ? '.town'
-          : active!.closest('.leaf')
-            ? '.leaf'
+          : active!.closest('.today')
+            ? '.today'
           : active!.closest('.top-key')
             ? '.top-key'
           : active!.closest('.me')
@@ -618,8 +619,9 @@ export class App {
     const label = fill(t(S.toShift), { date: t(dateOf(m.day!)) });
     return h(
       'button',
-      { type: 'button', class: `leaf${this.progress.solved(m.id) ? ' done' : ''}`, 'aria-label': label, title: label, onclick: () => this.region.show(this.mission, true) },
-      String(dayOfMonth(m.day!)),
+      { type: 'button', class: 'today', 'aria-label': label, title: label, onclick: () => this.region.show(this.mission, true) },
+      h('span', { class: `leaf${this.progress.solved(m.id) ? ' done' : ''}` }, String(dayOfMonth(m.day!))),
+      h('span', {}, t(S.shiftName)),
     );
   }
 

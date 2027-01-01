@@ -85,8 +85,8 @@ export const points: Mission = {
   chase: { patrols: [{ gate: 'N0', after: 2 }], unseen: 12 },
   gear: { tram: 'Y1' },
   lesson: {
-    en: 'The count keeps out recordings, and that is more than many radios do. But whoever can work out the checksum can write a frame that was never sent, with any count they like. Count and key belong together: one against repeats, the other against strangers.',
-    ru: 'Счётчик защищает от записи, и это больше, чем умеют многие радиосистемы. Но кто может посчитать сумму, тот напишет кадр, которого никогда не было, с любым счётчиком. Счётчик и ключ нужны вместе: один от повторов, другой от чужих.',
+    en: 'The count keeps out recordings, and that is more than many radios do. But whoever can work out the checksum can write a frame that was never sent, with any count they like. A frame needs both the count and a signature made with a key.',
+    ru: 'Счётчик защищает от записи, и это больше, чем умеют многие радиосистемы. Но кто может посчитать сумму, тот напишет кадр, которого никогда не было, с любым счётчиком. В кадре нужны и счётчик, и подпись с ключом.',
   },
   fix: {
     ask: { en: 'What should the points check?', ru: 'Что должна проверять стрелка?' },

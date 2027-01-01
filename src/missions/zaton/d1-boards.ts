@@ -41,8 +41,8 @@ export const boards: Mission = {
   limit: 60,
   gear: { signs: [{ id: 'T1', street: 'M-14:M-15' }], flood: 'M-14:M-15' },
   lesson: {
-    en: 'A hidden button is not a lock. Everything a page can do is written in its scripts, and anybody can read them. Collect the addresses from the JavaScript and try each one without the page.',
-    ru: 'Спрятанная кнопка — не замок. Всё, что умеет страница, написано в её скриптах, и прочитать их может каждый. Собери адреса из JavaScript и попробуй каждый без страницы.',
+    en: 'The button was hidden, but the address behind it still worked. Collect the addresses from a page’s JavaScript and try each one directly.',
+    ru: 'Кнопку спрятали, а адрес за ней работал. Собери адреса из JavaScript страницы и попробуй каждый напрямую.',
   },
   fix: {
     ask: { en: 'Where does the check belong?', ru: 'Где место проверке?' },

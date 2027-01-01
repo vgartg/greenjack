@@ -41,8 +41,8 @@ export const ping: Mission = {
   to: { kind: 'garage', name: { en: 'Customs', ru: 'Таможня' } },
   seed: 1,
   lesson: {
-    en: 'The server glued your text into a command line, and a shell reads the whole line. Look for this in every feature that wraps a program: ping, archive, convert, print, backup. If no output comes back, a pause does: ;sleep 5',
-    ru: 'Сервер вклеил твой текст в командную строку, а шелл читает её целиком. Ищи такое в каждой функции, которая оборачивает программу: ping, архив, конвертация, печать, бэкап. Если вывода не видно, видно паузу: ;sleep 5',
+    en: 'Your text was pasted into a command line, and the shell ran all of it. Archives, converters, printing and backups are often built this way. When you get no output back, try ;sleep 5 and time the answer.',
+    ru: 'Твой текст вставили в командную строку, и шелл выполнил её целиком. Так часто устроены архивы, конвертеры, печать и бэкапы. Если вывода не видно, попробуй ;sleep 5 и засеки время ответа.',
   },
   fix: {
     ask: { en: 'How should the page run ping?', ru: 'Как страничке запускать ping?' },

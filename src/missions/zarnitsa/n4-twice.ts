@@ -10,8 +10,8 @@ export const twice: Mission = {
   title: { en: 'One welcome gift', ru: 'Один подарок новичку' },
   weakness: { name: { en: 'Race condition', ru: 'Состояние гонки' }, cwe: 362 },
   brief: {
-    en: 'The taxi drivers of Zarnitsa buy green light with points. A newcomer gets one point as a gift, once. A pass costs three. The accounts are kept carefully: the gift is checked before it is given. Before, that is the word.',
-    ru: 'Таксисты Зарницы покупают зелёный свет за баллы. Новичку дарят один балл, один раз. Пропуск стоит три. Учёт аккуратный: перед выдачей подарок проверяют. Перед выдачей — вот это и важно.',
+    en: 'The taxi drivers of Zarnitsa buy green light with points. A newcomer gets one point as a gift, once. A pass costs three. The accounts are kept carefully: the gift is checked before it is given.',
+    ru: 'Таксисты Зарницы покупают зелёный свет за баллы. Новичку дарят один балл, один раз. Пропуск стоит три. Учёт аккуратный: перед выдачей подарок проверяют.',
   },
   known: [
     { en: 'Sign up: {{curl -X POST http://taxi.zarnitsa.test/join}}', ru: 'Записаться: {{curl -X POST http://taxi.zarnitsa.test/join}}' },
@@ -42,8 +42,8 @@ export const twice: Mission = {
   to: { kind: 'villa', name: { en: 'Lake house', ru: 'Дом у озера' } },
   seed: 4,
   lesson: {
-    en: 'Check first, write afterwards: in the gap between the two many requests fit. Look for everything that may be done once or only while there is enough: gifts, coupons, votes, withdrawals. Send the same request several times at once.',
-    ru: 'Сначала проверить, потом записать: в зазор между ними помещается много запросов. Ищи всё, что можно сделать один раз или пока хватает остатка: подарки, купоны, голоса, списания. Отправь один и тот же запрос несколько раз одновременно.',
+    en: 'Between the check and the write there was time for more requests. Gifts, coupons, votes and withdrawals are all worth sending several times at once.',
+    ru: 'Между проверкой и записью успели пройти ещё запросы. Подарки, купоны, голоса и списания стоит отправлять несколько раз одновременно.',
   },
   fix: {
     ask: { en: 'How is the gift given only once?', ru: 'Как выдать подарок только один раз?' },

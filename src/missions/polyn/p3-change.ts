@@ -11,8 +11,8 @@ export const change: Mission = {
   title: { en: 'Keep the change', ru: 'Сдачи не надо' },
   weakness: { name: { en: 'Rounding in your favour', ru: 'Округление в твою пользу' }, cwe: 1339 },
   brief: {
-    en: 'The toll roads of Polyn take tokens. A token costs one coin, a day pass with the right to switch lights costs one token. The exchange counts money in hundredths and is very proud of its exact sums. Your purse is empty.',
-    ru: 'На платных дорогах Полыни расплачиваются жетонами. Жетон стоит одну монету, дневной пропуск с правом переключать светофоры — один жетон. Обменник считает деньги до сотых и очень гордится точностью. Твой кошелёк пуст.',
+    en: 'The toll roads of Polyn take tokens. A token costs one coin, a day pass with the right to switch lights costs one token. The exchange rounds to hundredths. Your purse is empty.',
+    ru: 'На платных дорогах Полыни расплачиваются жетонами. Жетон стоит одну монету, дневной пропуск с правом переключать светофоры — один жетон. Обменник округляет до сотых. Твой кошелёк пуст.',
   },
   known: [
     { en: 'The purse: {{http://toll.polyn.test/purse}}', ru: 'Кошелёк: {{http://toll.polyn.test/purse}}' },

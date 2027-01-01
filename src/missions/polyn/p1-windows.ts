@@ -10,8 +10,8 @@ export const windows: Mission = {
   title: { en: 'Three windows', ru: 'Три окна' },
   weakness: { name: { en: 'A step that can be skipped', ru: 'Шаг, который можно пропустить' }, cwe: 841 },
   brief: {
-    en: 'In Polyn everything has a price. A permit to switch the lights costs 5000, and there are three windows for it: apply, pay, collect. Each window sends you on to the next one. You have no money, but you know how to walk.',
-    ru: 'В Полыни всё платное. Разрешение переключать светофоры стоит 5000, и выдают его в трёх окнах: подать заявку, оплатить, забрать. Каждое окно отправляет к следующему. Денег у тебя нет, зато ходить ты умеешь.',
+    en: 'In Polyn everything has a price. A permit to switch the lights costs 5000, and there are three windows for it: apply, pay, collect. Each window sends you on to the next one. You have no money.',
+    ru: 'В Полыни всё платное. Разрешение переключать светофоры стоит 5000, и выдают его в трёх окнах: подать заявку, оплатить, забрать. Каждое окно отправляет к следующему. Денег у тебя нет.',
   },
   known: [
     { en: 'The rules: {{http://permit.polyn.test/}}', ru: 'Порядок: {{http://permit.polyn.test/}}' },
@@ -25,7 +25,7 @@ export const windows: Mission = {
     },
     {
       en: 'The second window wants money. What does the third one ask for, and does it know whether you have been to the second?',
-      ru: 'Второму окну нужны деньги. А что спрашивает третье, и знает ли оно, что ты был(а) во втором?',
+      ru: 'Второму окну нужны деньги. А что спрашивает третье, и знает ли оно, что было во втором?',
       done: sent(/\/collect\b/),
     },
     {

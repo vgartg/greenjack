@@ -13,8 +13,8 @@ export const diagnostics: Mission = {
     { name: { en: 'Command injection', ru: 'Внедрение команд' }, cwe: 78 },
   ],
   brief: {
-    en: 'The controller now asks for a certificate, so reaching the inner network is no longer enough. But there is also a diagnostics page in there, for the mechanics. Nobody protected it: who could possibly get in?',
-    ru: 'Контроллер теперь требует сертификат, и просто попасть во внутреннюю сеть уже мало. Но там же стоит страничка диагностики для механиков. Её никто не защищал: ну кто туда попадёт?',
+    en: 'The controller now asks for a certificate, so reaching the inner network is no longer enough. But there is also a diagnostics page in there, for the mechanics. It has no protection.',
+    ru: 'Контроллер теперь требует сертификат, и просто попасть во внутреннюю сеть уже мало. Но там же стоит страничка диагностики для механиков. Защиты у неё нет.',
   },
   known: [
     {
@@ -43,8 +43,8 @@ export const diagnostics: Mission = {
   to: { kind: 'warehouse', name: { en: 'Ore store', ru: 'Склад руды' } },
   seed: 1,
   lesson: {
-    en: 'SSRF is a door, not a treasure: its price is the weakest page behind it. Inner tools are written without fear of strangers, so once you are inside, look for the oldest and simplest one.',
-    ru: 'SSRF — это дверь, а не клад: она стоит столько, сколько самая слабая страница за ней. Внутренние инструменты пишут, не опасаясь чужих, поэтому, попав внутрь, ищи самый старый и простой.',
+    en: 'SSRF is worth as much as the weakest page it can reach. Internal tools are rarely protected, and old ones almost never.',
+    ru: 'SSRF опасна настолько, насколько слаба страница, до которой она достаёт. Внутренние инструменты защищают редко, а старые почти никогда.',
   },
   fix: {
     ask: { en: 'Only one change fits into tonight. Which one?', ru: 'Сегодня ночью успеваем одну правку. Какую?' },

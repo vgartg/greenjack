@@ -23,7 +23,7 @@ export abstract class Page {
     const held = this.el.contains(document.activeElement) ? document.activeElement : null;
     const key = held?.getAttribute('data-key');
     this.el.replaceChildren(
-      h('div', { class: 'top' }, h('h2', { tabindex: '-1' }, title), h('button', { type: 'button', class: 'key', onclick: toCity }, t(S.toCity))),
+      h('div', { class: 'top' }, h('h2', { tabindex: '-1' }, title), h('button', { type: 'button', class: 'key quiet', onclick: toCity }, t(S.toCity))),
       ...content.filter((c): c is Node => !!c),
     );
     if (held) (key ? this.el.querySelector<HTMLElement>(`[data-key="${key}"]`) : this.el.querySelector<HTMLElement>('h2'))?.focus({ preventScroll: true });

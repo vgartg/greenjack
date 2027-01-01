@@ -13,8 +13,8 @@ export const yasen: City = {
   id: 'yasen',
   name: { en: 'Yasen', ru: 'Ясень' },
   about: {
-    en: 'An old town with streets for people on foot, a tram on the grass and a camera on every second corner. What is forbidden here is done with things: posts, points, lenses. And every thing has an address.',
-    ru: 'Старый город: пешеходные улицы, трамвай по траве и камера на каждом втором углу. Запрещают здесь не знаки, а вещи: столбики, стрелки, объективы. И у каждой вещи есть адрес в сети.',
+    en: 'An old town with streets for people on foot, a tram on the grass and a camera on every second corner. Posts, tram points and cameras are all connected to the network.',
+    ru: 'Старый город: пешеходные улицы, трамвай по траве и камера на каждом втором углу. Столбики, стрелки и камеры подключены к сети.',
   },
   after: 'polyn',
   map: new CityMap({

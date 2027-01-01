@@ -55,8 +55,8 @@ export const directory: Mission = {
   to: { kind: 'villa', name: { en: 'Cottage', ru: 'Коттедж' } },
   seed: 2,
   lesson: {
-    en: 'The desk was careful and fell anyway: a weak neighbour shared its database, and the second factor could be counted through. Two factors help only if each one holds by itself.',
-    ru: 'Пульт был аккуратен и всё равно упал: слабый сосед делил с ним базу, а второй фактор можно было просто перебрать. Два фактора помогают, только если каждый держится сам.',
+    en: 'The desk itself had no hole. The phone book read from the same database, and nobody limited the tries for the phone code.',
+    ru: 'В самом пульте дыры не было. Но телефонная книга читала ту же базу, а число попыток для кода с телефона никто не ограничил.',
   },
   fix: {
     ask: { en: 'The phone book is being patched. What else has to change first?', ru: 'Телефонную книгу уже чинят. Что ещё нужно менять в первую очередь?' },

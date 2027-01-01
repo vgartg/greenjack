@@ -26,8 +26,8 @@ export const timetable: Mission = {
     { name: { en: 'Trust in a client-supplied address', ru: 'Доверие к адресу, который прислал клиент' }, cwe: 290 },
   ],
   brief: {
-    en: 'Bus companies send their timetables as XML, the format of serious people. The import page answers with what it has understood. The signal service wants a key and accepts only its own network.',
-    ru: 'Автобусные компании присылают расписания в XML, формате серьёзных людей. Страница импорта отвечает тем, что поняла. Служба светофоров требует ключ и принимает только свою сеть.',
+    en: 'Bus companies send their timetables as XML, and the import page shows what it has read. The signal service wants a key and accepts only its own network.',
+    ru: 'Автобусные компании присылают расписания в XML, а страница импорта показывает, что прочитала. Служба светофоров требует ключ и принимает только свою сеть.',
   },
   known: [
     {
@@ -61,8 +61,8 @@ export const timetable: Mission = {
   to: { kind: 'hotel', name: { en: 'Hotel', ru: 'Гостиница' } },
   seed: 1,
   lesson: {
-    en: 'The parser did what the standard says. XML also hides inside .docx, .svg, SOAP and SAML, so an upload of pictures may be an XML import. And the comment in the settings was worth as much as the key.',
-    ru: 'Парсер сделал то, что велит стандарт. XML прячется и внутри .docx, .svg, SOAP и SAML, так что загрузка картинок может оказаться импортом XML. А комментарий в настройках стоил не меньше ключа.',
+    en: 'Reading files through entities is part of the XML standard, and the parser had it switched on. XML is also inside .docx, .svg, SOAP and SAML, so an image upload can have the same hole.',
+    ru: 'Читать файлы через сущности разрешает сам стандарт XML, и в парсере это не отключили. XML есть и внутри .docx, .svg, SOAP и SAML, так что та же дыра бывает в загрузке картинок.',
   },
   fix: {
     ask: { en: 'What goes into the import?', ru: 'Что поправить в импорте?' },

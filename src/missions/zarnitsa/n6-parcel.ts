@@ -42,8 +42,8 @@ export const parcel: Mission = {
   to: { kind: 'garage', name: { en: 'Workshop', ru: 'Мастерская' } },
   seed: 8,
   lesson: {
-    en: 'You have not touched a single server of the city. It fetched your code by itself, because it had asked for a name and not for an owner. Look for names of inner packages in scripts, logs and source maps, and check whether they are free on the public shelf. In a real test agree on that first: you would be running code on somebody’s build server.',
-    ru: 'Ни одного сервера города ты не касался(ась). Он сам принёс твой код, потому что спрашивал имя, а не хозяина. Ищи имена внутренних пакетов в скриптах, журналах и картах исходников и проверяй, свободны ли они на общей полке. В настоящей проверке сначала договорись об этом: твой код выполнится на чужом сервере сборки.',
+    en: 'The build server downloaded your code by itself, because it only looked at the name of the package. Look for names of internal packages in scripts, logs and source maps, and check whether they are free on the public shelf. In a real test agree on that first: you would be running code on somebody’s build server.',
+    ru: 'Сервер сборки сам скачал твой код, потому что смотрел только на имя пакета. Ищи имена внутренних пакетов в скриптах, журналах и картах исходников и проверяй, свободны ли они на общей полке. В настоящей проверке сначала договорись об этом: твой код выполнится на чужом сервере сборки.',
   },
   fix: {
     ask: { en: 'How does the build take the right part?', ru: 'Как сборке взять правильную деталь?' },

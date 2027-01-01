@@ -15,8 +15,8 @@ export const zarnitsa: City = {
   id: 'zarnitsa',
   name: { en: 'Zarnitsa', ru: 'Зарница' },
   about: {
-    en: 'A science town around a lake, a few years ahead of the others. AI helpers, GraphQL, caches and build servers: the holes here are younger than the lights.',
-    ru: 'Наукоград вокруг озера, на несколько лет впереди остальных. ИИ-помощники, GraphQL, кэши и серверы сборки: дыры здесь моложе светофоров.',
+    en: 'A science town around a lake, a few years ahead of the others. AI helpers, GraphQL, caches and build servers: the holes here are recent ones.',
+    ru: 'Наукоград вокруг озера, на несколько лет впереди остальных. ИИ-помощники, GraphQL, кэши и серверы сборки: дыры здесь появились недавно.',
   },
   after: 'solonets',
   map: new CityMap({

@@ -39,8 +39,8 @@ export const posts: Mission = {
   chase: { patrols: [{ gate: 'W0', after: 3 }, { gate: 'N0', after: 6 }] },
   gear: { posts: true },
   lesson: {
-    en: 'The guard did say no, but only to you: nothing was written down, and the last step believed that whoever comes to it has been let through. In everything with an approval, see what happens after a refusal. Often the next address still answers.',
-    ru: 'Охранник отказал, но только тебе: нигде это не записали, а последний шаг верил, что до него доходят только с разрешением. Везде, где что-то согласуют, проверяй, что будет после отказа. Часто следующий адрес всё ещё отвечает.',
+    en: 'The refusal was only shown to you and never saved, and the last step did not check it. Wherever something needs approval, get refused once and call the next address anyway.',
+    ru: 'Отказ только показали на экране: его не сохранили, а последний шаг ничего не проверил. Везде, где что-то согласуют, получи отказ и всё равно вызови следующий адрес.',
   },
   fix: {
     ask: { en: 'What should the third step look at?', ru: 'На что должен смотреть третий шаг?' },

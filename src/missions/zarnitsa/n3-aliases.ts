@@ -46,8 +46,8 @@ export const aliases: Mission = {
   to: { kind: 'market', name: { en: 'Market', ru: 'Рынок' } },
   seed: 2,
   lesson: {
-    en: 'The limit stood at the door and counted envelopes, not what was inside. Wherever one request can hold many actions, aliases in GraphQL, arrays in JSON, batches, check whether the limit sees all of them.',
-    ru: 'Ограничение стояло у двери и считало конверты, а не то, что внутри. Везде, где в один запрос помещается много действий — алиасы в GraphQL, массивы в JSON, пакетные вызовы, — проверяй, видит ли ограничение каждое из них.',
+    en: 'The limit counted requests, and one request held a thousand tries. GraphQL aliases, JSON arrays and batch calls all allow this, so check what exactly a limit counts.',
+    ru: 'Ограничение считало запросы, а в один запрос поместилась тысяча попыток. Так можно с алиасами GraphQL, массивами JSON и пакетными вызовами, поэтому проверяй, что именно считает ограничение.',
   },
   fix: {
     ask: { en: 'Where does the limit belong?', ru: 'Где должно стоять ограничение?' },

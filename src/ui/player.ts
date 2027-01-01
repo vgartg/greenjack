@@ -156,7 +156,8 @@ export class PlayerPage extends Page {
     return h(
       'section',
       {},
-      h('h3', {}, t(S.skills)),
+      // Without a name the page itself is called so.
+      !!(this.card || this.account.me) && h('h3', {}, t(S.skills)),
       h('p', { class: 'note' }, t(own ? S.skillsNote : S.skillsTheirs)),
       h(
         'ul',
@@ -184,7 +185,7 @@ export class PlayerPage extends Page {
               }),
               h('span', {}, `${done}/${list.length}`),
             ),
-            own && (next ? h('button', { type: 'button', class: 'key', 'data-key': s.id, onclick: () => this.onPick(next) }, t(S.train)) : h('small', { class: 'after' }, t(left.length ? S.trainShut : S.trainDone))),
+            own && (next ? h('button', { type: 'button', class: 'train', 'data-key': s.id, onclick: () => this.onPick(next) }, t(S.train)) : h('small', { class: 'after' }, t(left.length ? S.trainShut : S.trainDone))),
           );
         }),
       ),

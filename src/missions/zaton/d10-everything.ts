@@ -134,8 +134,8 @@ export const everything: Mission = {
     garage: { id: 'G1', after: 'M-15', name: { en: 'Net loft', ru: 'Сетной сарай' } },
   },
   lesson: {
-    en: 'None of these holes looks terrible in a report. Together they hand over a city. When you write up findings, show what they do in combination: that is what gets them fixed.',
-    ru: 'В отчёте ни одна из этих дыр не выглядит страшной. Вместе они отдают целый город. Описывая находки, показывай, что получается из их сочетания: именно после этого их чинят.',
+    en: 'Taken one by one, these holes would sit at the bottom of a report. Write down what they do in combination, and they get fixed.',
+    ru: 'Поодиночке эти дыры оказались бы в самом низу отчёта. Опиши, что получается из их сочетания, и их починят.',
   },
   fix: {
     ask: { en: 'The city can afford one thing this year. Which?', ru: 'В этом году город потянет что-то одно. Что выбрать?' },

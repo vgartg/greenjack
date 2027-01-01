@@ -57,8 +57,8 @@ export const receipt: Mission = {
     ],
   },
   lesson: {
-    en: 'The signature was genuine, it just did not say anything about the order. For every signed message ask three things: what is covered, how old may it be, and can it be used twice. Webhooks fail this test surprisingly often.',
-    ru: 'Подпись была настоящая, только о самом приказе она ничего не говорила. Про каждое подписанное сообщение спрашивай три вещи: что покрыто, каким старым оно может быть и сработает ли дважды. Вебхуки проваливают эту проверку удивительно часто.',
+    en: 'The signature was genuine but did not cover the order itself. With any signed message, check which fields are signed, how long it stays valid and whether it works a second time. Webhooks often get this wrong.',
+    ru: 'Подпись была настоящая, но сам приказ не покрывала. В любом подписанном сообщении проверь, какие поля подписаны, сколько оно живёт и сработает ли второй раз. С вебхуками тут ошибаются часто.',
   },
   fix: {
     ask: { en: 'What should the clock sign?', ru: 'Что должны подписывать часы?' },

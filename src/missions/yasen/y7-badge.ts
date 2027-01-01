@@ -55,8 +55,8 @@ export const badge: Mission = {
   chase: { patrols: [{ gate: 'W0', after: 3 }, { gate: 'N1', after: 8 }] },
   gear: { posts: true, tram: 'Y1', cameras: [{ id: 'C1', at: 'M-09' }, { id: 'C2', at: 'M-28' }] },
   lesson: {
-    en: 'The seal was strong, nobody broke it. A machine with the right to sign signed what a stranger had dictated, and another machine read it as its own order. Where one key serves several purposes, look for the one that signs for everybody.',
-    ru: 'Печать была крепкой, её никто не ломал. Машина с правом подписи подписала то, что продиктовал чужой, а другая машина прочитала это как приказ. Где один ключ служит для разных дел, ищи то, которое подписывает всем подряд.',
+    en: 'The till signed whatever you typed, and the control room trusted the same key. If one key is used in several places, find the one that signs text from strangers.',
+    ru: 'Касса подписала всё, что ей прислали, а диспетчерская доверяла тому же ключу. Если один ключ работает в нескольких местах, найди то, где подписывают чужой текст.',
   },
   fix: {
     ask: { en: 'How do receipts stop being badges?', ru: 'Как сделать, чтобы чек не становился пропуском?' },

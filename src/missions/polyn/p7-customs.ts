@@ -16,8 +16,8 @@ export const customs: Mission = {
     { name: { en: 'CORS that trusts a weak neighbour', ru: 'CORS, который верит слабому соседу' }, cwe: 942 },
   ],
   brief: {
-    en: 'The customs of Polyn have learnt from the last weeks. Uploaded files are never run on the server, and the API answers only to sites of its own. An officer looks at every paper you send. Two patrols are already after the car.',
-    ru: 'Таможня Полыни учла последние недели. Загруженные файлы на сервере больше не выполняются, а API отвечает только своим сайтам. Каждую присланную бумагу смотрит инспектор. За машиной уже едут два патруля.',
+    en: 'After the break-ins customs changed the rules. Uploaded files are never run on the server, and the API answers only to sites of its own. An officer looks at every paper you send. Two patrols are already after the car.',
+    ru: 'После взломов таможня сменила правила. Загруженные файлы на сервере больше не выполняются, а API отвечает только своим сайтам. Каждую присланную бумагу смотрит инспектор. За машиной уже едут два патруля.',
   },
   known: [
     { en: 'Papers: {{curl -d "name=list.pdf&data=ten carpets" http://papers.polyn.test/upload}}', ru: 'Бумаги: {{curl -d "name=list.pdf&data=ten carpets" http://papers.polyn.test/upload}}' },
@@ -58,8 +58,8 @@ export const customs: Mission = {
     ],
   },
   lesson: {
-    en: 'Each half looked fine: files are not run on the server, strangers are not trusted. But trust in a site is trust in everybody who can put something there. When you find a place to leave a file, ask who believes its address: CORS, cookies for the whole domain, a list of allowed scripts.',
-    ru: 'По отдельности всё выглядело хорошо: файлы на сервере не выполняются, чужим не верят. Но доверие к сайту — это доверие ко всем, кто может что-то туда положить. Если нашлось место, где можно оставить файл, спроси, кто верит его адресу: CORS, cookie на весь домен, список разрешённых скриптов.',
+    en: 'Uploads did not run on the server, and the API refused foreign sites. But it trusted the upload site, where anybody can put a page. When you find a place to leave a file, ask who believes its address: CORS, cookies for the whole domain, a list of allowed scripts.',
+    ru: 'Файлы на сервере не выполнялись, и чужим сайтам API отказывал. Но он доверял сайту с загрузками, а туда страницу может положить кто угодно. Если нашлось место, где можно оставить файл, спроси, кто верит его адресу: CORS, cookie на весь домен, список разрешённых скриптов.',
   },
   fix: {
     ask: { en: 'Which change breaks the chain for good?', ru: 'Какая правка разорвёт цепочку надёжно?' },

@@ -44,8 +44,8 @@ export const crossing: Mission = {
   chase: { patrols: [{ gate: 'N0', after: 3 }, { gate: 'S4', after: 4 }] },
   gear: { bridges: [{ id: 'B1', street: 'M-08:M-14' }, { id: 'B2', street: 'M-10:M-16' }, { id: 'B3', street: 'M-12:M-18' }] },
   lesson: {
-    en: 'A number that is given out in order is a name, not a secret. When you get an order number, an invite or a reset link, get two in a row and compare. If you can guess the third, so can everybody.',
-    ru: 'Номер, который выдают по порядку, — это имя, а не секрет. Получив номер заказа, приглашение или ссылку для сброса, возьми два подряд и сравни. Если можешь угадать третий, угадает кто угодно.',
+    en: 'The numbers go up one by one, so anybody can guess the next. When you get an order number, an invite or a reset link, take two in a row and compare them.',
+    ru: 'Номера идут по порядку, и следующий угадает кто угодно. Получив номер заказа, приглашение или ссылку для сброса, возьми два подряд и сравни.',
   },
   fix: {
     ask: { en: 'What should a pass look like?', ru: 'Каким должен быть пропуск?' },

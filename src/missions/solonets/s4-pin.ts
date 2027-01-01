@@ -10,8 +10,8 @@ export const pin: Mission = {
   title: { en: 'Four digits', ru: 'Четыре цифры' },
   weakness: { name: { en: 'No limit on attempts', ru: 'Нет ограничения на число попыток' }, cwe: 307 },
   brief: {
-    en: 'The fish market has its own panel on the wall, with a PIN of four digits. It was set by the director in person and he told nobody. The panel is patient.',
-    ru: 'У рыбного рынка свой щиток на стене, с PIN из четырёх цифр. Директор ставил его лично и никому не сказал. Щиток терпелив.',
+    en: 'The fish market has its own panel on the wall, with a PIN of four digits. It was set by the director in person and he told nobody.',
+    ru: 'У рыбного рынка свой щиток на стене, с PIN из четырёх цифр. Директор ставил его лично и никому не сказал.',
   },
   known: [
     { en: 'Unlock: {{curl -d "pin=0000" http://panel.solonets.test/unlock}}', ru: 'Открыть: {{curl -d "pin=0000" http://panel.solonets.test/unlock}}' },
@@ -42,8 +42,8 @@ export const pin: Mission = {
   to: { kind: 'hotel', name: { en: 'Restaurant', ru: 'Ресторан' } },
   seed: 1,
   lesson: {
-    en: 'Ten thousand options are nothing for a loop. Check every place that asks for something short: PINs, codes from messages, coupons, invite numbers. On a real target ask first how many requests are allowed.',
-    ru: 'Десять тысяч вариантов для цикла — ничто. Проверяй все места, где спрашивают что-то короткое: PIN, коды из SMS, купоны, номера приглашений. На настоящей цели сначала узнай, сколько запросов разрешено.',
+    en: 'A loop gets through ten thousand options in seconds. The same goes for SMS codes, coupons and invite numbers. On a real target ask first how many requests are allowed.',
+    ru: 'Десять тысяч вариантов цикл перебирает за секунды. С кодами из SMS, купонами и номерами приглашений то же самое. На настоящей цели сначала узнай, сколько запросов разрешено.',
   },
   fix: {
     ask: { en: 'What stops the guessing?', ru: 'Что остановит перебор?' },

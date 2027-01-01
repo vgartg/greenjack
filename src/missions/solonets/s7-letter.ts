@@ -40,8 +40,8 @@ export const letter: Mission = {
   to: { kind: 'villa', name: { en: 'Dispatcher', ru: 'Диспетчер' } },
   seed: 3,
   lesson: {
-    en: 'The browser adds cookies by the address of the request and does not ask who thought of it. So the server saw an honest dispatcher. Look for actions that work with a GET, or with a POST that carries no token of its own.',
-    ru: 'Браузер добавляет cookie по адресу запроса и не спрашивает, кто его придумал. Поэтому сервер увидел честного диспетчера. Ищи действия, которые срабатывают от GET или от POST без собственного токена.',
+    en: 'The browser attached the dispatcher’s cookie because of the address, whoever wrote the link. Actions that work with a GET, or with a POST without its own token, can be triggered like this from any page.',
+    ru: 'Браузер приложил cookie диспетчера из-за адреса, а кто придумал ссылку, ему всё равно. Любое действие, которое срабатывает от GET или от POST без отдельного токена, можно так запустить с чужой страницы.',
   },
   fix: {
     ask: { en: 'How does the desk tell its own page from a foreign link?', ru: 'Как пульту отличить свою страницу от чужой ссылки?' },

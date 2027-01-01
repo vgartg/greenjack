@@ -10,8 +10,8 @@ export const promotion: Mission = {
   title: { en: 'Self promotion', ru: 'Повышение по службе' },
   weakness: { name: { en: 'Mass assignment', ru: 'Массовое присваивание полей' }, cwe: 915 },
   brief: {
-    en: 'You are an intern in the traffic office. Interns may look at the map and keep their profile up to date. The office is proud of its new profile page.',
-    ru: 'Ты стажёр в дорожном центре. Стажёрам можно смотреть на карту и следить за своим профилем. Центр очень гордится новой страницей профиля.',
+    en: 'You are an intern in the traffic office. Interns may look at the map and keep their profile up to date. The profile page was redone last month.',
+    ru: 'Ты стажёр в дорожном центре. Стажёрам можно смотреть на карту и следить за своим профилем. Страницу профиля переделали месяц назад.',
   },
   known: [
     { en: 'Profile: {{http://office.veresk.test/api/profile}}', ru: 'Профиль: {{http://office.veresk.test/api/profile}}' },

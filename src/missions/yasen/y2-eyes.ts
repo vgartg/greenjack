@@ -41,8 +41,8 @@ export const eyes: Mission = {
   limit: 95,
   gear: { cameras: [{ id: 'C1', at: 'M-08' }, { id: 'C2', at: 'M-20' }, { id: 'C3', at: 'M-28' }] },
   lesson: {
-    en: 'The server asked who you are and forgot to ask whether this one is yours. With cameras, locks and meters that is worse than with pages: a number in the address is a thing on somebody\'s wall. Take your own device, change the number, and see who answers.',
-    ru: 'Сервер спросил, кто ты, и забыл спросить, твоё ли это. С камерами, замками и счётчиками это хуже, чем со страницами: номер в адресе — вещь на чьей-то стене. Возьми своё устройство, поменяй номер и посмотри, кто ответит.',
+    en: 'The server asked who you are and forgot to ask whether this one is yours. Real cameras, locks and meters have had this hole. Take your own device, change the number and see what comes back.',
+    ru: 'Сервер спросил, кто ты, и забыл спросить, твоё ли это. Такое находили в настоящих камерах, замках и счётчиках. Возьми своё устройство, поменяй номер и посмотри, что придёт.',
   },
   fix: {
     ask: { en: 'What is missing before the recording starts?', ru: 'Чего не хватает перед запуском записи?' },

@@ -18,7 +18,7 @@ The cities, their servers and the radio bus are simulated inside the page. `curl
 
 A mission has three lamps: the car has arrived, the hole is closed, no hints were used. The fix lamp is only given for a right answer at the first try. A lost lamp can be earned back by playing the mission again from memory. Lamps give ranks, and enough finished missions open the next city. "Top" in the header shows the five players with the most lamps, and a page with the first twenty; everybody below sees only their own count. Names appear there, as in the table of the day, unless their owner has hidden them in the account.
 
-After a mission there is a debrief: your own request, the same kind of hole in ordinary code with and without the bug, how to look for it, and where to read more. The player's page shows which kinds of holes are practised and which are not, with a key that jumps to the next mission of that kind, and 22 awards. Others can open the page unless it is hidden; its address is a random string, which the owner can change.
+After a mission there is a debrief: your own request, the same kind of hole in ordinary code with and without the bug, how to look for it, and where to read more. The player's page shows which kinds of holes are practised and which are not, with a key that jumps to the next mission of that kind, and 23 awards. Others can open the page unless it is hidden; its address is a random string, which the owner can change.
 
 The city runs at half, normal or double speed. Sound is off until you turn it on.
 
@@ -56,7 +56,7 @@ The server keeps the time itself and replays your requests against its own copy 
 
 ## Missions by players
 
-In the editor you pick a town, lead a route across the map, and choose the hole, the time of day and the patrols. A mission can be shared only after its author has driven through it, and the server repeats that run before it gives out a link.
+In the editor you pick a town, draw a route across the map, and choose the hole, the time of day and the patrols. A mission can be shared only after its author has driven through it, and the server repeats that run before it gives out a link.
 
 A mission is put together from parts of the game, so there is no code of strangers in it, only a title and a description. Those are plain text, and links, contacts and rude words are refused. A new mission opens by its link alone. To get on the public list it has to be approved by me, and three complaints from different players take down one that nobody has approved.
 

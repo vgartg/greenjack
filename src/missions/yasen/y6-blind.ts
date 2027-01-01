@@ -58,8 +58,8 @@ export const blind: Mission = {
   chase: { patrols: [{ gate: 'S1', after: 3 }, { gate: 'S3', after: 8 }] },
   gear: { tram: 'Y1', cameras: [{ id: 'C1', at: 'M-21' }, { id: 'C2', at: 'M-04' }], unmarked: true },
   lesson: {
-    en: 'Whatever watches can be watched: a picture says where its camera hangs, and real searches for cameras work in the same way. The holes are older than you: text glued into a command, and two programs that do not agree on what a request is.',
-    ru: 'За тем, кто смотрит, тоже можно посмотреть: картинка сама говорит, где висит камера, и настоящие камеры находят так же. А дыры старше тебя: текст, вклеенный в команду, и две программы, которые по-разному понимают один запрос.',
+    en: 'A picture is enough to find out where a camera hangs, and real cameras are located the same way. Then your text ran as a command, and a header changed the method after the proxy had checked it.',
+    ru: 'По картинке можно понять, где висит камера, и настоящие камеры находят так же. Дальше твой текст выполнился как команда, а заголовок подменил метод уже после проверки в прокси.',
   },
   fix: {
     ask: { en: 'The depot: how are the points closed?', ru: 'Депо: как закрыть стрелки?' },

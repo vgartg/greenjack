@@ -24,8 +24,8 @@ export const mainBoard: Mission = {
     { name: { en: 'Mass assignment', ru: 'Массовое присваивание' }, cwe: 915 },
   ],
   brief: {
-    en: 'The heart of the whole network and the longest road around the mountain. A strong key, checked signatures, roles, and on top of that a list of districts for every operator. Everything you know may be of use.',
-    ru: 'Сердце всей сети и самая длинная дорога вокруг горы. Стойкий ключ, проверка подписи, роли, а сверху ещё и список районов у каждого оператора. Пригодиться может всё, что ты знаешь.',
+    en: 'The whole network is run from here, and the road goes all the way round the mountain. The key is strong, signatures are checked, and every operator has a role and a list of districts.',
+    ru: 'Отсюда управляют всей сетью, а дорога идёт вокруг всей горы. Ключ стойкий, подписи проверяются, у каждого оператора своя роль и свой список районов.',
   },
   known: [
     { en: 'Visitor token: {{http://main.kremen.test/visitor}}', ru: 'Токен посетителя: {{http://main.kremen.test/visitor}}' },
@@ -64,8 +64,8 @@ export const mainBoard: Mission = {
   to: { kind: 'office', name: { en: 'Main board', ru: 'Главный щит' } },
   seed: 1,
   lesson: {
-    en: 'A talkative error, a file name taken from the token, a field too many in a card. Each of them would be a line at the bottom of a report. Together they are the main board. When you write a report, show the chain: it explains the price of the small things.',
-    ru: 'Болтливая ошибка, имя файла из токена, лишнее поле в карточке. Каждая по отдельности — строчка в конце отчёта. Вместе они — главный щит. Когда пишешь отчёт, показывай цепочку: она объясняет цену мелочей.',
+    en: 'You used an error message that said too much, a file name taken from the token and an extra field in a card. Separately each would be rated low. In a report, describe the whole chain, or nobody will hurry to fix them.',
+    ru: 'Пригодились слишком подробная ошибка, имя файла из токена и лишнее поле в карточке. Поодиночке каждой дали бы низкий уровень. В отчёте описывай всю цепочку, иначе чинить их никто не поторопится.',
   },
   fix: {
     ask: { en: 'How should the server choose the key?', ru: 'Как серверу выбирать ключ?' },
