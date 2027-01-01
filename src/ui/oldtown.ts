@@ -1,4 +1,5 @@
 import type { Site } from '../cities/types';
+import { short } from './motion';
 import { tramLine, type Post, type Tram } from '../city/gear';
 import { edge, ROAD_HALF, turn, type Lane, type Node } from '../city/map';
 import { rng } from '../city/rng';
@@ -304,7 +305,8 @@ export function drawTram(g: Ctx, tram: Tram, time: number) {
   if (!tram.car) return;
   const NOSE = 0.42;
   const long = (TRAM + 0.25) / 3;
-  const parts = [0, 1, 2].map((i) => [behind(tram.trail, i * long), behind(tram.trail, (i + 1) * long)] as const);
+  const lag = short(tram.car.v);
+  const parts = [0, 1, 2].map((i) => [behind(tram.trail, lag + i * long), behind(tram.trail, lag + (i + 1) * long)] as const);
   const stuck = tram.stage === 'stuck';
   for (const shade of [true, false]) {
     for (const [i, [front, back]] of parts.entries()) {

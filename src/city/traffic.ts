@@ -165,11 +165,12 @@ export class Traffic {
   }
 
   /** Position of the middle of the car and its heading, or where it was so many seconds ago. */
-  static pose(car: Car, ago = 0): [number, number, number] {
+  static pose(car: Car, ago = 0, even = false): [number, number, number] {
     const { lane, next, lat } = car;
-    const s = ago ? Math.max(0, car.s - car.v * ago) : car.s;
+    let s = ago ? Math.max(0, car.s - car.v * ago) : car.s;
     if (car.inTurn && next) {
       const way = turn(lane, next);
+      if (even && way.even) s = way.even(s);
       return lat ? Traffic.beside(way.at(s), way.at(Math.max(0, s - 0.1)), way.at(Math.min(way.len, s + 0.1)), lat) : way.at(s);
     }
     const [x, y] = [lane.x0 + lane.dx * s, lane.y0 + lane.dy * s];

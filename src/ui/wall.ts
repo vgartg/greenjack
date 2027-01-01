@@ -1,6 +1,6 @@
 import type { Camera } from '../city/gear';
+import { seat } from './motion';
 import { LASTS, TAPE } from '../city/world';
-import { Traffic } from '../city/traffic';
 import type { Game } from '../game';
 import type { Board } from './board';
 import { h } from './dom';
@@ -155,7 +155,7 @@ export class Wall {
     }
     const { car } = this.game.world;
     if (!camera.seen || !car) return;
-    const [cx, cy] = Traffic.pose(car);
+    const [cx, cy] = seat(car);
     const k = w / WIDE;
     const [x, y] = [(cx - camera.x + WIDE / 2) * k, (cy - camera.y + HIGH / 2) * k];
     g.strokeStyle = '#ff4a36';

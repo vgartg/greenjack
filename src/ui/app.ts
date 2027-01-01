@@ -24,6 +24,8 @@ import type { Pack } from '../chat';
 import { Radio } from '../radio';
 import { inside, NODES } from '../city/nodes';
 import { Breach } from './breach';
+import { KEYS, TRACE } from '../city/watchers';
+import { beforeStep } from './motion';
 import { Wire } from './wire';
 import { freeHash, freeMission, setupOf, townIn, type Setup } from '../sandbox';
 import { load, store } from '../storage';
@@ -44,7 +46,7 @@ import { footView } from './foot';
 import { levelBanner, levelVotes } from './guest';
 import { carryOut, freeView, noOrders } from './free';
 import { GearBar } from './gearbar';
-import { getLang, setLang, t } from './i18n';
+import { getLang, setLang, t, type Text } from './i18n';
 import { lampList, lampRow } from './lamps';
 import { LazyPage, partLater } from './lazy';
 import { LetterDialog } from './letter';
@@ -216,7 +218,8 @@ export class App {
   /** The accident that has made its noise already. */
   private heard: Wreck | null = null;
   private bumped = false;
-  private mood = h('button', { type: 'button', class: 'mood' });
+  private mood = h('button', { type: 'button', class: 'mood', 'aria-describedby': 'about-watchers' });
+  private about = h('span', { class: 'tip-box', role: 'tooltip', id: 'about-watchers' });
   private wire = new Wire(() => this.leave(), () => this.knock());
   /** The town waits while something new is explained. */
   private paused = false;
@@ -249,7 +252,7 @@ export class App {
               { class: 'controls' },
               this.launch,
               this.status,
-              h('div', { class: 'attention', onclick: () => this.explain() }, this.mood, this.gauge),
+              h('div', { class: 'attention', onpointerenter: () => this.explain(), onfocusin: () => this.explain() }, this.mood, this.gauge, this.about),
               this.pace,
             ),
           ),
@@ -1333,6 +1336,7 @@ export class App {
     this.watchers();
     while (this.clock >= STEP) {
       this.replay?.step();
+      beforeStep();
       this.game.world.step(STEP);
       this.clock -= STEP;
     }
@@ -1374,11 +1378,18 @@ export class App {
     return `${what === 'refused' ? t(S.noteRefused) : what === 'light' ? id : `${t(S[what])} ${id}`} +${Math.round(amount * 10) / 10}%`;
   }
 
-  /** Why they are calm, or not. */
+  /** What the gauge means. Written anew each time somebody looks at it. */
   private explain() {
     const { world, mission } = this.game;
-    const list = world.notes.slice(0, 4).map((n) => this.noted(n)).join(', ');
-    this.say(t(S.watchers), fill(t(S.watchersText), { light: mission.chase ? 4.5 : 9, line: quietLine(mission) }) + (list ? ` ${fill(t(S.watchersLast), { list })}` : ''));
+    const list = world.notes.slice(0, 3).map((n) => this.noted(n)).join(', ');
+    const row = (at: number, text: Text) => h('span', { class: 'tip-row' }, h('b', {}, `${at}%`), h('span', {}, t(text)));
+    this.about.replaceChildren(
+      row(quietLine(mission), S.watchersQuiet),
+      ...(world.nerve > 1 ? [row(TRACE.from, S.watchersSearch), row(KEYS.from, S.watchersKeys)] : []),
+      row(100, S.watchersEnd),
+      h('span', { class: 'tip-note' }, fill(t(S.watchersCost), { light: mission.chase ? 4.5 : 9 })),
+      ...(list ? [h('span', { class: 'tip-note' }, fill(t(S.watchersLast), { list }))] : []),
+    );
   }
 
   private idle(access: boolean): string {
@@ -1439,12 +1450,10 @@ export class App {
     this.launch.disabled = world.running && !desk;
     this.gauge.parentElement!.hidden = !!desk || !!this.setup;
     const line = quietLine(this.mission);
-    this.gauge.title = t(S.quietMark);
     [...this.gauge.children].forEach((c, i) => {
       c.className = `${i < lit ? (i * 5 < line ? 'on' : i * 5 < 70 ? 'on wary' : 'on alarm') : ''}${i * 5 === line ? ' mark' : ''}`;
     });
     this.gauge.setAttribute('aria-valuenow', String(Math.round(heat)));
     this.mood.textContent = note || `${t(S.attention)}: ${t(heat <= line ? S.calm : heat < 70 ? S.wary : S.alarm)}`;
-    this.gauge.parentElement!.title = t(S.watchers);
   }
 }

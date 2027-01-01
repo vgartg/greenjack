@@ -2,7 +2,8 @@ import type { Site } from '../cities/types';
 import { halfOf, HEIGHT, ROAD_HALF, ROW, turn, WIDTH, type Lane, type Node } from '../city/map';
 import { HOLD } from '../city/signal';
 import { driveway, freeLabels, PLATE, plateAt, type Placed } from '../city/places';
-import { BUS, CAR, TRAILER, Traffic, type Car } from '../city/traffic';
+import { BUS, CAR, TRAILER, type Car } from '../city/traffic';
+import { beforePicture, behind, seat } from './motion';
 import { BOARDING, COUNTDOWN, LEAVING, SEES } from '../city/world';
 import type { Game } from '../game';
 import { h } from './dom';
@@ -44,8 +45,6 @@ export class Board {
   private lanesInto = new Map<string, Lane[]>();
   private unit = 0;
   private inSight = true;
-  /** The city moves thirty times a second and the picture more often: how long ago the moment is that it shows. */
-  private ago = 0;
   private hover: Hit | null = null;
   /** Named in the text under the mouse: a junction, a street or a device. */
   mark = '';
@@ -121,14 +120,14 @@ export class Board {
     g.setTransform(unit, 0, 0, unit, -x0 * unit, -y0 * unit);
     const night = this.site.look.light !== 'day';
     const near = (c: Car) => {
-      const [cx, cy] = Traffic.pose(c);
+      const [cx, cy] = seat(c);
       return Math.abs(cx - x) < wide / 2 + 1 && Math.abs(cy - y) < high / 2 + 1;
     };
     for (const car of world.traffic.cars) {
       if (!near(car) || car.kind === 'tram' || car.kind === 'truck') continue;
-      if (car.kind === 'patrol') drawPatrol(g, Traffic.pose(car), time);
+      if (car.kind === 'patrol') drawPatrol(g, seat(car), time);
       else if (car.body) drawBody(g, car, night);
-      else drawCar(g, Traffic.pose(car), car === world.car || car.kind === 'taxi' ? C.route : PAINTS[car.paint], night, car === world.car);
+      else drawCar(g, seat(car), car === world.car || car.kind === 'taxi' ? C.route : PAINTS[car.paint], night, car === world.car);
     }
     if (world.gear.tram) drawTram(g, world.gear.tram, time);
   }
@@ -244,8 +243,8 @@ export class Board {
   }
 
   draw(dt: number, time: number, ago = 0) {
+    beforePicture(ago);
     if (!this.unit || !this.fleet || !this.inSight) return;
-    this.ago = ago;
     const g = this.ctx;
     const { world } = this.game;
     const night = this.site.look.light !== 'day';
@@ -265,11 +264,11 @@ export class Board {
     this.drawSignals(g);
     for (const car of world.traffic.cars) {
       if (car === world.car || (car.kind && car.kind !== 'taxi' && car.kind !== 'prey')) continue;
-      const [x, y, a] = Traffic.pose(car, ago);
+      const [x, y, a] = seat(car);
       // Thrown off its line by the blow.
       const bent = world.wreck?.cars.indexOf(car) ?? -1;
       const off = car.smashed ? (car.paint % 2 ? 0.28 : -0.24) : bent < 0 ? 0 : bent ? 0.35 : -0.3;
-      if (car.body) drawBody(g, car, night, off, ago);
+      if (car.body) drawBody(g, car, night, off);
       else drawCar(g, [x, y, a + off], car.kind ? C.route : PAINTS[car.paint], night, !!car.kind);
       if (car.kind === 'taxi') drawRoofSign(g, x, y);
       if (car.stuck) drawTrouble(g, car, this.calm ? 0 : time);
@@ -294,7 +293,7 @@ export class Board {
     }
     if (world.beat && !this.game.mission.free) {
       // As far as they look up at a light.
-      const [x, y] = Traffic.pose(world.beat, ago);
+      const [x, y] = seat(world.beat);
       g.strokeStyle = 'rgba(120, 165, 255, .55)';
       g.lineWidth = 0.1;
       g.setLineDash([0.5, 0.6]);
@@ -303,7 +302,7 @@ export class Board {
       g.setLineDash([]);
     }
     drawDevices(g, world, this.calm ? 0 : time, !!this.mission?.gear?.unmarked);
-    for (const p of world.patrols) drawPatrol(g, Traffic.pose(p, ago), this.calm ? 0 : time);
+    for (const p of world.patrols) drawPatrol(g, seat(p), this.calm ? 0 : time);
     for (const p of this.game.places) pin(g, p, p.letter > 'A' && this.game.places.indexOf(p) <= world.visited);
     this.pings = this.pings.filter((p) => (p.t += dt) < 0.6);
     for (const p of this.pings) {
@@ -323,7 +322,7 @@ export class Board {
       const { plot, inside, leaving } = world.gear.garage!;
       return leaving ? driveway(plot, 1 - leaving / LEAVING, false) : driveway(plot, Math.min(1, inside / DRIVE), true);
     }
-    if (car) return Traffic.pose(car, this.ago);
+    if (car) return seat(car);
     if (run.state === 'luring') {
       this.homing = 0;
       return driveway(places[0], world.prey?.stage === 'taken' ? Math.max(0, 1 - world.prey.wait / DRIVE) : 0, false);
@@ -347,7 +346,7 @@ export class Board {
       const first = world.prey?.cars[0];
       g.beginPath();
       if (first) {
-        const [x, y] = Traffic.pose(first, this.ago);
+        const [x, y] = seat(first);
         g.moveTo(x, y);
         if (first.inTurn) g.lineTo(way[0].x0, way[0].y0);
       } else g.moveTo(way[0].x0, way[0].y0);
@@ -376,7 +375,7 @@ export class Board {
     if (world.run.state === 'driving') return;
     const main = world.prey?.cars[ESCORT[kind].main];
     if (main) {
-      const [x, y] = Traffic.pose(main, this.ago);
+      const [x, y] = seat(main);
       g.strokeStyle = 'rgba(16, 20, 20, .6)';
       g.lineWidth = 0.34;
       circle(g, x, y, 0.98);
@@ -670,7 +669,7 @@ function pin(g: Ctx, { letter, place, box, fy }: Placed, done: boolean) {
 
 /** All four corners blink, and a triangle stands on the road behind it. */
 function drawTrouble(g: Ctx, car: Car, time: number) {
-  const [x, y, a] = Traffic.pose(car);
+  const [x, y, a] = seat(car);
   const on = Math.floor(time * 2.6) % 2 === 0;
   g.save();
   g.translate(x, y);
@@ -733,8 +732,8 @@ function drawPatrol(g: Ctx, pose: [number, number, number], time: number) {
 }
 
 /** Everything of the town that is not just a car. `off` turns what has been hit. */
-function drawBody(g: Ctx, car: Car, night: boolean, off = 0, ago = 0) {
-  const pose = Traffic.pose(car, ago);
+function drawBody(g: Ctx, car: Car, night: boolean, off = 0) {
+  const pose = seat(car);
   const [x, y, a] = [pose[0], pose[1], pose[2] + off];
   const paint = PAINTS[car.paint];
   const box = (l: number, w: number, at: number, colour: string, r: number) => {
@@ -759,8 +758,7 @@ function drawBody(g: Ctx, car: Car, night: boolean, off = 0, ago = 0) {
   };
   if (car.body === 'lorry') {
     // The trailer hangs on the cab and cuts the corner a little.
-    const back = car.v * ago;
-    const [nose, tail] = [Traffic.behind(car, 0.2 + back), Traffic.behind(car, TRAILER + 0.1 + back)];
+    const [nose, tail] = [behind(car, 0.2), behind(car, TRAILER + 0.1)];
     g.save();
     g.translate((nose[0] + tail[0]) / 2, (nose[1] + tail[1]) / 2);
     g.rotate(Math.atan2(nose[1] - tail[1], nose[0] - tail[0]));
@@ -779,10 +777,9 @@ function drawBody(g: Ctx, car: Car, night: boolean, off = 0, ago = 0) {
     g.restore();
   }
   if (car.body === 'bus') {
-    const back = car.v * ago;
-    const [nose, tail] = [Traffic.behind(car, back - 0.4), Traffic.behind(car, BUS + 0.4 + back)];
-    const lean = car.lat < 0 || car.lat !== car.row;
-    const middle = lean ? [x - Math.cos(a) * (BUS / 2), y - Math.sin(a) * (BUS / 2), a] : [(nose[0] + tail[0]) / 2, (nose[1] + tail[1]) / 2, Math.atan2(nose[1] - tail[1], nose[0] - tail[0])];
+    // The front axle is where a car would be, the other one follows its tracks.
+    const tail = behind(car, BUS);
+    const middle = [(x + tail[0]) / 2, (y + tail[1]) / 2, Math.atan2(y - tail[1], x - tail[0]) + off];
     const long = CAR + BUS;
     g.save();
     g.translate(middle[0], middle[1]);

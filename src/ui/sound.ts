@@ -52,7 +52,7 @@ export class Sound {
     }
   }
 
-  /** Nothing at all at the left end. Any other place turns the sound on as well. */
+  /** Nothing at all at the bottom. Any other place turns the sound on as well. */
   setLevel(level: number) {
     if (level > 0) {
       this.level = Math.min(1, level);

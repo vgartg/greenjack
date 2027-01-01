@@ -39,6 +39,8 @@ export interface Turn {
   /** On a roundabout: where the ring begins and ends, in sixteenths of it, and how far along the way that is. */
   ring?: { from: number; to: number; start: number };
   at(s: number): [x: number, y: number, angle: number];
+  /** What to ask `at` for, so that equal steps are equally long. Only for pictures: the town itself is used to the other way. */
+  even?(s: number): number;
 }
 
 export interface Plan {
@@ -271,12 +273,18 @@ function makeTurn(a: Lane, b: Lane): Turn {
     ];
   };
   let len = 0;
+  const ends = [0];
   for (let i = 1, p = point(0); i <= 12; i++) {
     const q = point(i / 12);
     len += dist(q[0] - p[0], q[1] - p[1]);
+    ends.push(len);
     p = q;
   }
-  return { len, at: (s) => point(Math.min(1, s / len)) };
+  const even = (s: number) => {
+    const i = Math.max(1, ends.findIndex((e) => e >= s));
+    return s >= len ? len : ((i - 1 + (s - ends[i - 1]) / (ends[i] - ends[i - 1])) / 12) * len;
+  };
+  return { len, at: (s) => point(Math.min(1, s / len)), even };
 }
 
 /** Where two ways over one junction come together, as distances from the start of each street. Null when they never do. */

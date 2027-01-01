@@ -1,8 +1,9 @@
 import type { Site } from '../cities/types';
 import type { Bridge, Camera, Sign, Tool } from '../city/gear';
+import { seat } from './motion';
 import { ROAD_HALF, WIDTH, type Axis, type CityMap, type Lane } from '../city/map';
 import type { Box, Placed } from '../city/places';
-import { CAR, Traffic } from '../city/traffic';
+import { CAR } from '../city/traffic';
 import { CLASH, LASTS, type World, type Wreck } from '../city/world';
 import { LOOK } from '../city/watchers';
 import { sea, type Ctx } from './aerial';
@@ -92,9 +93,9 @@ export function drawDevices(g: Ctx, world: World, time: number, unmarked = false
     tag(g, b.x + side[0], b.y + side[1], b.id, b.stage === 'up' ? b.left / LASTS.bridge : 0);
   }
   for (const truck of world.trucks) {
-    drawTruck(g, Traffic.pose(truck.car), time);
+    drawTruck(g, seat(truck.car), time);
     if (truck.left) {
-      const [x, y] = Traffic.pose(truck.car);
+      const [x, y] = seat(truck.car);
       ring(g, x, y, 1.25, truck.left / LASTS.truck, AMBER);
     }
   }
@@ -106,7 +107,7 @@ export function drawDevices(g: Ctx, world: World, time: number, unmarked = false
   if (world.watchers.look) drawLook(g, world, time);
   if (world.wreck) drawWreck(g, world.wreck, world.map, time);
   if (world.taxi) {
-    const [x, y] = Traffic.pose(world.taxi.car);
+    const [x, y] = seat(world.taxi.car);
     if (world.taxi.check) ring(g, x, y, 1.25, world.taxi.check / LASTS.taxi, AMBER);
     tag(g, x, y - 1.35, t(S.markTaxi).toUpperCase(), 0);
   }
@@ -250,7 +251,7 @@ function drawWreck(g: Ctx, { id, stage, left, cars, called }: Wreck, map: CityMa
     tag(g, n.x, n.y - 2.4, t(S.markOpen).toUpperCase(), 0);
     return;
   }
-  const [x, y] = [0, 1].map((k) => (Traffic.pose(cars[0])[k] + Traffic.pose(cars[1])[k]) / 2);
+  const [x, y] = [0, 1].map((k) => (seat(cars[0])[k] + seat(cars[1])[k]) / 2);
   // Glass on the road, steam from a bonnet.
   for (let i = 0; i < 12; i++) {
     const [a, r] = [i * 2.4, 0.35 + ((i * 7) % 5) * 0.16];
@@ -284,7 +285,7 @@ function drawWreck(g: Ctx, { id, stage, left, cars, called }: Wreck, map: CityMa
   g.lineWidth = 0.1;
   g.setLineDash([0.4, 0.4]);
   for (const p of called) {
-    const [px, py] = Traffic.pose(p);
+    const [px, py] = seat(p);
     g.beginPath();
     g.moveTo(px, py);
     g.lineTo(n.x, n.y);

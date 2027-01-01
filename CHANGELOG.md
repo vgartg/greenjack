@@ -2,6 +2,12 @@
 
 Every release has a tag and a section here. The number stands under the name of the game and leads to its release.
 
+## 2.15.1
+
+- Cars no longer stutter where a street meets a junction. Buses, trailers and trams follow the tracks of their own front round the corner.
+- The volume is an upright fader without a number or a mute key: the lowest point is silence, and the loudspeaker is crossed out there.
+- What the operators react to is a small hint over the gauge now, shown on pointing at it, as with the lamps.
+
 ## 2.15.0
 
 - Getting away from the operators takes the console now. `/vpn` shows which network they are searching and which machines are free, and one outside that network has to be picked. A wrong one brings them eight seconds closer. Later towns tell networks apart by the third number, and the second search in a run covers two networks.

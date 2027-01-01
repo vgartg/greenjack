@@ -3,14 +3,12 @@ import { t } from './i18n';
 import type { Sound } from './sound';
 import { S } from './strings';
 
-/** The loudspeaker in the header. It opens a slider, and the far left end of the slider is silence. */
+/** The loudspeaker in the header. It opens a fader, and the bottom of the fader is silence. */
 export class Volume {
   readonly el = h('div', { class: 'volume' });
   private key = h('button', { type: 'button', class: 'sound', 'aria-haspopup': 'true', onclick: (e: MouseEvent) => this.press(!e.detail) }, h('i', {}));
-  private slider = h('input', { type: 'range', min: '0', max: '100', step: '5' });
-  private number = h('output', {});
-  private mute = h('button', { type: 'button', class: 'mini' });
-  private panel = h('div', { class: 'volume-panel', role: 'group' }, this.slider, this.number, this.mute);
+  private slider = h('input', { type: 'range', min: '0', max: '100', step: '5', 'aria-orientation': 'vertical' });
+  private panel = h('div', { class: 'volume-panel', role: 'group' }, this.slider);
 
   constructor(private sound: Sound) {
     this.panel.hidden = true;
@@ -21,10 +19,6 @@ export class Volume {
     });
     // Something to judge it by.
     this.slider.addEventListener('change', () => this.sound.sample());
-    this.mute.addEventListener('click', () => {
-      this.sound.toggle();
-      this.render();
-    });
     addEventListener('pointerdown', (e) => {
       if (!this.el.contains(e.target as Node)) this.show(false);
     });
@@ -42,8 +36,6 @@ export class Volume {
 
   private press(byKeyboard: boolean) {
     const open = !!this.panel.hidden;
-    // Whoever reaches for a silent loudspeaker wants to hear something.
-    if (open && !this.sound.on) this.sound.toggle();
     this.show(open);
     this.render();
     if (open && byKeyboard) this.slider.focus({ preventScroll: true });
@@ -65,7 +57,6 @@ export class Volume {
     this.slider.setAttribute('aria-label', t(S.volume));
     this.slider.value = String(now);
     this.slider.style.setProperty('--at', `${now}%`);
-    this.number.textContent = `${now}%`;
-    this.mute.textContent = t(on ? S.soundOff : S.soundOn);
+    this.slider.setAttribute('aria-valuetext', on ? `${now}%` : t(S.silent));
   }
 }
