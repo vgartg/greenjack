@@ -57,6 +57,8 @@ Three missions begin with an ambush. A cash van, a motorcade or a prison bus com
 
 Yasen has its own three devices. Steel posts go down for ten seconds and stop a patrol when they come up behind you. A tram sent round the corner stands across the junction. Cameras know the orange car, so they have to show a recording while it passes, and a Cameras tab next to the map shows what the operators see.
 
+Three towns end with a big job: a chain of three or four holes, a plan whose steps are ticked off, and a drive that works differently from all others. In Zarnitsa the car tows a safe, which swings out on corners and knocks over the patrols behind it, and the cable holds for a minute. In Polyn it has to drive up the ramp of a lorry while the lorry is rolling through the town. In Gromada the drawbridges open slowly, and a fast car can jump over the gap.
+
 In three missions a camera hangs over the street. Before the start a click on a street closes it for the car, which then takes another way. Some cameras can be made to show a recording, and some cannot be reached at all.
 
 Zlatov has two ways to draw patrols off. With the guard of a junction off, everybody gets green at once: two cars meet, the street jams, and the two nearest patrols have to go there. An orange taxi can be ordered as a double, and a patrol loses twelve seconds on its papers.

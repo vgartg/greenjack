@@ -7,6 +7,7 @@ import { spelling } from '../missions/gromada/g4-spelling';
 import { queue } from '../missions/gromada/g5-queue';
 import { guard } from '../missions/gromada/g6-guard';
 import { page } from '../missions/gromada/g7-page';
+import { leap } from '../missions/gromada/g8-leap';
 import type { City } from './types';
 
 const RIVER: Point[] = [[41, -3], [40.6, 4], [41, 10], [40.5, 17], [40.8, 23], [40.4, 29], [40.6, 36]];
@@ -67,5 +68,5 @@ export const gromada: City = {
     ],
     seed: 23,
   },
-  missions: [bonus, greeting, uniform, spelling, queue, guard, page],
+  missions: [bonus, greeting, uniform, spelling, queue, guard, page, leap],
 };

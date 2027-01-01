@@ -7,6 +7,7 @@ import { parcel } from '../missions/zarnitsa/n6-parcel';
 import { shelf } from '../missions/zarnitsa/n5-shelf';
 import { tower } from '../missions/zarnitsa/n7-tower';
 import { twice } from '../missions/zarnitsa/n4-twice';
+import { towline } from '../missions/zarnitsa/n8-towline';
 import type { City } from './types';
 
 const LAKE: Point[] = [[25.4, 11.7], [27.6, 12.6], [28.4, 15.4], [28.1, 18.6], [26.9, 21], [24.6, 21.4], [22.9, 19.6], [22.6, 16.4], [23.3, 13.2]];
@@ -58,5 +59,5 @@ export const zarnitsa: City = {
     ],
     seed: 41,
   },
-  missions: [helper, digest, aliases, twice, shelf, parcel, tower],
+  missions: [helper, digest, aliases, twice, shelf, parcel, tower, towline],
 };

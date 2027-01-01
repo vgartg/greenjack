@@ -23,6 +23,8 @@ export interface Events {
   runEnd(run: Run): void;
   /** The player has sent or typed something. */
   tried(): void;
+  /** So many steps of the plan of a big job are done now. */
+  planned(steps: number): void;
   /** A click on the map was repeated as a request. */
   replay(what: string, answer: string): void;
   /** A service has turned a request down. */
@@ -107,6 +109,7 @@ export class Game {
     this.steps = new Map(
       mission.ways?.map((w) => [w.id, new Steps(w.hints, w.tools)]) ?? [['', new Steps(mission.hints, toolsOf(mission))]],
     );
+    if (mission.big) this.steps.set('plan', new Steps(mission.big.plan, toolsOf(mission)));
     this.ctx = {
       force: (id, axis) => {
         if (!this.world.force(id, axis, true)) return false;
@@ -139,6 +142,7 @@ export class Game {
       canPost: !!gear.posts,
       tram: gear.tram ? placeTram(site, gear.tram) : null,
       cameras: (gear.cameras ?? []).map((c) => placeCamera(site, c)),
+      stunt: gear.stunt ?? null,
       crash: !!gear.crash,
       taxi: !!gear.taxi,
       shut: shutLanes(site),
@@ -270,7 +274,18 @@ export class Game {
   /** Everything the player does comes past here, whether it was typed or sent from the form. */
   note(act: Act) {
     if (!act.unseen) this.events.tried?.();
+    const plan = this.steps.get('plan');
+    const before = plan ? this.planned : 0;
     for (const s of this.steps.values()) s.note(act);
+    if (plan && this.planned > before) this.events.planned?.(this.planned);
+  }
+
+  /** How many steps of the plan of a big job are done. The drive is the last one. */
+  get planned(): number {
+    const plan = this.steps.get('plan');
+    if (!plan) return 0;
+    const last = plan.hints.length - 1;
+    return this.access ? last : Math.min(last, Math.max(-1, ...plan.reached) + 1);
   }
 
   /** For each hint: does the player know this already? */

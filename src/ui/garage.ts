@@ -104,7 +104,7 @@ export class GaragePage extends Page {
             'details',
             { open: !progress.earned },
             h('summary', {}, t(S.shopHow)),
-            h('p', {}, fill(t(S.shopFees), { from: dollars(FARE_RANGE[0]), to: dollars(FARE_RANGE[1]), shift: dollars(SHIFT_PAY), week: dollars(WEEK_PAY), big: dollars(BIG_PAY) })),
+            h('p', {}, fill(t(S.shopFees), { from: dollars(FARE_RANGE[0]), to: dollars(FARE_RANGE[1]), shift: dollars(SHIFT_PAY), week: dollars(WEEK_PAY), big: dollars(BIG_PAY * 2) })),
             h('p', {}, t(S.shopPlay)),
           ),
         ),

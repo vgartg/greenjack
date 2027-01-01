@@ -213,7 +213,7 @@ export class Region {
                 },
               },
               h('b', {}, String(numberOf(city, i))),
-              h('span', {}, t(m.title), weakness ? h('small', {}, weakness) : null),
+              h('span', {}, t(m.title), m.big ? h('em', {}, t(S.bigJob)) : null, weakness ? h('small', {}, weakness) : null),
               lampRow(on),
               h('span', { class: 'spoken' }, lampWords(on, m)),
             ),

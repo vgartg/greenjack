@@ -563,6 +563,11 @@ export class App {
         this.finish(run);
         this.told((run.state === 'arrived' && this.game.earned && storyOf(mission)?.who) || 'rook');
       },
+      planned: (n) => {
+        const { plan } = mission.big!;
+        queueMicrotask(() => this.console.print(fill(t(S.planDone), { n: n + 1, all: plan.length, step: t(plan[n]) }), 'good'));
+        if (this.tab === 'task') this.show('task');
+      },
       tried: () => !mission.case && this.step('try'),
       replay: (what, answer) => this.console.print(`${what}: ${answer}`, 'echo'),
       refused: (host) => this.radio.refused(host),
@@ -1288,7 +1293,7 @@ export class App {
     } else if (run.state === 'caught') {
       this.say(fill(t(S.caught), { id: run.at.startsWith('M-') ? run.at : this.goal }), t(tip));
     } else if (run.state === 'missed') {
-      this.say(t(S.missed), t(tip));
+      this.say(t(mission.gear?.stunt ? S.haulMissed : S.missed), t(tip));
     } else if (run.state === 'late') {
       this.say(t(S.late), fill(t(tip), { id: run.at }));
     } else if (run.state === 'seen') {
@@ -1614,6 +1619,14 @@ export class App {
     const stop = this.game.places[visited + 1];
     if (boarding && !(danger < 7)) return fill(t(S.boarding), { id: stop.letter, name: t(stop.place.name) });
     if (hidden) return t(S.inside);
+    const { stunt } = this.mission.gear ?? {};
+    if (stunt && !(danger < 4)) {
+      const { hauler, jumps, car, limit } = this.game.world;
+      if (stunt.kind === 'tow') return fill(t(S.towing), { id, n: Math.max(0, Math.ceil(limit - run.t)) });
+      if (stunt.kind === 'jump') return fill(t(S.jumping), { id, n: jumps, all: stunt.least });
+      if (!hauler || !car) return t(S.haulWait);
+      return fill(t(S.hauling), { id, at: hauler.inTurn && hauler.next ? hauler.next.to : hauler.lane.to });
+    }
     if (!patrols.length && this.mission.limit) return fill(t(S.timeLeft), { id, n: Math.max(0, Math.ceil(this.mission.limit - run.t)) });
     if (!patrols.length) return fill(t(S.driving), { id });
     return fill(t(danger < 7 ? S.near : S.chased), { id, n: Math.round(danger) });

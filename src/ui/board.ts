@@ -2,6 +2,7 @@ import type { Site } from '../cities/types';
 import { halfOf, HEIGHT, ROAD_HALF, ROW, turn, WIDTH, type Lane, type Node } from '../city/map';
 import { HOLD } from '../city/signal';
 import { driveway, freeLabels, PLATE, plateAt, type Placed } from '../city/places';
+import { aloft, drawRamp, drawSafe } from './stunt';
 import { BUS, CAR, TRAILER, type Car } from '../city/traffic';
 import { beforePicture, behind, leaving, seat } from './motion';
 import { BOARDING, COUNTDOWN, LEAVING, SEES } from '../city/world';
@@ -288,8 +289,14 @@ export class Board {
     for (const id of [this.mark, this.hint]) if (id) this.drawMark(g, id, this.calm ? 0.5 : (time * 1.1) % 1);
     this.drawSignals(g);
     for (const car of [...world.traffic.cars, ...leaving(world.traffic.cars)]) {
-      if (car === world.car || (car.kind && car.kind !== 'taxi' && car.kind !== 'prey')) continue;
+      if (car === world.car || (car.kind && car.kind !== 'taxi' && car.kind !== 'prey' && !car.smashed)) continue;
       const [x, y, a] = seat(car);
+      if (car.kind === 'patrol') {
+        // The safe has met it.
+        drawPatrol(g, [x, y, a + 0.5], 0);
+        drawTrouble(g, car, this.calm ? 0 : time);
+        continue;
+      }
       // Thrown off its line by the blow.
       const bent = world.wreck?.cars.indexOf(car) ?? -1;
       const off = car.smashed ? (car.paint % 2 ? 0.28 : -0.24) : bent < 0 ? 0 : bent ? 0.35 : -0.3;
@@ -298,8 +305,10 @@ export class Board {
       if (car.kind === 'taxi') drawRoofSign(g, x, y);
       if (car.stuck) drawTrouble(g, car, this.calm ? 0 : time);
     }
-    const pose = this.heroPose(dt);
     const wear = this.paint ? {} : this.wear();
+    const hero = (at: [number, number, number]) => drawCar(g, at, this.paint || C.route, night, true, wear, this.calm ? 0 : time);
+    drawRamp(g, world, this.calm ? 0.3 : time, hero);
+    const pose = world.loaded ? null : this.heroPose(dt);
     if (!this.calm) this.trail.move(wear.trail, pose, CAR, dt);
     this.trail.draw(g, wear.trail);
     const last = this.game.places[this.game.places.length - 1];
@@ -312,7 +321,8 @@ export class Board {
       circle(g, pose[0], pose[1], 0.7 + pulse * 0.9);
       g.stroke();
       g.globalAlpha = 1;
-      drawCar(g, pose, this.paint || C.route, night, true, wear, this.calm ? 0 : time);
+      if (world.car) drawSafe(g, world, pose);
+      aloft(g, world, pose, hero);
       if (world.boarding) {
         g.strokeStyle = '#fff';
         g.lineWidth = 0.2;

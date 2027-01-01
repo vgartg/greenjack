@@ -8,6 +8,14 @@ import { inside } from './shapes';
 /** Everything in a city that can be taken over. */
 export type Tool = 'light' | 'sign' | 'radio' | 'bridge' | 'power' | 'truck' | 'garage' | 'post' | 'tram' | 'camera' | 'crash' | 'taxi';
 
+/**
+ * What makes a big job different from any other drive.
+ * `tow`: a safe on a cable behind the car. On a corner it swings out and takes whoever is close with it.
+ * `hauler`: the car has to get onto a lorry that is driving through the town.
+ * `jump`: the leaves of a bridge rise slowly, and for a few seconds they are a ramp. With fewer than `least` jumps somebody sees where the car hides.
+ */
+export type Stunt = { kind: 'tow' } | { kind: 'hauler'; line: string[]; after: number } | { kind: 'jump'; least: number };
+
 /** What a mission puts on the map besides the traffic lights. */
 export interface Gear {
   /** Boards over a street, from one junction to the next. */
@@ -36,6 +44,7 @@ export interface Gear {
   taxi?: boolean;
   /** The car may take another way: the player shuts streets on the map and it goes round them. */
   detour?: boolean;
+  stunt?: Stunt;
   /** Nobody has written down where the cameras hang. */
   unmarked?: boolean;
 }

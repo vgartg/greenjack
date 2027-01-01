@@ -7,6 +7,7 @@ import { guest } from '../missions/polyn/p4-guest';
 import { plan } from '../missions/polyn/p5-plan';
 import { signboard } from '../missions/polyn/p2-sign';
 import { windows } from '../missions/polyn/p1-windows';
+import { rolling } from '../missions/polyn/p8-rolling';
 import type { City } from './types';
 
 const POND: Point[] = [[14.2, 13.6], [17, 12.9], [19.8, 13.9], [20.3, 16.4], [18.7, 18.4], [15.7, 18.6], [13.8, 16.6]];
@@ -61,5 +62,5 @@ export const polyn: City = {
     ],
     seed: 57,
   },
-  missions: [windows, signboard, change, guest, plan, baggage, customs],
+  missions: [windows, signboard, change, guest, plan, baggage, customs, rolling],
 };

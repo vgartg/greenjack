@@ -6085,6 +6085,11 @@ button.node:hover {
   border-top: 2px solid #ffc531;
 }
 
+/* The card that explains the strip stands where the strip is, and the clock is stopped meanwhile. */
+body:has(.verdict.open) .wire {
+  visibility: hidden;
+}
+
 .wire[hidden] {
   display: none;
 }
@@ -6366,6 +6371,26 @@ dialog .raid-card > .close {
     left: 0;
     right: auto;
   }
+}
+
+.big-job {
+  margin: 0 0 14px;
+}
+
+.task .plan li.done {
+  color: var(--soft);
+  text-decoration: line-through;
+}
+
+.task .plan li.now {
+  font-weight: 600;
+}
+
+.region li button em {
+  display: block;
+  color: var(--link);
+  font-style: normal;
+  font-size: 14px;
 }
 
 .task .where {

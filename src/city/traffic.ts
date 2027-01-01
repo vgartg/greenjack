@@ -49,6 +49,8 @@ export interface Car {
   from?: Lane;
   /** The signals wait for it and not the other way round. */
   free?: boolean;
+  /** Does not stop at a raised bridge. */
+  leaps?: boolean;
   /** Cannot move at all. */
   held?: boolean;
   /** The row it wants to be in, and where between the rows it is. Everywhere but on avenues both are 0. */
@@ -244,7 +246,7 @@ export class Traffic {
       let d = this.freeAhead(car);
       if (car.halt?.lane === car.lane && !car.inTurn) d = Math.min(d, car.halt.s - car.s);
       const barrier = this.barriers.get(car.lane.key);
-      if (barrier !== undefined && !car.inTurn && car.s <= barrier + 0.05) d = Math.min(d, Math.max(0, barrier - car.s));
+      if (barrier !== undefined && !car.leaps && !car.inTurn && car.s <= barrier + 0.05) d = Math.min(d, Math.max(0, barrier - car.s));
       if (car.held || car.smashed) d = 0;
       const safe = Math.sqrt(2 * BRAKE * Math.max(0, d));
       car.v = d < 0.02 ? 0 : Math.min(car.v + ACCEL * dt, SPEED * (car.pace ?? 1) * (this.crawls(car) ? 0.18 : 1), safe);

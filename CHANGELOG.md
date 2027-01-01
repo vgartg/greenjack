@@ -2,6 +2,11 @@
 
 Every release has a tag and a section here. The number stands under the name of the game and leads to its release.
 
+## 2.23.0
+
+- Three big jobs at the end of Zarnitsa, Polyn and Gromada. Each one is a chain of holes with a plan, followed by a drive of its own kind: towing a safe that knocks over patrols on corners, driving up the ramp of a moving lorry, jumping over drawbridges while they open.
+- A big job pays up to $16,000, more than any other mission.
+
 ## 2.22.0
 
 - 79 pages about vulnerabilities, each in English and Russian: what it is, an attacker’s request, the mistake in code and the corrected code, and how to check your own site. They open without the game, from the menu and from the debrief after a mission.

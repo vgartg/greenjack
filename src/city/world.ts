@@ -1,11 +1,11 @@
-import type { Bridge, Camera, Garage, Post, Power, Sign, Tool, Tram } from './gear';
+import type { Bridge, Camera, Garage, Post, Power, Sign, Stunt, Tool, Tram } from './gear';
 import { exitFor, hunt, toward } from './hunt';
 import { ESCORT, PREY_PACE, TAKING, wayOf, type Ambush, type Prey } from './prey';
 import type { Placed } from './places';
 import { crossing, dist, type Axis, type CityMap, type Lane } from './map';
 import { rng, type Rng } from './rng';
 import { Signal } from './signal';
-import { CAR, Traffic, type Car } from './traffic';
+import { CAR, TRAILER, Traffic, type Car } from './traffic';
 import { KEYS, TRACE, Watchers } from './watchers';
 
 export type RunState = 'idle' | 'countdown' | 'luring' | 'driving' | 'missed' | 'arrived' | 'stopped' | 'noticed' | 'traced' | 'caught' | 'late' | 'seen' | 'followed' | 'crashed';
@@ -40,12 +40,13 @@ export interface Devices {
   cameras: Camera[];
   crash: boolean;
   taxi: boolean;
+  stunt: Stunt | null;
   shut: { walks: string[]; rails: string[] };
   /** Where buses stop, by street. */
   stops: ReadonlyMap<string, number>;
 }
 
-export const noDevices = (): Devices => ({ signs: [], bridges: [], power: null, garage: null, radio: false, trucks: 0, flood: null, posts: [], canPost: false, tram: null, cameras: [], crash: false, taxi: false, shut: { walks: [], rails: [] }, stops: new Map() });
+export const noDevices = (): Devices => ({ signs: [], bridges: [], power: null, garage: null, radio: false, trucks: 0, flood: null, posts: [], canPost: false, tram: null, cameras: [], crash: false, taxi: false, stunt: null, shut: { walks: [], rails: [] }, stops: new Map() });
 
 export interface Truck {
   car: Car;
@@ -132,6 +133,14 @@ const HEAT_DECAY = 1.2;
 const HAMMER = { within: 75, free: 1, from: 3, most: 8 };
 /** With an accident on the screen they look at little else. */
 const BUSY = 0.5;
+/** The safe: length of the cable, how soon it stops sliding, and how close to it a patrol is hit. */
+const TOW = { cable: 1.35, slides: 1.6, hits: 1.3, pace: 0.95, lies: 7 };
+/** The lorry: its pace, and how close to its ramp the car gets on. */
+const HAUL = { pace: 0.64, ramp: 1.5 };
+/** In a jump the leaves rise by so much a second. Above `steep` nobody gets up them any more, below `flat` nobody notices. */
+const JUMP = { rise: 0.24, steep: 0.78, flat: 0.06, run: 1.2, pace: 1.45 };
+/** Seconds in the air. */
+export const FLIGHT = 1.15;
 const PATIENCE = 14;
 const HEAT_WAITING = 0.6;
 /** A police car on its beat: how often there is one, how far it sees a light change out of turn, and what that costs. */
@@ -180,6 +189,17 @@ export class World {
   lost = false;
   /** Every light in the town is switched off. Only in the sandbox. */
   off = false;
+  /** What hangs on the cable, and where it was a step ago. */
+  safe: { x: number; y: number; px: number; py: number } | null = null;
+  /** Patrols it has taken out in this run. */
+  knocked = 0;
+  /** The lorry with the ramp, and whether the car is on it. */
+  hauler: Car | null = null;
+  loaded = false;
+  private hauled: Lane | null = null;
+  /** Seconds left in the air, and the jumps of this run. */
+  flying = 0;
+  jumps = 0;
   /** What has helped in this run. */
   used = new Set<Tool>();
   /** Breakdowns and bumps come from a dice of their own, so the rest of the town stays as it was. */
@@ -214,7 +234,7 @@ export class World {
     this.watchers = new Watchers(rng(seed * 29 + past));
     const rnd = rng(seed);
     for (const j of map.junctions) if (!j.round) this.signals.set(j.id, new Signal(6.5 + rnd() * 1.5, rnd() * 20));
-    this.traffic = new Traffic(map, this.signals, rnd, population, [route[0], ...(chase?.patrols.map((p) => p.gate) ?? [])], new Set([...gear.shut.walks, ...gear.shut.rails]), gear.stops);
+    this.traffic = new Traffic(map, this.signals, rnd, population, [route[0], ...(gear.stunt?.kind === 'hauler' ? [gear.stunt.line[0]] : []), ...(chase?.patrols.map((p) => p.gate) ?? [])], new Set([...gear.shut.walks, ...gear.shut.rails]), gear.stops);
     if (gear.tram) this.bringTram(gear.tram, true);
     if (map.plan.mishaps) this.luck = rng(seed * 31 + 7);
     this.beatLuck = rng(seed * 17 + past);
@@ -660,6 +680,10 @@ export class World {
       s.left = Math.max(0, s.left - dt);
       if (s.left) traffic.avoided.add(s.lane.key);
     }
+    const { stunt } = gear;
+    // At such a bridge a board sends everybody round, and behind such a lorry nobody wants to drive.
+    if (stunt?.kind === 'jump') for (const b of gear.bridges) for (const l of b.lanes) traffic.avoided.add(l.key);
+    if (this.hauler) for (const l of [this.hauler.lane, this.hauler.next, this.hauler.plan?.[0]]) if (l) traffic.avoided.add(l.key);
     traffic.flooded.clear();
     if (gear.flood && !traffic.avoided.has(gear.flood)) traffic.flooded.add(gear.flood);
 
@@ -710,7 +734,8 @@ export class World {
         b.left = LASTS.bridge;
       } else if (b.stage === 'up' && !b.left) b.stage = 'down';
     }
-    b.open = Math.min(1, Math.max(0, b.open + (b.stage === 'up' ? dt : -dt)));
+    const rise = this.gear.stunt?.kind === 'jump' && b.stage === 'up' ? JUMP.rise : 1;
+    b.open = Math.min(1, Math.max(0, b.open + (b.stage === 'up' ? dt * rise : -dt)));
     if (b.stage === 'down' && !b.open) return;
     for (const lane of b.lanes) {
       const middle = Math.abs(b.x - lane.x0) * Math.abs(lane.dx) + Math.abs(b.y - lane.y0) * Math.abs(lane.dy);
@@ -861,11 +886,13 @@ export class World {
       this.stepPrey(this.prey, dt);
     } else if (run.state === 'driving' && this.car) {
       run.t += dt;
+      if (this.gear.stunt) this.stepStunt(this.gear.stunt, this.car, dt);
+      if (!this.car) return;
       if (run.t > this.limit) this.end('late');
       else if (camera) this.end('seen', camera.id);
       else if (this.wreck?.cars.includes(this.car)) this.end('crashed', this.wreck.id);
       else if (this.hidden) this.hide(this.hidden, dt);
-      else if (this.isHome(this.car)) this.end(this.danger < (this.chase?.unseen ?? 0) ? 'followed' : 'arrived');
+      else if (this.isHome(this.car)) this.end(this.gear.stunt?.kind === 'hauler' ? 'missed' : this.alone ? 'arrived' : 'followed');
       else if (this.atGarage(this.car)) this.pullIn(this.car);
       else if (!this.chase) {
         if (this.limit === Infinity && !this.empty && this.car.wait > 0.4 && !this.atStop(this.car) && !this.car.lane.round) this.end('stopped');
@@ -884,6 +911,84 @@ export class World {
     this.boarding = 0;
     this.sent = 0;
     this.nextStop();
+    const { stunt } = this.gear;
+    if (this.hauler) this.traffic.remove(this.hauler);
+    this.hauler = null;
+    this.hauled = null;
+    this.loaded = false;
+    this.safe = null;
+    this.knocked = this.jumps = this.flying = 0;
+    if (stunt?.kind !== 'tow') return;
+    Object.assign(this.car, { long: TOW.cable, pace: TOW.pace });
+    const [x, y] = Traffic.behind(this.car, TOW.cable);
+    this.safe = { x, y, px: x, py: y };
+  }
+
+  private stepStunt(stunt: Stunt, car: Car, dt: number) {
+    if (stunt.kind === 'tow') this.drag(car, dt);
+    else if (stunt.kind === 'jump') this.leap(car, dt);
+    else this.haul(stunt, car);
+  }
+
+  /** Has nobody been able to follow the car to its door? */
+  private get alone(): boolean {
+    const { stunt } = this.gear;
+    return this.danger >= (this.chase?.unseen ?? 0) && (stunt?.kind !== 'jump' || this.jumps >= stunt.least);
+  }
+
+  /** The safe slides on the way it was going until the cable pulls it back. */
+  private drag(car: Car, dt: number) {
+    const { safe } = this;
+    if (!safe) return;
+    const keep = Math.max(0, 1 - TOW.slides * dt);
+    let [x, y] = [safe.x + (safe.x - safe.px) * keep, safe.y + (safe.y - safe.py) * keep];
+    const [cx, cy] = Traffic.pose(car);
+    const far = dist(x - cx, y - cy);
+    if (far > TOW.cable) [x, y] = [cx + ((x - cx) / far) * TOW.cable, cy + ((y - cy) / far) * TOW.cable];
+    const v = dist(x - safe.x, y - safe.y) / dt;
+    Object.assign(safe, { px: safe.x, py: safe.y, x, y });
+    if (v < 0.7) return;
+    for (const p of this.patrols) {
+      const [px, py] = Traffic.pose(p);
+      // Who keeps behind it on a straight street is safe there.
+      if (dist(px - x, py - y) > TOW.hits || (!car.inTurn && p.lane === car.lane)) continue;
+      Object.assign(p, { smashed: true, stuck: TOW.lies, steer: undefined });
+      this.patrols = this.patrols.filter((c) => c !== p);
+      this.knocked++;
+    }
+  }
+
+  private leap(car: Car, dt: number) {
+    this.flying = Math.max(0, this.flying - dt);
+    const b = this.gear.bridges.find((x) => x.lanes.includes(car.lane));
+    car.leaps = !!b && !car.inTurn && b.open < JUMP.steep && (car.v > JUMP.run || b.stage === 'bell');
+    car.pace = this.flying ? JUMP.pace : 1;
+    if (!b || car.inTurn || this.flying || b.open < JUMP.flat || this.along(b, car) > b.half + 0.35) return;
+    const { lane, s } = car;
+    const middle = Math.abs(b.x - lane.x0) * Math.abs(lane.dx) + Math.abs(b.y - lane.y0) * Math.abs(lane.dy);
+    if (s > middle) return;
+    this.flying = FLIGHT;
+    this.jumps++;
+  }
+
+  private haul(stunt: Stunt & { kind: 'hauler' }, car: Car) {
+    const { traffic, run } = this;
+    if (!this.hauler) {
+      if (run.t < stunt.after) return;
+      this.hauler = traffic.addPlanned(this.map.routeLanes(stunt.line));
+      Object.assign(this.hauler, { body: 'lorry', long: TRAILER, pace: HAUL.pace, paint: 3 });
+    }
+    const { hauler } = this;
+    if (!traffic.cars.includes(hauler)) return this.end('missed');
+    if (this.hauled !== hauler.lane) {
+      this.hauled = hauler.lane;
+      for (const l of [hauler.lane, hauler.next, hauler.plan?.[0]]) if (l) traffic.rethink(l.key);
+    }
+    const [x, y] = Traffic.pose(car);
+    const [rx, ry] = Traffic.behind(hauler, TRAILER);
+    if (car.lane !== hauler.lane || hauler.v < 0.4 || car.v < 0.4 || dist(x - rx, y - ry) > HAUL.ramp) return;
+    this.loaded = true;
+    this.end('arrived');
   }
 
   /** They come into the town and the crew waits. */
@@ -1030,7 +1135,7 @@ export class World {
   /** Is the street of the car shut in front of it? */
   private isShut(car: Car): boolean {
     const barrier = this.traffic.barriers.get(car.lane.key);
-    return barrier !== undefined && !car.inTurn && car.s <= barrier + 0.1;
+    return barrier !== undefined && !car.leaps && !car.inTurn && car.s <= barrier + 0.1;
   }
 
   private chooseWay(lane: Lane, patrol?: Car): Lane | null {

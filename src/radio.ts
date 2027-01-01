@@ -109,6 +109,10 @@ const SAYS = {
   crewReady: [b('I see them at {gate}. We are standing where we agreed.', 'Вижу их у {gate}. Мы стоим, где договорились.'), b('They are in town, {gate}. Bring them round to us.', 'Въехали, {gate}. Веди их к нам.')],
   crewTurn: [b('They have changed their mind about the road. Good.', 'Передумали насчёт дороги. Хорошо.'), b('New way for them. Is it ours?', 'У них новая дорога. Наша?')],
   crewTaken: [b('Standing. Engine off, good evening, nobody runs. Five seconds.', 'Стоят. Мотор глушим, добрый вечер, никто не бежит. Пять секунд.'), b('We have them. Very polite people. One moment.', 'Остановили. Очень вежливые люди. Минутку.')],
+  driverHit: [b('The safe has found a friend on the corner.', 'Сейф на повороте нашёл себе друга.'), b('One patrol fewer. I did not even touch the wheel.', 'Минус патруль. Я даже руль не трогал.'), b('That was a thirty-year-old safe. It was made to last.', 'Сейфу тридцать лет. Раньше делали на совесть.')],
+  driverFlew: [b('We are flying! Nobody look down!', 'Летим! Вниз не смотреть!'), b('All four wheels are back. I have counted.', 'Все четыре колеса на месте, я пересчитал.'), b('Again! No, wait, let me breathe.', 'Ещё раз! Нет, погоди, дай отдышаться.')],
+  driverLorry: [b('The lorry has left the town. Without us.', 'Фура ушла из города. Без нас.')],
+  driverAboard: [b('I am in. It is dark here and smells of carpets.', 'Я внутри. Темно и пахнет коврами.')],
   crewMissed: [b('They have gone past. I waved.', 'Проехали мимо. Я помахал.'), b('Nobody came. We have eaten the sandwiches.', 'Никто не приехал. Бутерброды мы съели.')],
   policeBeat: [b('Patrol 12, just driving round. The light at {id} changed rather early, or is it me?', '12-й, просто катаюсь. Светофор на {id} рановато переключился, или мне кажется?'), b('Patrol 21. {id}. Odd.', '21-й. {id}. Странно.')],
   driverStop: [b('I am standing. Rule three. Back to the start, we do it again.', 'Стою. Правило три. Возвращаюсь, едем заново.'), b('Red. Somebody has looked into the car. Once more from the start.', 'Красный. В машину заглянули. Ещё раз с начала.')],
@@ -329,12 +333,13 @@ export class Radio {
       this.was.count = 0;
       this.was.switched = 0;
     } else if (run.state === 'luring') this.say('crewReady', { gate: mission.ambush!.from });
-    else if (run.state === 'missed') this.say('crewMissed');
+    else if (run.state === 'missed') this.say(world.gear.stunt ? 'driverLorry' : 'crewMissed');
     else if (run.state === 'driving') {
       this.say(mission.ambush ? 'driverLoaded' : 'driverGo');
       if (chase) this.say('policeCall', { at: this.game.route[1] });
     } else if (run.state === 'arrived') {
       this.queue = [];
+      if (world.loaded) this.say('driverAboard');
       if (this.story) this.push({ channel: 'driver', text: this.story.home, name: cast[this.story.who].name });
       if (chase) this.say('policeLost', { car: CARS[0] });
       this.home = this.clock + 9;
@@ -431,6 +436,8 @@ export class Radio {
   private watchPatrols(dt: number) {
     const { world } = this.game;
     const { car, patrols } = world;
+    if (this.turned('knocked', world.knocked) && world.knocked) this.say('driverHit');
+    if (this.turned('jumps', world.jumps) && world.jumps) this.say('driverFlew');
     for (const p of patrols) {
       if (this.number.has(p)) continue;
       const name = CARS[this.number.size % CARS.length];

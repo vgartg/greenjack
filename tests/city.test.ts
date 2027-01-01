@@ -6,6 +6,8 @@ import { overlap, type Box } from '../src/city/places';
 import { Signal } from '../src/city/signal';
 import { type Car, Traffic } from '../src/city/traffic';
 import { World } from '../src/city/world';
+import { drive, follow } from './bot';
+import { plans, play, solutions } from './solutions';
 
 /** Every map once. */
 const sites = [...new Map([...cities, ...missions.map(siteOf)].map((s) => [s.map, s])).values()];
@@ -73,6 +75,32 @@ test.each(cities)('$id: traffic keeps moving and cars in a lane do not overlap',
   }
   expect(gone).toBeGreaterThan(80);
   expect(Math.max(...world.traffic.cars.map((c) => c.wait))).toBeLessThan(40);
+});
+
+test('a safe on a cable takes out the patrol that is close on a corner, and the lorry only takes a car that is rolling', () => {
+  const tow = play(missions.find((m) => m.id === 'towline')!);
+  tow.world.launch();
+  while (tow.world.running && !tow.world.knocked) tow.world.step(1 / 30);
+  const seen = tow.world.safe!;
+  expect(Math.hypot(seen.x - seen.px, seen.y - seen.py)).toBeLessThan(0.3);
+  const haul = play(missions.find((m) => m.id === 'rolling')!);
+  solutions.rolling(haul);
+  expect(drive(haul, 7).state).toBe('arrived');
+  expect(haul.world.loaded).toBe(true);
+  expect(haul.world.hauler!.v).toBeGreaterThan(0.3);
+});
+
+test('over a bridge that is opening the car flies, and without jumps somebody sees the pier', () => {
+  const leap = missions.find((m) => m.id === 'leap')!;
+  const go = (jump: boolean) => {
+    const game = play(leap);
+    solutions.leap(game);
+    for (let i = 0; i < 900; i++) game.world.step(1 / 30);
+    const run = jump ? follow(game, plans.leap.plan, 7) : drive(game, 7);
+    return [run.state, game.world.jumps];
+  };
+  expect(go(true)).toEqual(['arrived', 2]);
+  expect(go(false)).toEqual(['followed', 0]);
 });
 
 test('the same order over and over is noticed, two clicks are not', () => {

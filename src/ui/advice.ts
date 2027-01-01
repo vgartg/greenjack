@@ -7,7 +7,7 @@ import { S } from './strings';
 export function advice({ mission, world, access, owns }: Game, state: RunState, at = '') {
   const tools = toolsOf(mission);
   const lights = tools.includes('light');
-  const helpless = mission.gear && !mission.gear.detour ? S.gearHelpless : S.stoppedLocked;
+  const helpless = mission.gear && !mission.gear.detour && !mission.gear.lights ? S.gearHelpless : S.stoppedLocked;
   switch (state) {
     case 'seen': {
       const camera = world.gear.cameras.find((c) => c.id === at);
@@ -18,13 +18,13 @@ export function advice({ mission, world, access, owns }: Game, state: RunState, 
     case 'stopped':
       return access && owns('light') ? S.stoppedText : lights ? S.stoppedLocked : helpless;
     case 'caught':
-      return !access ? helpless : mission.gear ? S.gearCaught : S.caughtText;
+      return !access ? helpless : mission.gear?.stunt?.kind === 'jump' ? S.jumpCaught : mission.gear?.stunt ? S.caughtText : mission.gear ? S.gearCaught : S.caughtText;
     case 'missed':
-      return access ? S.missedText : helpless;
+      return !access ? helpless : mission.gear?.stunt ? S.haulMissedText : S.missedText;
     case 'late':
-      return !access ? helpless : tools.every((x) => x === 'camera') ? S.lateWaiting : S.lateText;
+      return !access ? helpless : mission.gear?.stunt ? S.towLate : tools.every((x) => x === 'camera') ? S.lateWaiting : S.lateText;
     case 'followed':
-      return access ? S.followedText : helpless;
+      return !access ? helpless : mission.gear?.stunt ? S.jumpFollowed : S.followedText;
     case 'crashed':
       return S.crashedText;
     case 'noticed':
