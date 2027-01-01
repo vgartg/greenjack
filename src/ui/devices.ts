@@ -1,14 +1,14 @@
 import type { Site } from '../cities/types';
 import type { Bridge, Sign, Tool } from '../city/gear';
 import { ROAD_HALF, type Axis, type Lane } from '../city/map';
-import type { Placed } from '../city/places';
+import type { Box, Placed } from '../city/places';
 import { CAR, Traffic } from '../city/traffic';
 import { LASTS, type World } from '../city/world';
 import { sea, type Ctx } from './aerial';
 import { t } from './i18n';
 import { S } from './strings';
 
-const FONT = "'Sofia Sans Extra Condensed Variable', 'Arial Narrow', sans-serif";
+const FONT = "'PT Sans Narrow', 'Arial Narrow', sans-serif";
 const AMBER = '#ffc531';
 const DARK = '#161b19';
 
@@ -30,10 +30,23 @@ export function spots({ gear }: World): Spot[] {
   ];
 }
 
-/** Below the cars: the river shows through an open bridge. */
-export function drawGround(g: Ctx, world: World, site: Site, time: number) {
-  for (const b of world.gear.bridges) drawBridge(g, b, site, time);
+/** Below the cars: the river shows through an open bridge, with whatever sails there. */
+export function drawGround(g: Ctx, world: World, site: Site, time: number, sail: (gap: Box) => void) {
+  for (const b of world.gear.bridges) {
+    if (b.open > 0) {
+      const gap = gapOf(b);
+      g.fillStyle = sea(site.look);
+      g.fillRect(gap[0], gap[1], gap[2] - gap[0], gap[3] - gap[1]);
+      sail(gap);
+    }
+    drawBridge(g, b, time);
+  }
 }
+
+const DECK = ROAD_HALF + 0.42;
+
+/** The part of a bridge that opens. */
+const gapOf = ({ x, y, half, axis }: Bridge): Box => (axis === 'EW' ? [x - half, y - DECK, x + half, y + DECK] : [x - DECK, y - half, x + DECK, y + half]);
 
 /** Above the cars. */
 export function drawDevices(g: Ctx, world: World, time: number) {
@@ -104,17 +117,11 @@ export function drawAim(g: Ctx, lane: Lane) {
 }
 
 /** Two leaves that rise from the banks and get shorter as seen from above. */
-function drawBridge(g: Ctx, b: Bridge, { look }: Site, time: number) {
-  const wide = ROAD_HALF + 0.42;
+function drawBridge(g: Ctx, b: Bridge, time: number) {
+  const wide = DECK;
   g.save();
   g.translate(b.x, b.y);
   if (b.axis === 'NS') g.rotate(Math.PI / 2);
-  if (b.open > 0) {
-    g.fillStyle = sea(look);
-    g.fillRect(-b.half, -wide - 0.02, b.half * 2, wide * 2 + 0.04);
-    g.fillStyle = 'rgba(255, 255, 255, .16)';
-    for (let i = 0; i < 4; i++) g.fillRect(-b.half + 0.3 + i * 0.75, -0.9 + ((i * 7) % 5) * 0.4, 0.5, 0.06);
-  }
   const long = b.half * (1 - b.open * 0.72);
   for (const way of [-1, 1]) {
     g.save();
@@ -165,7 +172,7 @@ function drawBridge(g: Ctx, b: Bridge, { look }: Site, time: number) {
 function drawSign(g: Ctx, s: Sign, flooded: boolean, time: number) {
   const closed = s.left > 0;
   const text = t(closed ? S.boardClosed : flooded ? S.boardFlood : S.boardIdle).toUpperCase();
-  g.font = `800 0.95px ${FONT}`;
+  g.font = `700 0.85px ${FONT}`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   const w = Math.max(3.2, g.measureText(text).width + 1.9);
@@ -237,7 +244,7 @@ function plate(g: Ctx, p: Placed) {
 }
 
 function tag(g: Ctx, x: number, y: number, text: string, left: number) {
-  g.font = `800 0.95px ${FONT}`;
+  g.font = `700 0.85px ${FONT}`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   const w = g.measureText(text).width + 0.6;

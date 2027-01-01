@@ -62,15 +62,21 @@ export class Fleet {
     this.bridges = map.streets.map(([a, b]) => (a.y === b.y ? [a.x, a.y - half, b.x, b.y + half] : [a.x - half, a.y, b.x + half, b.y]));
   }
 
-  draw(g: Ctx, time: number) {
+  /** All the water, or only what an open bridge uncovers. */
+  draw(g: Ctx, time: number, gap?: Box) {
     for (const { ship, length, at, picture } of this.tracks) {
       const [x, y, angle] = at((ship.start * length + time * SPEED) % length);
       const [l, w] = ROOM[ship.kind];
       const reach = Math.hypot(l, w);
       const box: Box = [x - reach, y - reach, x + reach, y + reach];
-      if (!overlap(box, [0, 0, WIDTH, HEIGHT])) continue;
-      const over = this.bridges.filter((b) => overlap(box, b));
+      if (!overlap(box, gap ?? [0, 0, WIDTH, HEIGHT])) continue;
+      const over = gap ? [] : this.bridges.filter((b) => overlap(box, b));
       g.save();
+      if (gap) {
+        g.beginPath();
+        g.rect(gap[0], gap[1], gap[2] - gap[0], gap[3] - gap[1]);
+        g.clip();
+      }
       // Streets lie above the water, so nothing is drawn there. One cut at a time:
       // where two streets meet, holes in a single outline would cancel each other.
       for (const [x0, y0, x1, y1] of over) {
