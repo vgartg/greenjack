@@ -16,13 +16,13 @@ export const skills: Skill[] = [
     id: 'rights',
     name: { en: 'Whose is it', ru: 'Чужие права' },
     about: { en: 'The server does not ask who may do this', ru: 'Сервер не спрашивает, кому это можно' },
-    cwe: [639, 862, 915, 650, 602, 41, 693, 841, 636, 178, 647],
+    cwe: [639, 862, 915, 650, 602, 41, 693, 841, 636, 178, 647, 287],
   },
   {
     id: 'sql',
     name: { en: 'Database queries', ru: 'Запросы к базе' },
     about: { en: 'A value becomes a part of the query', ru: 'Значение становится частью запроса' },
-    cwe: [89, 943, 90],
+    cwe: [89, 943, 90, 643],
   },
   {
     id: 'text',
@@ -40,7 +40,7 @@ export const skills: Skill[] = [
     id: 'guess',
     name: { en: 'Passwords and codes', ru: 'Пароли и коды' },
     about: { en: 'What can be guessed or counted through', ru: 'То, что можно угадать или перебрать' },
-    cwe: [307, 1391, 1392, 308, 340, 640, 203, 836, 613],
+    cwe: [307, 1391, 1392, 308, 340, 640, 203, 836, 613, 208],
   },
   {
     id: 'sign',
@@ -52,7 +52,7 @@ export const skills: Skill[] = [
     id: 'leaks',
     name: { en: 'Things left lying about', ru: 'Забытое на виду' },
     about: { en: 'Backups, logs, old versions and talkative errors', ru: 'Копии, журналы, старые версии и болтливые ошибки' },
-    cwe: [530, 532, 598, 209, 215, 256, 522, 1059, 548],
+    cwe: [530, 532, 598, 209, 215, 256, 522, 1059, 548, 527, 201, 497],
   },
   {
     id: 'inside',

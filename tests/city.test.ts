@@ -75,6 +75,27 @@ test.each(cities)('$id: traffic keeps moving and cars in a lane do not overlap',
   expect(Math.max(...world.traffic.cars.map((c) => c.wait))).toBeLessThan(40);
 });
 
+test('the same order over and over is noticed, two clicks are not', () => {
+  const press = (times: number, pause: number) => {
+    const world = new World(veresk.map, ROUTE, 5);
+    world.onRunEnd = (run) => (state = run.state);
+    let state = '';
+    const { id } = junctions[3];
+    const axis = world.signals.get(id)!.axis;
+    let most = 0;
+    for (let i = 0; i < times; i++) {
+      world.force(id, axis, true);
+      most = Math.max(most, world.heat);
+      for (let k = 0; k < pause; k++) world.step(1 / 30);
+    }
+    return { state, most };
+  };
+  expect(press(2, 5).most).toBeLessThan(3);
+  // Holding a light the way it is meant to be held.
+  expect(press(4, 80).most).toBeLessThan(3);
+  expect(press(30, 5).state).toBe('noticed');
+});
+
 test('operators notice when lights keep flipping', () => {
   const world = new World(veresk.map, ROUTE, 5);
   world.launch();

@@ -6,7 +6,7 @@ import { KEYS, LOOK, TRACE, Watchers } from '../src/city/watchers';
 import { rng } from '../src/city/rng';
 import { run as exec } from '../src/shell/shell';
 import { replay } from '../src/trace';
-import { drive } from './bot';
+import { drive, hand } from './bot';
 import { byId, play, solutions } from './solutions';
 
 const DT = 1 / 30;
@@ -102,13 +102,14 @@ test('keys are changed once in a run, and that calms them down', () => {
   solutions.customs(game);
   const { world } = game;
   const lanes = game.map.routeLanes(game.route);
+  const aim = hand(game);
   const ride = (seconds: number, heat: number, until = () => false) => {
     for (let i = 0; i < seconds / DT && world.running && !until(); i++) {
       if (heat) world.heat = heat;
       world.step(DT);
       // The relay is changed in time, this is about the keys.
       if (world.watchers.trace !== null && world.watchers.trace < 20) game.relay(world.watchers.nodes.find((n) => !inside(n.ip, world.watchers.nets))!.id);
-      if (i % 8 === 0) greenAhead(world, lanes, 9, game.aim);
+      if (i % 8 === 0) greenAhead(world, lanes, 9, aim);
     }
   };
   game.launch();

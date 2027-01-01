@@ -2,6 +2,13 @@
 
 Every release has a tag and a section here. The number stands under the name of the game and leads to its release.
 
+## 2.22.0
+
+- 79 pages about vulnerabilities, each in English and Russian: what it is, an attacker’s request, the mistake in code and the corrected code, and how to check your own site. They open without the game, from the menu and from the debrief after a mission.
+- The operators notice an order that is sent to the same junction over and over. Two clicks are forgiven, after that each one costs more.
+- When the gauge reaches the end, the red lamps go round and the screen goes dark. The warning is closed with a cross, and nothing you have found out is lost.
+- “Start over” has moved to the task, and it asks before it forgets anything.
+
 ## 2.21.0
 
 - Rook has a garage. Passengers pay for every mission in game dollars, and missions you have already finished have been paid too. Lamps stay where they are and are never spent.

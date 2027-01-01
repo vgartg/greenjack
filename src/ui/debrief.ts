@@ -2,6 +2,7 @@ import { debriefOf } from '../debrief';
 import type { Game } from '../game';
 import type { Mission } from '../missions/types';
 import { holesOf } from '../skills';
+import { slugs, vulnAddress } from '../vulns/slugs';
 import { h } from './dom';
 import { cwe } from './fix';
 import { t } from './i18n';
@@ -38,7 +39,7 @@ export function debriefView(mission: Mission, game: Game, found: string[] = []):
         h('h4', {}, t(S.debriefLook)),
         h('p', {}, t(d.look), ' ', h('small', {}, t(S.debriefNote))),
         h('h4', {}, t(S.debriefRead)),
-        h('ul', {}, ...d.read.map(([name, url]) => h('li', {}, h('a', { href: url, target: '_blank', rel: 'noreferrer' }, name))), h('li', {}, cwe(id))),
+        h('ul', {}, slugs[id] ? h('li', {}, h('a', { href: vulnAddress(id), target: '_blank' }, t(S.debriefPage))) : null, ...d.read.map(([name, url]) => h('li', {}, h('a', { href: url, target: '_blank', rel: 'noreferrer' }, name))), h('li', {}, cwe(id))),
       );
     }),
   );

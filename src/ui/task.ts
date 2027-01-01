@@ -13,7 +13,7 @@ import { h, refs, rich, type Uses } from './dom';
 import { face } from './face';
 import { getLang, t } from './i18n';
 import { lampHelp, lampList } from './lamps';
-import { addressOf } from './page';
+import { addressOf, sureKey } from './page';
 import type { Speech } from './speech';
 import { fill, S } from './strings';
 
@@ -28,6 +28,8 @@ export interface TaskActions {
   banner?: HTMLElement;
   /** Starts the mission afresh to earn the third lamp back. */
   onByHeart: () => void;
+  /** Forgets this attempt: requests, notes and hints opened in it. Lamps stay. */
+  onRestart: () => void;
   /** Writes to the author of the game. Missing where there is no server. */
   onLetter?: () => void;
 }
@@ -48,7 +50,7 @@ export function taskView(game: Game, mark: Mark, byHeart: { seen: Record<string,
     'div',
     { class: 'task' },
     h('h2', {}, t(mission.title)),
-    !!story && h('p', { class: 'link-line' }, copyButton(() => addressOf(missionHash(mission)), t(S.missionLink), t(S.copied))),
+    h('p', { class: 'link-line' }, !!story && copyButton(() => addressOf(missionHash(mission)), t(S.missionLink), t(S.copied)), ' ', sureKey(t(S.restart), t(S.restartSure), act.onRestart)),
     place && h('p', { class: 'where' }, place),
     h('div', { class: 'lamp-line' }, lampList(mission, mark), lampHelp(mission)),
     act.banner ?? null,

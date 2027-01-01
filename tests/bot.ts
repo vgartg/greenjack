@@ -1,10 +1,22 @@
 import type { Run } from '../src/city/world';
 import type { Tool } from '../src/city/gear';
 import { inside } from '../src/city/nodes';
+import type { Axis } from '../src/city/map';
 import { greenAhead } from '../src/city/pilot';
 import type { Game } from '../src/game';
 
 const DT = 1 / 30;
+
+/** A hand that gives an order, waits for the light to change, and does not hammer. */
+export function hand(game: Game): (id: string, axis: Axis) => void {
+  const last = new Map<string, [at: number, axis: Axis]>();
+  return (id, axis) => {
+    const was = last.get(id);
+    if (was && was[1] === axis && game.now - was[0] < 76) return;
+    last.set(id, [game.now, axis]);
+    game.aim(id, axis);
+  };
+}
 
 /** `at` is a place on the route: 2.5 is the middle of the third street. Below zero: seconds before the start. */
 export type Step = [at: number, tool: Exclude<Tool, 'light'>, id: string];
@@ -52,6 +64,7 @@ function mind(game: Game) {
  * turns the lights against the patrols, which `block` can switch off.
  */
 export function drive(game: Game, lead: number, block = true, each?: () => void): Run {
+  const aim = hand(game);
   const lanes = game.map.routeLanes(game.route);
   const { world } = game;
   game.launch();
@@ -61,7 +74,7 @@ export function drive(game: Game, lead: number, block = true, each?: () => void)
     mind(game);
     each?.();
     if (!lead || world.run.state === 'luring') continue;
-    const busy = greenAhead(world, lanes, lead, game.aim);
+    const busy = greenAhead(world, lanes, lead, aim);
     if (!block) continue;
     // Shut the road in front of every patrol, unless the car needs that light itself.
     for (const { lane, inTurn, s } of world.patrols) {
@@ -69,7 +82,7 @@ export function drive(game: Game, lead: number, block = true, each?: () => void)
       if (!signal || inTurn || busy.has(lane.to) || lane.len - s < 1) continue;
       const across = lane.axis === 'NS' ? 'EW' : 'NS';
       if (signal.light(lane.axis) === 'red' && signal.forced && signal.hold > 2) continue;
-      game.aim(lane.to, across);
+      aim(lane.to, across);
     }
   }
   return world.run;

@@ -52,6 +52,7 @@ import { lampList, lampRow } from './lamps';
 import { dollars } from '../garage';
 import { GARAGE } from './addresses';
 import { LazyPage, partLater } from './lazy';
+import { vulnAddress } from '../vulns/slugs';
 import { LetterDialog } from './letter';
 import { Menu, type Shelf } from './menu';
 import { Logs } from './logs';
@@ -558,6 +559,7 @@ export class App {
       },
       runEnd: (run) => {
         if (run.state === 'traced') return this.raid();
+        if (run.state === 'noticed') return this.raid(t(advice(this.game, run.state, run.at)));
         this.finish(run);
         this.told((run.state === 'arrived' && this.game.earned && storyOf(mission)?.who) || 'rook');
       },
@@ -919,6 +921,7 @@ export class App {
           { name: S.shop, about: S.menuGarage, state: dollars(progress.money), to: GARAGE },
           { name: S.menuPapers, about: S.menuPaper, state: `${missions.filter((m) => progress.solved(m.id)).length}/${missions.length}`, to: PAPER },
           { name: S.skillMap, about: S.skillMapAbout, to: SKILLS },
+          { name: S.menuVulns, about: S.menuVulnsText, to: vulnAddress() },
           ...(ours ? [{ name: S.menuTop, about: S.menuRating, to: () => this.rating.show() }] : []),
         ],
       },
@@ -1082,6 +1085,7 @@ export class App {
         banner: mission.day ? this.timer : mission.week ? h('p', { class: 'timer' }, fill(t(S.weekNote), { left: untilMonday() })) : this.levelNote(),
         onHint: (index, way) => this.openHint(index, way),
         onByHeart: () => this.open(mission, true),
+        onRestart: () => this.open(mission, !!this.byHeart),
         onLetter: this.account.state === 'none' ? undefined : () => this.letter.show({ id: mission.id, title: t(mission.title), commands: this.console.past }),
       });
     }
@@ -1268,7 +1272,6 @@ export class App {
   private finish(run: Run) {
     const { access, mission } = this.game;
     const tip = advice(this.game, run.state, run.at);
-    const again = h('button', { type: 'button', class: 'key', onclick: () => this.toStart() }, t(S.again));
     if (run.state !== 'arrived') this.sound.fail();
     if (this.coach) {
       if (run.state === 'arrived' && this.game.earned) {
@@ -1278,29 +1281,27 @@ export class App {
     }
     if (mission.free && run.state === 'arrived') {
       this.sound.home();
-      return this.say(t(S.freeHome), fill(t(S.freeHomeText), { t: Math.round(run.t) }), again);
+      return this.say(t(S.freeHome), fill(t(S.freeHomeText), { t: Math.round(run.t) }));
     }
     if (run.state === 'stopped') {
-      this.say(fill(t(S.stopped), { id: run.at }), t(tip), again);
+      this.say(fill(t(S.stopped), { id: run.at }), t(tip));
     } else if (run.state === 'caught') {
-      this.say(fill(t(S.caught), { id: run.at.startsWith('M-') ? run.at : this.goal }), t(tip), again);
+      this.say(fill(t(S.caught), { id: run.at.startsWith('M-') ? run.at : this.goal }), t(tip));
     } else if (run.state === 'missed') {
-      this.say(t(S.missed), t(tip), again);
+      this.say(t(S.missed), t(tip));
     } else if (run.state === 'late') {
-      this.say(t(S.late), fill(t(tip), { id: run.at }), again);
+      this.say(t(S.late), fill(t(tip), { id: run.at }));
     } else if (run.state === 'seen') {
       this.wall.freeze(run.at);
-      this.say(fill(t(S.seen), { id: run.at }), t(tip), again);
+      this.say(fill(t(S.seen), { id: run.at }), t(tip));
     } else if (run.state === 'followed') {
-      this.say(t(S.followed), fill(t(tip), { n: mission.chase!.unseen! }), again);
+      this.say(t(S.followed), fill(t(tip), { n: mission.chase!.unseen! }));
     } else if (run.state === 'crashed') {
-      this.say(fill(t(S.crashed), { id: run.at }), t(tip), again);
-    } else if (run.state === 'noticed') {
-      this.say(t(S.noticed), t(tip), again);
+      this.say(fill(t(S.crashed), { id: run.at }), t(tip));
     } else if (!access) {
       this.say(t(S.lucky), t(tip));
     } else if (!this.game.earned) {
-      this.say(t(S.lucky), t(tip), again);
+      this.say(t(S.lucky), t(tip));
     } else {
       const peak = Math.round(run.peak);
       const mark = this.progress.get(mission.id);
@@ -1422,9 +1423,9 @@ export class App {
   /** What the operators are doing to the player: the line over the map, the horn, and the first time a word from Rook. */
   private watchers() {
     const { world } = this.game;
-    const { watchers, heat, running } = world;
+    const { watchers, heat } = world;
     this.wire.update(watchers);
-    this.alarmed = running && world.nerve > 0 && heat >= (this.alarmed ? 72 : 80);
+    this.alarmed = world.nerve > 0 && heat >= (this.alarmed ? 72 : 80);
     this.main.classList.toggle('alarm', this.alarmed);
     if (this.alarmed && !this.paused) this.sound.alarm();
     const news = Wire.news(watchers);
@@ -1448,8 +1449,8 @@ export class App {
     this.console.el.scrollIntoView({ block: 'nearest' });
   }
 
-  /** They have come to the end of the line. Nothing of this is left to chance or to a click: the computer goes off by itself. */
-  private raid() {
+  /** They have come to the end of the line, or have seen too much: then `seen` says what. Nothing of this is left to chance or to a click: the computer goes off by itself. */
+  private raid(seen = '') {
     const { game, console } = this;
     const { line, nets, nodes } = game.world.watchers.last;
     const way = [...line.map((id) => t(NODES[id])), t(S.wireYou)].join(' → ');
@@ -1462,29 +1463,24 @@ export class App {
     console.blocked(true);
     console.el.scrollIntoView({ block: 'center' });
     this.breach.play({
-      lines: fill(t(S.raidLog), { line: way, node: line[0], host: game.hit?.host ?? 'bus', a, b, c }).split('\n'),
-      why,
+      title: t(seen ? S.noticed : S.raided),
+      text: t(seen ? S.noticedRaid : S.raidedText),
+      lines: fill(t(seen ? S.noticedLog : S.raidLog), { line: way, node: line[0], host: game.hit?.host ?? 'bus', a, b, c }).split('\n'),
+      why: seen || why,
       print: (text) => {
         console.print(text, 'bad');
         this.sound.no();
       },
       dark: () => this.sound.off(),
-      again: () => this.anew(),
+      close: () => this.goOn(),
     });
   }
 
-  /** The level from its first second. What has been found out stays found out. */
-  private anew() {
-    this.hideVerdict();
-    this.game.anew();
+  /** The car is at its gate, everything that has been found out works, and the town goes on. */
+  private goOn() {
     this.console.blocked(false);
     this.console.print(t(S.raidedBack), 'note');
-    this.strip.show(this.game);
-    this.gear.show(this.game);
-    this.wall.show(this.game);
-    this.look('map');
-    this.follow(true);
-    this.scroll.scrollIntoView({ block: 'nearest' });
+    this.toStart();
   }
 
   private knock() {
@@ -1573,8 +1569,8 @@ export class App {
   }
 
   /** A thing the operators have looked up at, in a word. */
-  private noted({ what, id, amount }: { what: Tool | 'refused'; id: string; amount: number }) {
-    return `${what === 'refused' ? t(S.noteRefused) : what === 'light' ? id : `${t(S[what])} ${id}`} +${Math.round(amount * 10) / 10}%`;
+  private noted({ what, id, amount }: { what: Tool | 'refused' | 'hammer'; id: string; amount: number }) {
+    return `${what === 'refused' ? t(S.noteRefused) : what === 'hammer' ? fill(t(S.noteHammer), { id }) : what === 'light' ? id : `${t(S[what])} ${id}`} +${Math.round(amount * 10) / 10}%`;
   }
 
   /** What the gauge means. Written anew each time somebody looks at it. */

@@ -4160,6 +4160,9 @@ mark {
 }
 
 .link-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
   margin: -6px 0 12px;
 }
 
@@ -6312,23 +6315,30 @@ dialog.raid.off:not(.told)::before {
   font-weight: 700;
 }
 
-.raid-card .anew {
-  margin-top: 6px;
-  width: auto;
-  max-width: none;
-  padding: 13px 20px;
+dialog .raid-card > .close {
+  order: 2;
+  width: 44px;
+  height: 44px;
+  margin: -10px -10px 0 auto;
+  padding: 0;
   border: 0;
-  border-radius: 3px;
-  background: var(--orange);
-  color: #1d1408;
-  font: 700 17px/1.2 var(--sans);
-}
-
-.raid-card .anew:hover {
-  filter: brightness(1.08);
+  background: none;
+  color: var(--ink);
+  font-size: 34px;
+  line-height: 1;
 }
 
 @media (max-width: 560px) {
+  .raid-card {
+    position: relative;
+  }
+
+  dialog .raid-card > .close {
+    position: absolute;
+    top: 18px;
+    right: 18px;
+  }
+
   .raid-card {
     flex-direction: column;
     gap: 12px;

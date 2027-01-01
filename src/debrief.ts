@@ -307,6 +307,31 @@ $_SESSION['user'] = $user;      // the same number as before`, `ini_set('session
 session_start();
 session_regenerate_id(true);    // a new number at sign-in
 $_SESSION['user'] = $user;`, 'Write down the session cookie before signing in and after. If it has not changed, try to set it beforehand with an address or a cookie of your own.', 'Запиши cookie сессии до входа и после. Если она не поменялась, попробуй задать её заранее через адрес или свою cookie.', sheet('Session management', 'Session_Management'), AUTHN),
+  527: d('nginx', `root /srv/site;        # came here with git clone,
+                       # and so did /srv/site/.git`, `location ~ /\\.(?!well-known) { return 404; }
+# better still: copy only the build to the server`, 'Ask for /.git/HEAD. A line that begins with “ref:” means the whole source can be collected. Look for /.env and /.svn/ as well.', 'Запроси /.git/HEAD. Строка, которая начинается с «ref:», значит, что можно собрать весь код. Посмотри ещё /.env и /.svn/.', ps('Information disclosure', 'information-disclosure'), sheet('Secrets management', 'Secrets_Management')),
+  201: d('Express', `const code = await sms.send(phone);
+res.json({ sent: true, debug: { code } });`, `await sms.send(phone);
+res.json({ sent: true });      // only what the page shows`, 'Open the network tab and read the whole answers, above all those the page does not fully show. Search them for code, token, hash and debug.', 'Открой вкладку «Сеть» и читай ответы целиком, прежде всего те, которые страница показывает не полностью. Ищи в них code, token, hash и debug.', ps('Information disclosure', 'information-disclosure'), ps('API testing', 'api-testing')),
+  497: d('Apache', `<Location "/server-status">
+  SetHandler server-status
+</Location>`, `<Location "/server-status">
+  SetHandler server-status
+  Require ip 10.0.0.0/24
+</Location>
+# and no sessions in addresses`, 'Ask for /server-status, /metrics, /actuator and /debug/pprof. If one answers, reload it a few times and read what the others are doing.', 'Запроси /server-status, /metrics, /actuator и /debug/pprof. Если что-то ответило, обнови страницу несколько раз и прочитай, чем заняты остальные.', ps('Information disclosure', 'information-disclosure')),
+  643: d('Python', `tree.xpath(
+  f"//driver[name='{name}' and pin='{pin}']")`, `tree.xpath(
+  "//driver[name=$name and pin=$pin]",
+  name=name, pin=pin)`, 'Send a single quote, then \' or \'1\'=\'1. If the word XPath stands in the error, or the answer changes, the value has become a part of the query.', 'Отправь одинарную кавычку, потом \' or \'1\'=\'1. Если в ошибке есть слово XPath или ответ изменился, значение стало частью запроса.', sheet('XML security', 'XML_Security'), sheet('Injection prevention', 'Injection_Prevention')),
+  208: d('Node.js', `for (let i = 0; i < pin.length; i++)
+  if (pin[i] !== given[i]) return false;
+return true;`, `const a = sha256(pin), b = sha256(given);
+return timingSafeEqual(a, b);   // always the same time`, 'Send the same wrong code twenty times and write down the average time. Change the first sign and do it again. If one sign is always slower, the time gives the secret away.', 'Отправь один и тот же неверный код двадцать раз и запиши среднее время. Поменяй первый знак и повтори. Если какой-то знак всегда медленнее, время выдаёт секрет.', ps('Username enumeration', 'authentication/password-based'), sheet('Cryptographic storage', 'Cryptographic_Storage')),
+  287: d('Express', `const ok = await codes.valid(req.body.ticket);
+if (ok) await setPin(req.body.login, req.body.pin);`, `const ticket = await codes.take(req.body.ticket);
+if (!ticket) return res.sendStatus(403);
+await setPin(ticket.login, req.body.pin);   // its owner`, 'Make two accounts. Go through the recovery for the first and put the name of the second into the last request.', 'Заведи два аккаунта. Пройди восстановление для первого и подставь в последний запрос имя второго.', ps('Authentication', 'authentication/other-mechanisms'), sheet('Forgot password', 'Forgot_Password')),
 };
 
 export const debriefOf = (cwe: number): Debrief | undefined => (Object.hasOwn(notes, cwe) ? notes[cwe] : undefined);

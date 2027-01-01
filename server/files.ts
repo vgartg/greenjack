@@ -13,8 +13,9 @@ const TYPES: Record<string, string> = {
   '.woff2': 'font/woff2',
   '.mp3': 'audio/mpeg',
   '.txt': 'text/plain; charset=utf-8',
+  '.xml': 'application/xml; charset=utf-8',
 };
-const PACKED = new Set(['.html', '.js', '.css', '.svg', '.txt']);
+const PACKED = new Set(['.html', '.js', '.css', '.svg', '.txt', '.xml']);
 
 interface File {
   type: string;
@@ -35,14 +36,25 @@ export function serveFiles(root: string, secret = false) {
     const plain = readFileSync(path);
     const packed = PACKED.has(ext) ? { gzip: gzipSync(plain), br: brotliCompressSync(plain) } : {};
     const cache = secret ? 'private, no-store' : url.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : url.startsWith('/voices/') ? 'public, max-age=86400' : 'no-cache';
-    files.set(url, { type: TYPES[ext] ?? 'application/octet-stream', cache, plain, ...packed });
+    const file = { type: TYPES[ext] ?? 'application/octet-stream', cache, plain, ...packed };
+    files.set(url, file);
+    // The pages about the holes: a folder is its page.
+    if (url.endsWith('/index.html') && !secret) files.set(url.slice(0, -'index.html'.length), file);
   }
-  const index = files.get('/index.html');
-  if (index) files.set('/', index);
+  if (secret) {
+    const index = files.get('/index.html');
+    if (index) files.set('/', index);
+  }
 
   return (req: IncomingMessage, res: ServerResponse, path: string): boolean => {
     const file = files.get(path);
-    if (!file) return false;
+    if (!file) {
+      // Typed without the slash at the end, which the links inside the page count on.
+      if (path.endsWith('/') || !files.has(`${path}/`)) return false;
+      res.writeHead(301, { location: `${path}/` });
+      res.end();
+      return true;
+    }
     const accepts = String(req.headers['accept-encoding'] ?? '');
     const kind = file.br && /\bbr\b/.test(accepts) ? 'br' : file.gzip && /\bgzip\b/.test(accepts) ? 'gzip' : null;
     const body = kind ? file[kind]! : file.plain;

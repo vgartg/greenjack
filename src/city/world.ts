@@ -125,6 +125,11 @@ const CATCH = 1.15;
 const NOWHERE = 1.4;
 const HEAT_CHANGE = 9;
 const HEAT_DECAY = 1.2;
+/**
+ * Orders to one junction that change nothing. A double click is forgiven; whoever goes on hammering fills the journal, and every
+ * further order inside `within` steps costs more.
+ */
+const HAMMER = { within: 75, free: 1, from: 3, most: 8 };
 /** With an accident on the screen they look at little else. */
 const BUSY = 0.5;
 const PATIENCE = 14;
@@ -162,7 +167,7 @@ export class World {
   taxi: Taxi | null = null;
   taxiRest = 0;
   /** What has last made the operators look up, the latest first. */
-  notes: { what: Tool | 'refused'; id: string; amount: number; at: number }[] = [];
+  notes: { what: Tool | 'refused' | 'hammer'; id: string; amount: number; at: number }[] = [];
   /** A police car that happens to be in the town. */
   beat: Car | null = null;
   private beatRest = Infinity;
@@ -235,13 +240,33 @@ export class World {
     return car.inTurn && car.next ? car.next.to : car.lane.to;
   }
 
-  force(id: string, axis: Axis): boolean {
+  /** `byHand`: an order of the player, who can be seen hammering. */
+  force(id: string, axis: Axis, byHand = false): boolean {
     const signal = this.signals.get(id);
     if (!signal) return false;
     this.used.add('light');
     // Under a camera that shows a recording nobody sees the lights change.
-    if (signal.force(axis) && !this.gear.cameras.some((c) => c.at === id && c.left)) this.addHeat(HEAT_CHANGE * (this.chase ? CHASE_HEAT : 1) * (this.wreck?.stage === 'crashed' || this.bumped ? BUSY : 1) * (this.beatSees(id) ? BEAT.costs : 1) * this.watchers.price(id), 'light', id);
+    const changed = signal.force(axis);
+    if (this.gear.cameras.some((c) => c.at === id && c.left)) return true;
+    if (!changed) {
+      if (byHand) this.hammer(id);
+      return true;
+    }
+    this.orders.set(id, { at: this.ticks, idle: 0 });
+    this.addHeat(HEAT_CHANGE * (this.chase ? CHASE_HEAT : 1) * (this.wreck?.stage === 'crashed' || this.bumped ? BUSY : 1) * (this.beatSees(id) ? BEAT.costs : 1) * this.watchers.price(id), 'light', id);
     return true;
+  }
+
+  /** The last order to each junction, and how many in a row have changed nothing. */
+  private orders = new Map<string, { at: number; idle: number }>();
+
+  private hammer(id: string) {
+    const last = this.orders.get(id);
+    // Many requests of one instant are one order.
+    if (last?.at === this.ticks) return;
+    const idle = last && this.ticks - last.at < HAMMER.within ? last.idle + 1 : 0;
+    this.orders.set(id, { at: this.ticks, idle });
+    if (idle > HAMMER.free) this.addHeat(Math.min(HAMMER.most, HAMMER.from + idle - HAMMER.free - 1), 'hammer', id);
   }
 
   /** Does the police car on its beat stand close enough to see this light? */
@@ -770,7 +795,7 @@ export class World {
     if (news === 'keys') this.heat = Math.min(this.heat, KEYS.after);
     else if (news === 'found') {
       for (const s of this.signals.values()) s.release();
-      this.heat = 50;
+      this.heat = 0;
       this.end('traced');
     }
   }
@@ -798,11 +823,11 @@ export class World {
     );
   }
 
-  private note(what: Tool | 'refused', id: string, amount: number) {
+  private note(what: Tool | 'refused' | 'hammer', id: string, amount: number) {
     this.notes = [{ what, id, amount, at: this.ticks }, ...this.notes].slice(0, 6);
   }
 
-  private addHeat(amount: number, what?: Tool, id = '') {
+  private addHeat(amount: number, what?: Tool | 'hammer', id = '') {
     // Without power the control room sees nothing.
     if (this.gear.power?.out || this.empty) return;
     if (what) this.note(what, id, amount);
@@ -810,7 +835,8 @@ export class World {
     this.run.peak = Math.max(this.run.peak, Math.min(100, this.heat));
     if (this.heat < 100) return;
     for (const s of this.signals.values()) s.release();
-    this.heat = 50;
+    // They have thrown the player out and go back to their tea.
+    this.heat = 0;
     this.end('noticed');
   }
 

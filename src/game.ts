@@ -109,7 +109,7 @@ export class Game {
     );
     this.ctx = {
       force: (id, axis) => {
-        if (!this.world.force(id, axis)) return false;
+        if (!this.world.force(id, axis, true)) return false;
         this.forced = { tool: 'light', id };
         return true;
       },

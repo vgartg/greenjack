@@ -81,7 +81,6 @@ export const S = s({
   wayNone: { en: 'No other way', ru: 'Другого пути нет' },
   wayNoneText: { en: 'I cannot get there without this street. Open one of the closed ones first.', ru: 'Без этой улицы мне не доехать. Сначала открой одну из закрытых.' },
   launch: { en: 'Send the car', ru: 'Пустить машину' },
-  again: { en: 'Back to the start', ru: 'Вернуться к старту' },
   outside: { en: '{city}, outside the town: {site}. This is another map.', ru: '{city}, за городом: {site}. Карта здесь другая.' },
   elsewhere: { en: 'This one happened in {city}.', ru: 'Это случилось в другом городе: {city}.' },
   slow: { en: 'Half speed', ru: 'Вдвое медленнее' },
@@ -213,12 +212,13 @@ export const S = s({
     en: 'Green to all means me as well. Choose a junction I do not pass, or wait until I am through.',
     ru: 'Зелёный всем, значит, и мне тоже. Выбирай перекрёсток, через который я не еду, или дождись, пока проеду.',
   },
-  watchersCost: { en: 'A light that really changes: +{light}%. A refused request: +3%. By itself it goes down by 1% a second.', ru: 'Светофор, который действительно переключился: +{light}%. Отказ сервера: +3%. Само спадает на 1% в секунду.' },
+  watchersCost: { en: 'A light that really changes: +{light}%. A refused request: +3%. The same order to one junction over and over: +3% and more each time. By itself it goes down by 1% a second.', ru: 'Светофор, который действительно переключился: +{light}%. Отказ сервера: +3%. Одна и та же команда на один перекрёсток много раз подряд: +3% и больше за каждую. Само спадает на 1% в секунду.' },
   watchersQuiet: { en: 'past it there is no lamp for silence', ru: 'выше этого не дадут лампу «не заметили»' },
   watchersSearch: { en: 'they look for you, /vpn gets you away', ru: 'ищут тебя, уйти поможет /vpn' },
   watchersKeys: { en: 'they change the keys', ru: 'меняют ключи' },
   watchersEnd: { en: 'the run is over', ru: 'поездка закончена' },
   watchersLast: { en: 'Lately: {list}.', ru: 'Последнее: {list}.' },
+  noteHammer: { en: '{id}, the same order again', ru: '{id}, та же команда ещё раз' },
   noteRefused: { en: 'a refusal', ru: 'отказ сервера' },
   gotSign: {
     en: '{id} obeyed. From now on its key under the map repeats your command. Drivers keep away for 20 seconds.',
@@ -314,8 +314,8 @@ export const S = s({
   },
   noticed: { en: 'The operators stepped in', ru: 'Операторы вмешались' },
   noticedText: {
-    en: 'Too many changes, too many drivers waiting. Switch only what I am about to reach.',
-    ru: 'Слишком много переключений, слишком много водителей ждут. Переключай только то, к чему я подъезжаю.',
+    en: 'Too many orders, too many drivers waiting. Switch only what I am about to reach, and once is enough.',
+    ru: 'Слишком много команд, слишком много водителей ждут. Переключай только то, к чему я подъезжаю, одного раза хватает.',
   },
   noticedGear: {
     en: 'Too much has moved by itself in too short a time. Use a device only when it really helps, and do not collect refusals.',
@@ -323,13 +323,34 @@ export const S = s({
   },
   raided: { en: 'They have found you', ru: 'Тебя раскрыли' },
   raidedText: {
-    en: 'The computer is off and you are out through the back door, the police found a warm chair. I have put the passenger down and gone back to the start. Your notes are with me, so the requests you found still work. Everything else begins again.',
-    ru: 'Компьютер выключен, ты уходишь через чёрный ход, полиции достался тёплый стул. Пассажира я высадил и вернулся к началу. Записи у меня, так что найденные запросы ещё работают. Всё остальное начинаем заново.',
+    en: 'The computer is off and you are out through the back door, the police found a warm chair. I have put the passenger down and gone back to the start. Your notes are with me, so the requests you found still work.',
+    ru: 'Компьютер выключен, ты уходишь через чёрный ход, полиции достался тёплый стул. Пассажира я высадил и вернулся к началу. Записи у меня, так что найденные запросы ещё работают.',
   },
   raidedNever: { en: 'They came along the line {line}. When they look for you, type /vpn in the console and leave through a machine outside the network they are searching.', ru: 'Они прошли по линии {line}. Когда тебя ищут, набери в консоли /vpn и уйди через машину, которая не входит в проверяемую сеть.' },
   raidedWrong: { en: 'The machine {id} ({ip}) was inside {net}, and that is where they were searching.', ru: 'Машина {id} ({ip}) входила в сеть {net}, а искали как раз там.' },
-  raidedGo: { en: 'Start the level again', ru: 'Начать уровень заново' },
   raidedBack: { en: 'Another cellar, another machine. Your notes are here.', ru: 'Другой подвал, другая машина. Записи на месте.' },
+  noticedRaid: {
+    en: 'They have thrown us off the network and taken the lights back. I am at the start again. The requests you found still work.',
+    ru: 'Нас выкинули из сети и забрали светофоры обратно. Я снова на старте. Найденные запросы ещё работают.',
+  },
+  noticedLog: {
+    en: `alarm: the control room has sent everybody to the screens
+error 429: too many orders, {host}
+error 403: {a} taken back
+error 403: {b} taken back
+error 403: {c} taken back
+all lights: manual control
+session closed by the operator
+ACCESS BLOCKED`,
+    ru: `тревога: диспетчерская подняла всех к экранам
+ошибка 429: слишком много команд, {host}
+ошибка 403: {a} забрали
+ошибка 403: {b} забрали
+ошибка 403: {c} забрали
+все светофоры: ручное управление
+сессию закрыл оператор
+ДОСТУП ЗАКРЫТ`,
+  },
   raidLog: {
     en: `trace complete: {line}
 relay {node}: closed by the operator
@@ -509,6 +530,9 @@ error: power`,
   },
   menuPapers: { en: 'Newspapers', ru: 'Газеты' },
   menuTop: { en: 'Rating', ru: 'Рейтинг' },
+  menuVulns: { en: 'Vulnerabilities', ru: 'Уязвимости' },
+  menuVulnsText: { en: 'How each one works, with code. Gives answers away', ru: 'Как устроена каждая, с кодом. Есть разгадки' },
+  debriefPage: { en: 'A page about this hole', ru: 'Страница про эту дыру' },
   menuRating: { en: 'Who has lit the most lamps', ru: 'Кто зажёг больше всех ламп' },
 
   // Console
@@ -686,6 +710,8 @@ error: power`,
   noHints: { en: 'no hints', ru: 'без подсказок' },
   toWeek: { en: 'Who got through this week', ru: 'Кто прошёл на этой неделе' },
   openWeek: { en: 'Open the mission', ru: 'Открыть миссию' },
+  restart: { en: 'start over', ru: 'начать с начала' },
+  restartSure: { en: 'Forget this attempt?', ru: 'Сбросить эту попытку?' },
   missionLink: { en: 'link to this mission', ru: 'ссылка на миссию' },
   coachVersed: { en: 'Done this before?', ru: 'Уже есть опыт?' },
   coachChoose: { en: 'Pick a town by level', ru: 'Выбрать город по уровню' },
