@@ -2,6 +2,10 @@
 
 Every release has a tag and a section here. The number stands under the name of the game and leads to its release.
 
+## 2.17.1
+
+- The shift of the day and the missions of players open again. They had been broken since 2.15.2.
+
 ## 2.17.0
 
 - A reload no longer loses the mission. The console, variables, cookies, the access you have won, the request form, the lines found in a case and the tab you were on come back. The car waits at its gate again.

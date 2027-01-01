@@ -1,6 +1,6 @@
 import type { Game } from '../game';
 import { opened, type Mark, type WayMark } from '../marks';
-import { cities, cityOf, siteOf } from '../cities';
+import { cities, cityOf } from '../cities';
 import { nextHint, type Hint } from '../missions/steps';
 import type { Mission, Way } from '../missions/types';
 import { chapterOf, storyOf } from '../story';
@@ -32,6 +32,7 @@ export interface TaskActions {
 export function taskView(game: Game, mark: Mark, byHeart: { seen: Record<string, number>; done: boolean } | null, act: TaskActions): HTMLElement {
   const { mission } = game;
   const story = storyOf(mission);
+  const place = whereabouts(mission);
   const letters = game.places.map((p) => p.letter);
   const seen = (m: { hints: number; seen?: number }, way = '') => (byHeart ? (byHeart.seen[way] ?? 0) : opened(m));
   // A case is over when the hole is closed, not when the trace is found.
@@ -43,7 +44,7 @@ export function taskView(game: Game, mark: Mark, byHeart: { seen: Record<string,
     'div',
     { class: 'task' },
     h('h2', {}, t(mission.title)),
-    whereabouts(mission),
+    place && h('p', { class: 'where' }, place),
     h('div', { class: 'lamp-line' }, lampList(mission, mark), lampHelp(mission)),
     act.banner ?? null,
     byHeart && h('p', { class: 'memo' }, t(mission.case ? S.byHeartCase : S.byHeartOn)),
@@ -80,12 +81,13 @@ export function taskView(game: Game, mark: Mark, byHeart: { seen: Record<string,
 }
 
 /** Three missions leave the town, and the cases lie in different ones: the map changes, so it is said. */
-function whereabouts(mission: Mission) {
-  const site = siteOf(mission);
-  const home = cityOf(mission);
-  if (!mission.site || (site.map === home.map && !mission.case)) return null;
+export function whereabouts(mission: Mission) {
+  // Shifts of the day and missions of players belong to no town.
+  const home = cities.find((c) => c.missions.includes(mission));
+  const site = mission.site;
+  if (!home || !site || (site.map === home.map && !mission.case)) return null;
   const town = cities.find((c) => c.map === site.map);
-  return h('p', { class: 'where' }, town ? fill(t(S.elsewhere), { city: t(town.name) }) : fill(t(S.outside), { city: t(home.name), site: t(site.name).replace(/^./, (x) => x.toLowerCase()) }));
+  return town ? fill(t(S.elsewhere), { city: t(town.name) }) : fill(t(S.outside), { city: t(home.name), site: t(site.name).replace(/^./, (x) => x.toLowerCase()) });
 }
 
 /** Browsers keep a clip for a day. A new recording of the lines needs a new number. */

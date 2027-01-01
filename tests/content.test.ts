@@ -1,3 +1,7 @@
+import { shiftOf } from '../src/daily/shift';
+import { missionOf } from '../src/levels';
+import { whereabouts } from '../src/ui/task';
+import { sample } from './level-sample';
 import { expect, test } from 'vitest';
 import { awards, given } from '../src/awards';
 import { missions } from '../src/cities';
@@ -19,6 +23,13 @@ test('every kind of hole belongs to one group and has a debrief', () => {
     for (const [, url] of note.read) expect(new URL(url).host).toMatch(/^(portswigger\.net|(cheatsheetseries|community)\.owasp\.org)$/);
   }
   for (const s of skills) expect(missionsOf(s).length, s.id).toBeGreaterThan(1);
+});
+
+test('every mission can say where it is, those without a town too', () => {
+  for (const m of missions) expect(typeof (whereabouts(m) ?? '')).toBe('string');
+  expect(missions.filter((m) => whereabouts(m)).length).toBeGreaterThan(5);
+  expect(whereabouts(shiftOf(20820))).toBeNull();
+  expect(whereabouts(missionOf(sample, 'abcdefghijkl'))).toBeNull();
 });
 
 test('awards: none for nothing, each can be had, and a given one stays', () => {
