@@ -10,7 +10,10 @@ export interface Mark {
   hints: number;
   /** Which hints are open, one bit each: with steps already taken they do not open in a row. */
   seen?: number;
+  /** The hole was closed at the first try. */
   fixed: boolean;
+  /** The first try was wrong. The lamp can only come back with a new run from memory. */
+  missed?: boolean;
   /** Solved before any hint was opened. */
   alone: boolean;
   /** Missions with several ways: hints opened and driven or not, for each. */
@@ -52,6 +55,7 @@ export function clean(raw: unknown, known: (id: string) => boolean): Marks {
       hints,
       ...bits(v.seen),
       fixed: solved && v.fixed === true,
+      ...(v.missed === true && { missed: true }),
       // Saves from before there was such a field.
       alone: solved && (typeof v.alone === 'boolean' ? v.alone : hints === 0),
     };
@@ -91,6 +95,7 @@ export function merge(a: Marks, b: Marks): Marks {
           hints: Math.max(x.hints, y.hints),
           ...joinSeen(x, y),
           fixed: x.fixed || y.fixed,
+          ...((x.missed || y.missed) && { missed: true }),
           alone: x.alone || y.alone,
           ...(ways && { ways }),
         }
@@ -111,7 +116,13 @@ export function finished(mission: Mission, mark: Mark, used: ReadonlySet<Tool>):
   return { found, change: { ways, alone: mark.alone || fresh || own } };
 }
 
-/** The three lamps of a mission: driven through, hole closed, no hints. */
+/** What an answer about the hole is worth: the lamp is for the first one. `again`: on a new run from memory. */
+export function answered(mark: Mark, right: boolean, first: boolean, again = false): Partial<Mark> {
+  if (mark.fixed || !first || (mark.missed && !again)) return {};
+  return right ? { fixed: true } : { missed: true };
+}
+
+/** The three lamps of a mission: driven through, hole closed at once, no hints. */
 export const lamps = (m: Mark, hasFix = true): [boolean, boolean, boolean] => [
   m.solved,
   m.solved && (m.fixed || !hasFix),
@@ -126,7 +137,7 @@ export const RANKS: { from: number; name: Text }[] = [
   { from: 28, name: { en: 'Shift lead', ru: 'Старший смены' } },
   { from: 48, name: { en: 'Signal engineer', ru: 'Инженер светофоров' } },
   { from: 78, name: { en: 'Chief engineer', ru: 'Главный инженер' } },
-  { from: 117, name: { en: 'Greenjacker', ru: 'Хозяин города' } },
+  { from: 135, name: { en: 'Greenjacker', ru: 'Хозяин города' } },
 ];
 
 export const rankOf = (count: number) => RANKS.findLast((r) => count >= r.from)!;

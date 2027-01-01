@@ -1,6 +1,9 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { isIPv6 } from 'node:net';
 import { missions } from '../src/cities';
+import { isRecent, today } from '../src/daily/days';
+import { shiftOf } from '../src/daily/shift';
+import { leastSeconds, opens } from '../src/daily/trace';
 import { clean } from '../src/marks';
 import { authorizeUrl, whoIs, type GithubApp, type GithubUser } from './github';
 import { Limit } from './limits';
@@ -20,7 +23,13 @@ export interface Options {
 const DAYS = 90;
 const MAX_BODY = 32 * 1024;
 const ids = new Set(missions.map((m) => m.id));
-const marksFrom = (raw: unknown) => clean(raw, (id) => ids.has(id));
+const marksFrom = (raw: unknown) => clean(raw, (id) => ids.has(id) || isRecent(id));
+
+const TOP = 10;
+/** What a hint costs in the table, in seconds. */
+const HINT = 300;
+/** A shift begun before midnight may still be finished after it. */
+const LATE = 86400;
 
 /** An answer that ends the request. The page translates the code. */
 class Refuse extends Error {
@@ -107,6 +116,7 @@ export function createApp({ store, production, github, files }: Options): Server
     /** Per name and address, so that a stranger cannot lock somebody out. */
     account: new Limit(8, 600),
     rename: new Limit(5, 3600),
+    shift: new Limit(20, 600),
   };
   const allow = (limit: Limit, key: string) => {
     const wait = limit.hit(key);
@@ -158,6 +168,25 @@ export function createApp({ store, production, github, files }: Options): Server
       res.setHeader('set-cookie', cookie(token, DAYS));
     }
     return found.user;
+  }
+
+  /** The table of the day as one player sees it. Numbers of players stay here. */
+  async function tableFor(user: User | null) {
+    const day = today();
+    const [{ top, total, place }, mine, days] = await Promise.all([
+      store.table(day, TOP, user?.id ?? null),
+      user ? store.shift(day, user.id) : null,
+      user ? store.daysOf(user.id) : [],
+    ]);
+    let streak = 0;
+    // Today may still be ahead.
+    for (let at = days[0] === day ? day : day - 1; days[streak] === at; at--) streak++;
+    return {
+      day,
+      total,
+      top: top.map(({ userId, ...row }) => ({ ...row, me: userId === user?.id })),
+      me: user && { listed: user.listed, place, seconds: mine?.seconds ?? null, hints: mine?.hints ?? 0, running: mine && mine.seconds === null ? Math.floor((Date.now() - mine.started.getTime()) / 1000) : null, streak },
+    };
   }
 
   type Handler = (req: IncomingMessage, res: ServerResponse) => Promise<unknown>;
@@ -266,6 +295,42 @@ export function createApp({ store, production, github, files }: Options): Server
       const user = await need(req, res);
       await store.closeOthers(user.id, sha256(tokenOf(req)));
       return { user: await profile(user) };
+    },
+    'GET /api/daily': async (req, res) => {
+      let user: User | null = null;
+      if (tokenOf(req)) user = await need(req, res).catch((e) => (e instanceof Refuse ? null : Promise.reject(e)));
+      return tableFor(user);
+    },
+    'POST /api/daily/start': async (req, res) => {
+      const user = await need(req, res);
+      allow(limits.shift, user.id);
+      await store.startShift(today(), user.id);
+      return tableFor(user);
+    },
+    'POST /api/daily/finish': async (req, res) => {
+      const user = await need(req, res);
+      allow(limits.shift, user.id);
+      const body = await readJson(req);
+      const day = Number(body.day);
+      const hints = Number(body.hints);
+      if (day !== today() && day !== today() - 1) throw new Refuse(400, 'day');
+      if (!Number.isInteger(hints) || hints < 0 || hints > 9) throw new Refuse(400, 'hints');
+      const shift = await store.shift(day, user.id);
+      if (!shift) throw new Refuse(409, 'start');
+      const took = Math.floor((Date.now() - shift.started.getTime()) / 1000);
+      if (shift.seconds === null && took <= LATE) {
+        // The requests are played again here: a result nobody has worked for does not count.
+        if (!opens(shiftOf(day), body.trace)) throw new Refuse(400, 'trace');
+        if (took < leastSeconds(shiftOf(day))) throw new Refuse(400, 'early');
+        await store.endShift(day, user.id, took + hints * HINT, hints);
+      }
+      return tableFor(user);
+    },
+    'POST /api/daily/listed': async (req, res) => {
+      const user = await need(req, res);
+      const listed = (await readJson(req)).on === true;
+      await store.setListed(user.id, listed);
+      return tableFor({ ...user, listed });
     },
     'POST /api/github/start': async (req, res) => {
       if (!github) throw new Refuse(404, 'route');

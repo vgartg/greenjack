@@ -1,5 +1,8 @@
-import { cities, cityBefore, cityOf, isOpen, toOpen } from '../cities';
+import type { Account } from '../account';
+import { cities, cityBefore, cityOf, isOpen, toOpen, watch } from '../cities';
 import type { City } from '../cities/types';
+import { daily } from '../daily';
+import { dayOfMonth } from '../daily/days';
 import { HEIGHT, WIDTH } from '../city/map';
 import { lamps, rankOf, RANKS } from '../marks';
 import type { Mission } from '../missions/types';
@@ -10,16 +13,20 @@ import { h } from './dom';
 import { t } from './i18n';
 import { lampHelp, lampRow } from './lamps';
 import { fill, S } from './strings';
+import { tableView, untilNext } from './table';
 
-export const lampsOf = (progress: Progress, m: Mission) => lamps(progress.get(m.id), !!m.fix);
+export const lampsOf = (progress: Progress, m: Mission) => lamps(progress.get(m.id), !!(m.fix || m.case));
 export const countLamps = (progress: Progress, list: Mission[]) =>
   list.reduce((n, m) => n + lampsOf(progress, m).filter(Boolean).length, 0);
 
 /** Day shift is the training run, so the first city counts from zero. */
-export const numberOf = (city: City, index: number) => (city === cities[0] ? index : index + 1);
+export const numberOf = (city: City, index: number) => (city.id === 'daily' ? dayOfMonth(city.missions[index].day!) : city === cities[0] ? index : index + 1);
 
-export const lampWords = (on: boolean[]) =>
-  [S.lampDriven, S.lampFixed, S.lampAlone]
+/** The city on the plate: the days have one of their own. */
+export const townOf = (m: Mission) => (m.day ? daily() : cityOf(m));
+
+export const lampWords = (on: boolean[], m: Mission) =>
+  [m.case ? S.lampFound : S.lampDriven, S.lampFixed, S.lampAlone]
     .filter((_, i) => on[i])
     .map((x) => t(x))
     .join(', ') || t(S.lampNone);
@@ -28,14 +35,16 @@ const pictures = new Map<string, HTMLCanvasElement>();
 
 /** A small board without labels. Painted once: the city does not change. */
 function picture(city: City): HTMLCanvasElement {
-  let c = pictures.get(city.id);
+  // Tomorrow's shift has another map.
+  const key = city.id === 'daily' ? city.missions.at(-1)!.id : city.id;
+  let c = pictures.get(key);
   if (!c) {
     const unit = 16;
     c = h('canvas', { width: WIDTH * unit, height: HEIGHT * unit, 'aria-hidden': 'true' });
     const g = c.getContext('2d')!;
     g.scale(unit, unit);
     paintAerial(g, city);
-    pictures.set(city.id, c);
+    pictures.set(key, c);
   }
   return c;
 }
@@ -49,17 +58,32 @@ export class Region {
   constructor(
     private progress: Progress,
     private onPick: (m: Mission) => void,
+    private account: Account,
+    private onSignIn: () => void,
   ) {}
 
   get open() {
     return this.dialog.open;
   }
 
-  show(current: Mission) {
+  /** With `days` the shift of the day is on top, whatever is being played. */
+  show(current: Mission, days = false) {
     this.current = current;
-    if (!this.open) this.chosen = cityOf(current);
+    if (days) this.chosen = daily();
+    else if (!this.open) this.chosen = townOf(current);
+    else if (this.chosen.id === 'daily') this.chosen = daily();
+    if (!this.open && this.chosen.id === 'daily') this.account.loadTable();
     this.render();
     this.dialog.el.querySelector<HTMLElement>('li [aria-current], .stop[aria-pressed=true]')?.focus({ preventScroll: true });
+  }
+
+  /** Something has changed behind the open sheet: the focus stays where it is. */
+  refresh() {
+    const at = document.activeElement;
+    const keep = at?.matches('.table input') ? '.table input' : at?.closest('li') ? 'li [aria-current]' : at?.matches('.close') ? '.close' : '.stop[aria-pressed=true]';
+    if (this.chosen.id === 'daily') this.chosen = daily();
+    this.render();
+    this.dialog.el.querySelector<HTMLElement>(keep)?.focus({ preventScroll: true });
   }
 
   private render() {
@@ -76,7 +100,8 @@ export class Region {
         h('progress', { max: String(next ? next.from - rank.from : 1), value: String(next ? count - rank.from : 1) }),
         h('p', {}, next ? fill(t(S.nextRank), { name: t(next.name), n: next.from - count }) : t(S.topRank)),
       ),
-      h('div', { class: 'cities', role: 'group', 'aria-label': t(S.cities) }, ...cities.map((c) => this.stop(c))),
+      h('div', { class: 'cities', role: 'group', 'aria-label': t(S.cities) }, ...cities.filter((c) => c !== watch).map((c) => this.stop(c))),
+      h('div', { class: 'cities wide', role: 'group', 'aria-label': t(S.moreWork) }, this.stop(watch), this.stop(daily())),
       this.details(this.chosen),
     );
   }
@@ -91,13 +116,30 @@ export class Region {
         'aria-pressed': String(city === this.chosen),
         onclick: () => {
           this.chosen = city;
+          if (city.id === 'daily') this.account.loadTable();
           this.render();
           this.dialog.el.querySelector<HTMLElement>('.stop[aria-pressed=true]')?.focus({ preventScroll: true });
         },
       },
       picture(city),
       h('b', {}, t(city.name)),
+      city.id === 'daily' && h('small', {}, untilNext()),
       h('span', {}, open ? `${countLamps(this.progress, city.missions)}/${city.missions.length * 3}` : t(S.shutShort)),
+    );
+  }
+
+  private todayKey(m: Mission) {
+    return h(
+      'button',
+      {
+        type: 'button',
+        class: 'key',
+        onclick: () => {
+          this.dialog.close();
+          this.onPick(m);
+        },
+      },
+      t(this.progress.solved(m.id) ? S.openAgain : S.openShift),
     );
   }
 
@@ -115,7 +157,9 @@ export class Region {
         h('h3', {}, t(city.name)),
         h('p', {}, t(city.about)),
         open || !before ? null : h('p', { class: 'gate' }, fill(t(S.shut), { city: t(before.name), n: done, all: toOpen(before) })),
+        city.id === 'daily' && this.todayKey(city.missions.at(-1)!),
       ),
+      city.id === 'daily' && tableView(this.account, this.onSignIn),
       h(
         'ol',
         {},
@@ -139,7 +183,7 @@ export class Region {
               h('b', {}, String(numberOf(city, i))),
               h('span', {}, t(m.title), weakness ? h('small', {}, weakness) : null),
               lampRow(on),
-              h('span', { class: 'spoken' }, lampWords(on)),
+              h('span', { class: 'spoken' }, lampWords(on, m)),
             ),
           );
         }),

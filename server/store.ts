@@ -17,6 +17,25 @@ export interface User {
   githubId: string | null;
   githubName: string | null;
   created: Date;
+  /** Wants to be named in the table of the day. */
+  listed: boolean;
+}
+
+/** One player's shift of one day. */
+export interface Shift {
+  userId: string;
+  started: Date;
+  /** Null while the clock is running. */
+  seconds: number | null;
+  hints: number;
+}
+
+export interface Place {
+  userId: string;
+  /** Null if the player would rather not be named. */
+  name: string | null;
+  seconds: number;
+  hints: number;
 }
 
 export interface Store {
@@ -38,6 +57,16 @@ export interface Store {
   /** Signs out every device but this one. */
   closeOthers(id: string, hash: string): Promise<void>;
   countSessions(id: string): Promise<number>;
+  setListed(id: string, listed: boolean): Promise<void>;
+  /** Starts the clock, or returns the one that is running. */
+  startShift(day: number, id: string): Promise<Shift>;
+  shift(day: number, id: string): Promise<Shift | null>;
+  /** Stops the clock once. Later calls change nothing. */
+  endShift(day: number, id: string, seconds: number, hints: number): Promise<void>;
+  /** The fastest of a day, how many there are, and the place of one of them. */
+  table(day: number, size: number, id: string | null): Promise<{ top: Place[]; total: number; place: number | null }>;
+  /** Finished days of a player, the latest first. */
+  daysOf(id: string): Promise<number[]>;
 }
 
 const DAY = 86400000;
@@ -49,10 +78,11 @@ export class MemoryStore implements Store {
   private users = new Map<string, User & { key: string }>();
   private sessions = new Map<string, { id: string; expires: number }>();
   private last = 0;
+  private shifts = new Map<string, Shift & { day: number }>();
 
   async create(name: string, key: string, pass: string, recovery: string, marks: Marks, github?: Github) {
     if ((await this.byKey(key)) || (github && (await this.byGithub(github.id)))) return null;
-    const user = { id: String(++this.last), name, key, pass, recovery, marks, githubId: github?.id ?? null, githubName: github?.login ?? null, created: new Date() };
+    const user = { id: String(++this.last), name, key, pass, recovery, marks, githubId: github?.id ?? null, githubName: github?.login ?? null, created: new Date(), listed: false };
     this.users.set(user.id, user);
     return user;
   }
@@ -83,6 +113,7 @@ export class MemoryStore implements Store {
   }
   async remove(id: string) {
     this.users.delete(id);
+    for (const [key, s] of this.shifts) if (s.userId === id) this.shifts.delete(key);
     await this.closeAll(id);
   }
   async openSession(hash: string, id: string, days: number) {
@@ -109,6 +140,33 @@ export class MemoryStore implements Store {
   async countSessions(id: string) {
     return [...this.sessions.values()].filter((s) => s.id === id && s.expires > Date.now()).length;
   }
+  async setListed(id: string, listed: boolean) {
+    this.users.get(id)!.listed = listed;
+  }
+  async startShift(day: number, id: string) {
+    const key = `${day} ${id}`;
+    if (!this.shifts.has(key)) this.shifts.set(key, { day, userId: id, started: new Date(), seconds: null, hints: 0 });
+    return this.shifts.get(key)!;
+  }
+  async shift(day: number, id: string) {
+    return this.shifts.get(`${day} ${id}`) ?? null;
+  }
+  async endShift(day: number, id: string, seconds: number, hints: number) {
+    const s = this.shifts.get(`${day} ${id}`);
+    if (s?.seconds === null) Object.assign(s, { seconds, hints });
+  }
+  async table(day: number, size: number, id: string | null) {
+    const all = [...this.shifts.values()].filter((s) => s.day === day && s.seconds !== null).sort((a, b) => a.seconds! - b.seconds! || Number(a.userId) - Number(b.userId));
+    const top = all.slice(0, size).map(({ userId, seconds, hints }) => {
+      const { name, listed } = this.users.get(userId)!;
+      return { userId, name: listed ? name : null, seconds: seconds!, hints };
+    });
+    const at = all.findIndex((s) => s.userId === id);
+    return { top, total: all.length, place: at < 0 ? null : at + 1 };
+  }
+  async daysOf(id: string) {
+    return [...this.shifts.values()].filter((s) => s.userId === id && s.seconds !== null).map((s) => s.day).sort((a, b) => b - a);
+  }
 }
 
 const SCHEMA = `
@@ -129,9 +187,20 @@ const SCHEMA = `
   ALTER TABLE users ADD COLUMN IF NOT EXISTS github_id text UNIQUE;
   ALTER TABLE users ADD COLUMN IF NOT EXISTS github_name text;
   CREATE INDEX IF NOT EXISTS sessions_user ON sessions (user_id);
+  ALTER TABLE users ADD COLUMN IF NOT EXISTS listed boolean NOT NULL DEFAULT false;
+  CREATE TABLE IF NOT EXISTS shifts (
+    day integer NOT NULL,
+    user_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
+    started timestamptz NOT NULL DEFAULT now(),
+    seconds integer,
+    hints integer NOT NULL DEFAULT 0,
+    PRIMARY KEY (day, user_id)
+  );
+  CREATE INDEX IF NOT EXISTS shifts_table ON shifts (day, seconds);
+  CREATE INDEX IF NOT EXISTS shifts_user ON shifts (user_id);
 `;
 
-const COLUMNS = 'users.id::text, name, pass, recovery, marks, github_id AS "githubId", github_name AS "githubName", created';
+const COLUMNS = 'users.id::text, name, pass, recovery, marks, github_id AS "githubId", github_name AS "githubName", created, listed';
 /** Postgres refuses a second row with the same name or GitHub account. */
 const isTaken = (e: unknown) => (e as { code?: string }).code === '23505';
 
@@ -260,6 +329,36 @@ export class PgStore implements Store {
   async countSessions(id: string) {
     const { rows } = await this.query<{ n: number }>('SELECT count(*)::int AS n FROM sessions WHERE user_id = $1 AND expires > now()', [id]);
     return rows[0].n;
+  }
+  async setListed(id: string, listed: boolean) {
+    await this.query('UPDATE users SET listed = $2 WHERE id = $1', [id, listed]);
+  }
+  async startShift(day: number, id: string) {
+    await this.query('INSERT INTO shifts (day, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [day, id]);
+    return (await this.shift(day, id))!;
+  }
+  async shift(day: number, id: string) {
+    const { rows } = await this.query<Shift>('SELECT user_id::text AS "userId", started, seconds, hints FROM shifts WHERE day = $1 AND user_id = $2', [day, id]);
+    return rows[0] ?? null;
+  }
+  async endShift(day: number, id: string, seconds: number, hints: number) {
+    await this.query('UPDATE shifts SET seconds = $3, hints = $4 WHERE day = $1 AND user_id = $2 AND seconds IS NULL', [day, id, seconds, hints]);
+  }
+  async table(day: number, size: number, id: string | null) {
+    const { rows } = await this.query<Place & { place: number; total: number }>(
+      `SELECT * FROM (
+         SELECT user_id::text AS "userId", CASE WHEN listed THEN name END AS name, seconds, hints,
+           (row_number() OVER (ORDER BY seconds, user_id))::int AS place, (count(*) OVER ())::int AS total
+         FROM shifts JOIN users ON users.id = user_id WHERE day = $1 AND seconds IS NOT NULL
+       ) t WHERE place <= $2 OR "userId" = $3 ORDER BY place`,
+      [day, size, id],
+    );
+    const top = rows.filter((r) => r.place <= size).map(({ userId, name, seconds, hints }) => ({ userId, name, seconds, hints }));
+    return { top, total: rows[0]?.total ?? 0, place: rows.find((r) => r.userId === id)?.place ?? null };
+  }
+  async daysOf(id: string) {
+    const { rows } = await this.query<{ day: number }>('SELECT day FROM shifts WHERE user_id = $1 AND seconds IS NOT NULL ORDER BY day DESC LIMIT 400', [id]);
+    return rows.map((r) => r.day);
   }
   close() {
     return this.pool.end();

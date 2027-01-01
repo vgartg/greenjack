@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { cities, isOpen, kremen, missions, solonets } from '../src/cities';
+import { cities, drives, isOpen, kremen, missions, solonets, watch } from '../src/cities';
 import { CODE, RUNNABLE } from '../src/ui/dom';
 import { run } from '../src/shell/shell';
 import { byId, play } from './solutions';
@@ -19,7 +19,7 @@ describe('commands in the texts work', () => {
       for (const tool of way.tools) expect(g.owns(tool), `${way.id} ${tool} ${lang}`).toBe(true);
     }
   });
-  test.each(missions)('$id', (m) => {
+  test.each(drives)('$id', (m) => {
     expect(m.known.flatMap((k) => codes(k.en)).length).toBe(m.known.flatMap((k) => codes(k.ru)).length);
     for (const lang of ['en', 'ru'] as const) {
       const g = play(m);
@@ -175,7 +175,7 @@ describe('kremen: one link is not enough', () => {
 });
 
 test('a city opens after five missions of the one before, and stays open', () => {
-  const after = (ids: string[]) => cities.map((c) => isOpen(c, (id) => ids.includes(id)));
+  const after = (ids: string[]) => cities.filter((c) => c !== watch).map((c) => isOpen(c, (id) => ids.includes(id)));
   const ids = missions.map((m) => m.id);
   expect(after([])).toEqual([true, false, false, false, false]);
   expect(after(ids.slice(0, 4))).toEqual([true, false, false, false, false]);
@@ -185,6 +185,9 @@ test('a city opens after five missions of the one before, and stays open', () =>
   const zlatov = cities.find((c) => c.id === 'zlatov')!;
   expect(after(zlatov.missions.slice(0, 2).map((m) => m.id)).at(-1)).toBe(false);
   expect(after(zlatov.missions.slice(0, 3).map((m) => m.id)).at(-1)).toBe(true);
+  // The other side waits for the first city only.
+  expect(isOpen(watch, (id) => ids.slice(0, 4).includes(id))).toBe(false);
+  expect(isOpen(watch, (id) => ids.slice(0, 5).includes(id))).toBe(true);
   // Solonets opens both the mountains and the capital.
   expect(after([kremen.missions[0].id])).toEqual([true, false, true, false, false]);
 });

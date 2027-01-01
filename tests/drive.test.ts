@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { missions } from '../src/cities';
+import { drives } from '../src/cities';
 import { COUNTDOWN } from '../src/city/world';
 import type { Game } from '../src/game';
 import { drive, follow } from './bot';
@@ -31,7 +31,7 @@ describe.each(solved.map((s) => [s.name, s] as const))('%s', (name, { mission, w
   });
 });
 
-describe.each(missions.map((m) => [m.id, m] as const))('%s', (_, mission) => {
+describe.each(drives.map((m) => [m.id, m] as const))('%s', (_, mission) => {
   test('does not solve itself', () => {
     const lucky = [];
     for (let delay = 0; delay < 40; delay += 2) {
@@ -68,7 +68,7 @@ test('the car waits for a moment at which the town would stop it', () => {
   // Without that these three let it through by themselves now and then.
   for (const id of ['day-shift', 'detour', 'backup']) {
     for (let delay = 60; delay < 200; delay += 23) {
-      const game = play(missions.find((m) => m.id === id)!);
+      const game = play(drives.find((m) => m.id === id)!);
       wait(game, delay);
       game.world.launch();
       expect(game.world.run.t).toBeLessThanOrEqual(COUNTDOWN + 16);

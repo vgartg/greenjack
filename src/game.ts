@@ -1,5 +1,6 @@
 import type { Site } from './cities/types';
 import type { Axis, CityMap } from './city/map';
+import { Trace } from './daily/trace';
 import { findLane, placeBridge, placeSign, toolsOf, type Tool } from './city/gear';
 import { plots, type Placed } from './city/places';
 import { World, type Devices, type Run } from './city/world';
@@ -40,6 +41,8 @@ export class Game {
   history: Sent[] = [];
   /** Cookies the servers have set. */
   jar: Record<string, string> = {};
+  /** What the server needs to see that a shift of the day was really hacked. */
+  readonly trace = new Trace();
   /** While a tool sends thousands of requests, the history stays readable. */
   quiet = false;
   private templates: Partial<Record<Tool, Template>> = {};
@@ -162,12 +165,15 @@ export class Game {
   }
 
   private send(req: Req): Res | null {
-    const host = this.backend.hosts[req.host.replace(/:80$/, '')];
+    const name = req.host.replace(/:80$/, '');
+    const host = Object.hasOwn(this.backend.hosts, name) ? this.backend.hosts[name] : null;
     if (!host) return null;
     const jar = Object.entries(this.jar).map(([k, v]) => `${k}=${v}`);
     const cookie = [...jar, req.headers.cookie].filter(Boolean).join('; ');
-    const res = host({ ...req, headers: cookie ? { ...req.headers, cookie } : req.headers }, this.ctx);
+    const whole = { ...req, headers: cookie ? { ...req.headers, cookie } : req.headers };
+    const res = host(whole, this.ctx);
     const set = /^([^=;]+)=([^;]*)/.exec(res.headers['set-cookie'] ?? '');
+    if (this.mission.day) this.trace.add(whole, res, !!this.forced);
     if (set) this.jar[set[1]] = set[2];
     return res;
   }

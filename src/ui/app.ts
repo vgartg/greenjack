@@ -1,12 +1,17 @@
 import { Account } from '../account';
-import { cities, cityOf, isOpen, missions, siteOf } from '../cities';
+import { Desk } from '../cases/desk';
+import { spend } from '../cases/night';
+import { Replay } from '../cases/replay';
+import { cities, isOpen, missions, siteOf } from '../cities';
+import { daily } from '../daily';
+import { dateOf, dayOfMonth, today } from '../daily/days';
 import { type Tool } from '../city/gear';
 import { WIDTH } from '../city/map';
 import { Traffic } from '../city/traffic';
 import { COUNTDOWN, type Run } from '../city/world';
 import { Game } from '../game';
 import type { Mission } from '../missions/types';
-import { finished, opened } from '../marks';
+import { answered, finished, opened } from '../marks';
 import { Progress } from '../progress';
 import { copyFrom } from './answer';
 import { Board } from './board';
@@ -17,16 +22,20 @@ import { fixView } from './fix';
 import { GearBar } from './gearbar';
 import { getLang, setLang, t } from './i18n';
 import { lampList, lampRow } from './lamps';
-import { countLamps, lampsOf, lampWords, numberOf, Region } from './region';
+import { Logs } from './logs';
+import { patchView } from './patch';
+import { countLamps, lampsOf, lampWords, numberOf, Region, townOf } from './region';
 import { RequestForm } from './request';
 import { SignDialog } from './sign';
 import { splitter } from './splitter';
 import { fill, S } from './strings';
 import { Strip } from './strip';
+import { timeOf } from './table';
 import { taskView } from './task';
 
-const TABS = ['task', 'console', 'request', 'fix'] as const;
-type Tab = (typeof TABS)[number];
+type Tab = 'task' | 'console' | 'request' | 'fix' | 'logs' | 'patch';
+const TABS: Tab[] = ['task', 'console', 'request', 'fix'];
+const CASE_TABS: Tab[] = ['task', 'logs', 'patch'];
 
 const STEP = 1 / 30;
 const CELLS = 20;
@@ -49,11 +58,20 @@ export class App {
   private tab: Tab = 'task';
   private tried: number[] = [];
   /** A second go for the third lamp: hints opened in it, one bit each, per way. */
-  private byHeart: { seen: Record<string, number> } | null = null;
+  private byHeart: { seen: Record<string, number>; done: boolean } | null = null;
+  private order: number[] = [];
   private slow = false;
   private clock = 0;
   private last = 0;
   private shown = '';
+
+  /** Cases opened since the page was loaded keep their state. */
+  private desks = new Map<string, Desk>();
+  private replay: Replay | null = null;
+  private logs = new Logs(
+    (n) => this.onFound(n),
+    () => this.show('patch'),
+  );
 
   private board: Board;
   private strip = new Strip((hit) => this.pick(hit));
@@ -69,19 +87,26 @@ export class App {
     this.show('console');
     this.console.suggest(line);
   });
-  private region = new Region(this.progress, (m) => this.open(m));
   private account = new Account(
     this.progress,
     () => this.onAccount(),
     (result) => this.sign.tell(result),
   );
   private sign = new SignDialog(this.account, this.progress);
+  private region = new Region(
+    this.progress,
+    (m) => this.open(m),
+    this.account,
+    () => this.sign.show(),
+  );
+  /** Ticks above the task while a shift of the day is open. */
+  private timer = h('p', { class: 'timer' });
 
   private head = h('header', {});
   private tabs = h('div', { class: 'tabs', role: 'tablist' });
   private pane = h('div', { class: 'pane', role: 'tabpanel', id: 'pane', tabindex: '-1' });
   private verdict = h('div', { class: 'verdict', role: 'status' });
-  private launch = h('button', { type: 'button', class: 'launch', onclick: () => this.start() });
+  private launch = h('button', { type: 'button', class: 'launch', onclick: () => (this.desk ? this.night() : this.start()) });
   private pace = h('button', { type: 'button', class: 'pace', onclick: () => this.togglePace() });
   private status = h('p', { class: 'status' });
   private gauge = h('div', { class: 'gauge', role: 'meter', 'aria-valuemin': '0', 'aria-valuemax': '100' });
@@ -136,7 +161,7 @@ export class App {
   }
 
   private get city() {
-    return cityOf(this.mission);
+    return townOf(this.mission);
   }
 
   /** The first mission still to be driven among the open cities. */
@@ -147,10 +172,16 @@ export class App {
       .find((m) => !this.progress.solved(m.id));
   }
 
+  private wasIn = false;
+
   private onAccount() {
+    // Signed in with a shift of the day already open: the clock starts now.
+    const isIn = this.account.state === 'in';
+    if (isIn && !this.wasIn) this.startShift();
+    this.wasIn = isIn;
     this.renderHead();
     if (this.sign.open) this.sign.refresh();
-    if (this.region.open) this.region.show(this.mission);
+    if (this.region.open) this.region.refresh();
     // Marks from another device change the hints and the fix, but the console stays as it is.
     if (this.tab === 'task' || this.tab === 'fix') this.show(this.tab);
   }
@@ -168,19 +199,27 @@ export class App {
 
   private uses(): Uses {
     return {
+      ...(this.desk && {
+        filter: (code: string) => {
+          this.show('logs');
+          this.logs.look(code);
+        },
+      }),
       run: (code) => {
         this.show('console');
         this.console.suggest(code);
       },
       copy: (text, el) => void copyFrom(el, text),
-      titles: { run: t(S.runThis), copy: t(S.copyThis) },
+      titles: { run: t(this.desk ? S.filterThis : S.runThis), copy: t(S.copyThis) },
     };
   }
 
   private open(mission: Mission, byHeart = false) {
     this.mission = mission;
-    this.byHeart = byHeart ? { seen: {} } : null;
+    this.byHeart = byHeart ? { seen: {}, done: false } : null;
     this.tried = [];
+    this.order = (mission.fix?.options ?? []).map((_, i) => i);
+    if (byHeart) this.order.sort(() => Math.random() - 0.5);
     this.news = '';
     this.game = new Game(mission, siteOf(mission), {
       access: (tool, id) => {
@@ -199,6 +238,8 @@ export class App {
       replay: (what, answer) => this.console.print(`${what}: ${answer}`, 'echo'),
     });
     this.board.show(this.game, siteOf(mission));
+    this.replay = null;
+    if (mission.case) this.openCase(byHeart);
     this.strip.show(this.game);
     this.gear.show(this.game);
     this.follow(true);
@@ -208,6 +249,127 @@ export class App {
     this.hideVerdict();
     this.renderHead();
     this.show('task');
+    this.startShift();
+  }
+
+  /** Is this the shift that counts? */
+  private get counts() {
+    return this.mission.day === today();
+  }
+
+  private startShift() {
+    const { mission } = this;
+    if (this.counts && this.account.state === 'in' && !this.progress.solved(mission.id)) void this.account.startShift(() => this.mission === mission);
+    else if (this.counts && !this.account.table) this.account.loadTable();
+  }
+
+  private renderTimer() {
+    const { account, mission } = this;
+    if (!mission.day) return;
+    const { table, running } = account;
+    const me = table?.day === today() ? table.me : null;
+    const hints = this.progress.get(mission.id).hints;
+    const text =
+      account.state === 'none'
+        ? ''
+        : !this.counts
+          ? t(S.clockPast)
+          : account.state !== 'in'
+            ? t(S.clockGuest)
+            : running !== null
+              ? fill(t(S.clockRuns), { time: timeOf(running) }) + (hints ? `, ${fill(t(S.clockHints), { time: timeOf(running + hints * 300) })}` : '')
+              : me?.seconds != null
+                ? fill(t(S.clockDone), { time: timeOf(me.seconds), place: me.place ?? '', all: table!.total })
+                : this.progress.solved(mission.id)
+                  ? ''
+                  : t(S.clockLost);
+    if (this.timer.textContent === text) return;
+    this.timer.textContent = text;
+    this.timer.hidden = !text;
+  }
+
+  /** The case on the desk, if this is one. */
+  private get desk(): Desk | null {
+    return this.mission.case ? (this.desks.get(this.mission.id) ?? null) : null;
+  }
+
+  private get ids() {
+    return this.game.map.junctions.map((j) => j.id);
+  }
+
+  private openCase(afresh: boolean) {
+    const { mission } = this;
+    if (afresh || !this.desk) this.desks.set(mission.id, new Desk(mission, this.ids, !afresh && this.progress.solved(mission.id)));
+    const desk = this.desk!;
+    desk.found.forEach((_, i) => this.game.note({ sent: `found ${i + 1}`, got: '' }));
+    if (desk.night?.quiet) this.game.note({ sent: 'quiet', got: '' });
+    this.logs.show(desk);
+  }
+
+  /** The player has pointed at the right line. */
+  private onFound(n: number) {
+    this.game.note({ sent: `found ${n}`, got: '' });
+    if (this.desk!.question) return;
+    this.progress.update(this.mission.id, { solved: true });
+    this.hideVerdict();
+    this.shown = '';
+    this.renderHead();
+  }
+
+  /** The attacker tries again: what gets through is worked out first and then driven. */
+  private night() {
+    const desk = this.desk!;
+    const { world } = this.game;
+    if (world.running) return world.skip();
+    const traced = !desk.question;
+    const night = spend(this.mission, this.ids, traced ? desk.patch : {});
+    desk.night = null;
+    this.hideVerdict();
+    this.follow(true);
+    this.scroll.scrollIntoView({ block: 'nearest' });
+    this.replay = new Replay(this.game, night.raid);
+    if (this.tab === 'patch') this.show('patch');
+    this.game.world.onRunEnd = (run) => {
+      this.replay = null;
+      if (!traced) return this.say(t(S.wasTitle), t(S.wasText), this.key(S.toLogs, () => this.show('logs')));
+      desk.night = night;
+      // A night without a patch proves nothing and costs nothing.
+      if (Object.values(desk.patch).some(Boolean)) this.judge(night.quiet);
+      if (this.tab !== 'logs') this.show(this.tab);
+      const title = night.quiet ? S.nightQuiet : night.raid ? S.nightIn : night.waves.some((w) => w.through) ? S.nightHole : S.nightGuest;
+      const wave = night.waves.find((w) => w.through);
+      const guest = night.guests.find((g) => !g.ok);
+      const text = night.quiet
+        ? fill(t(S.nightQuietText), { id: run.at, n: night.waves.length })
+        : wave
+          ? fill(t(S.nightInText), { name: t(wave.name) })
+          : `${t(guest!.name)}: ${t(guest!.broken)}.`;
+      this.say(
+        t(title),
+        text,
+        night.quiet ? this.key(S.nextCase, () => this.next()) : this.key(S.seeWhy, () => this.show('patch')),
+        night.quiet ? lampList(this.mission, this.progress.get(this.mission.id)) : undefined,
+      );
+      this.verdict.classList.toggle('good', night.quiet);
+    };
+  }
+
+  /** What the night is worth: the first patch decides about the lamp. */
+  private judge(quiet: boolean) {
+    const { mission, byHeart } = this;
+    const desk = this.desk!;
+    const mark = this.progress.get(mission.id);
+    const change = answered(mark, quiet, !desk.nights++, !!byHeart);
+    if (quiet) {
+      change.alone = mark.alone || (byHeart ? !Object.keys(byHeart.seen).length : !mark.hints);
+      this.game.note({ sent: 'quiet', got: '' });
+    }
+    this.progress.update(mission.id, { solved: true, ...change });
+    this.renderHead();
+  }
+
+  private key(text: (typeof S)[keyof typeof S], act: () => void) {
+    return h('button', { type: 'button', class: 'key', onclick: act }, t(text));
   }
 
   private urls(): string[] {
@@ -222,6 +384,8 @@ export class App {
         ? '[aria-pressed=true]'
         : active!.closest('.town')
           ? '.town'
+          : active!.closest('.leaf')
+            ? '.leaf'
           : active!.closest('.me')
             ? '.me'
             : '[aria-current]';
@@ -242,13 +406,14 @@ export class App {
         h('span', {}, `${countLamps(this.progress, this.city.missions)}/${this.city.missions.length * 3}`),
         h('span', { class: 'spoken' }, t(S.toRegion)),
       ),
+      this.leaf(),
       h(
         'nav',
         { 'aria-label': t(S.mission) },
         ...this.city.missions.map((m, i) => {
           const on = lampsOf(this.progress, m);
           const n = numberOf(this.city, i);
-          const label = `${t(S.mission)} ${n}: ${t(m.title)}, ${lampWords(on)}`;
+          const label = `${t(S.mission)} ${n}: ${t(m.title)}, ${lampWords(on, m)}`;
           return h(
             'button',
             {
@@ -276,6 +441,17 @@ export class App {
     if (refocus) this.focusIn(this.head, refocus);
   }
 
+  /** A leaf of the calendar: today's shift. */
+  private leaf() {
+    const m = daily().missions.at(-1)!;
+    const label = fill(t(S.toShift), { date: t(dateOf(m.day!)) });
+    return h(
+      'button',
+      { type: 'button', class: `leaf${this.progress.solved(m.id) ? ' done' : ''}`, 'aria-label': label, title: label, onclick: () => this.region.show(this.mission, true) },
+      String(dayOfMonth(m.day!)),
+    );
+  }
+
   private accountKey() {
     const { state, sync, name } = this.account;
     return h(
@@ -294,6 +470,7 @@ export class App {
     if (lang === getLang()) return;
     setLang(lang);
     this.console.relabel();
+    if (this.desk) this.logs.render();
     this.request.relabel();
     this.board.paintBase();
     this.strip.show(this.game);
@@ -310,7 +487,7 @@ export class App {
     const inPane = this.pane.contains(document.activeElement);
     this.tab = tab;
     this.tabs.replaceChildren(
-      ...TABS.map((name) =>
+      ...(this.desk ? CASE_TABS : TABS).map((name) =>
         h(
           'button',
           {
@@ -338,6 +515,24 @@ export class App {
     const { mission } = this;
     const mark = this.progress.get(mission.id);
     if (tab === 'console') return this.console.el;
+    if (tab === 'logs') return this.logs.el;
+    if (tab === 'patch') {
+      return patchView(
+        this.desk!,
+        { solved: !this.desk!.question, fixed: mark.fixed, running: !!this.replay, last: this.allDone, news: this.news },
+        {
+          onChoose: (spot, variant) => {
+            this.desk!.choose(spot, variant);
+            this.hideVerdict();
+            this.show('patch');
+            this.focusIn(this.pane, `[data-key="${spot}-${variant}"]`);
+          },
+          onNight: () => this.night(),
+          onNext: () => this.next(),
+          toLogs: () => this.show('logs'),
+        },
+      );
+    }
     if (tab === 'request') {
       this.request.refresh();
       return this.request.el;
@@ -345,23 +540,29 @@ export class App {
     if (tab === 'task') {
       return taskView(this.game, mark, this.byHeart, {
         use: this.uses(),
+        banner: mission.day ? this.timer : undefined,
         onHint: (index, way) => this.openHint(index, way),
         onByHeart: () => this.open(mission, true),
       });
     }
     return fixView(
       mission,
-      { solved: mark.solved, fixed: mark.fixed, ways: Object.keys(mark.ways ?? {}).filter((id) => mark.ways![id].done), tried: this.tried, last: missions.every((m) => this.progress.solved(m.id)), news: this.news },
+      { solved: this.byHeart ? this.byHeart.done : mark.solved, fixed: mark.fixed, missed: !!mark.missed && !this.byHeart, order: this.order, ways: Object.keys(mark.ways ?? {}).filter((id) => mark.ways![id].done), tried: this.tried, last: !mission.day && this.allDone, next: mission.day ? S.toTable : S.next, news: this.news },
       (i) => {
+        const change = answered(this.progress.get(mission.id), !!mission.fix!.options[i].ok, !this.tried.length, !!this.byHeart);
         this.tried.push(i);
-        if (mission.fix!.options[i].ok) {
-          this.progress.update(mission.id, { fixed: true });
+        if (Object.keys(change).length) {
+          this.progress.update(mission.id, change);
           this.renderHead();
         }
         this.show('fix');
       },
       () => this.next(),
     );
+  }
+
+  private get allDone() {
+    return missions.every((m) => this.progress.solved(m.id));
   }
 
   private openHint(index: number, way?: string) {
@@ -380,6 +581,7 @@ export class App {
 
   /** On to the next number, then to the next open city, then to whatever is left. */
   private next() {
+    if (this.mission.day) return this.region.show(this.mission, true);
     const list = this.city.missions;
     const after = list[list.indexOf(this.mission) + 1];
     const town = cities[cities.indexOf(this.city) + 1];
@@ -393,6 +595,7 @@ export class App {
   }
 
   private pick({ tool, id, axis }: Hit) {
+    if (this.desk) return this.say(t(S.watchOnly), t(S.watchOnlyText));
     const outcome = this.game.fire(tool, id, axis);
     if (outcome === 'busy') this.console.print(fill(t(S.notNow), { id }), 'echo');
     else if (outcome === 'done' && this.game.map.nodes.has(id)) this.board.ping(id);
@@ -437,6 +640,7 @@ export class App {
       const closed = cities.filter((c) => !isOpen(c, this.progress.solved));
       const { found, change } = finished(mission, mark, this.game.world.used);
       if (this.byHeart && this.unaided(found.map((w) => w.id))) change.alone = true;
+      if (this.byHeart) this.byHeart.done = true;
       this.progress.update(mission.id, { solved: true, quiet: Math.min(mark.quiet, peak), ...change });
       const ways = !mission.ways
         ? ''
@@ -444,8 +648,8 @@ export class App {
             n: mission.ways.filter((w) => change.ways?.[w.id]?.done).length,
             all: mission.ways.length,
           })}`;
-      const town = closed.find((c) => isOpen(c, this.progress.solved));
-      if (town) this.news = fill(t(S.opened), { city: t(town.name) });
+      const towns = closed.filter((c) => isOpen(c, this.progress.solved));
+      if (towns.length) this.news = fill(t(S.opened), { city: towns.map((c) => t(c.name)).join(', ') });
       this.renderHead();
       if (this.tab === 'fix' || this.tab === 'task') this.show(this.tab);
       const go = mission.fix
@@ -453,7 +657,21 @@ export class App {
         : h('button', { type: 'button', class: 'key', onclick: () => this.next() }, t(S.next));
       this.say(t(mission.chase ? S.escaped : mission.limit ? S.inTime : S.arrived), fill(t(mission.chase || mission.limit ? S.escapedText : S.arrivedText), { t: Math.round(run.t), p: peak }) + ways, go, lampList(mission, this.progress.get(mission.id)));
       this.verdict.classList.add('good');
+      if (mission.day) this.endShift(mark.hints);
     }
+  }
+
+  /** Sends the result of today, and says the place below the verdict when it comes back. */
+  private endShift(hints: number) {
+    const { mission, account } = this;
+    const { table } = account;
+    if (account.state !== 'in' || (table?.day === mission.day && table?.me?.seconds != null)) return;
+    const line = h('p', { class: 'place' });
+    this.verdict.querySelector('div')!.append(line);
+    void account.endShift(mission.day!, hints, this.game.trace.steps).then((ok) => {
+      const { table } = account;
+      if (ok && table?.me?.seconds != null && table.day === mission.day) line.textContent = fill(t(S.placed), { place: table.me.place ?? '', all: table.total, time: timeOf(table.me.seconds) });
+    });
   }
 
   /** Nothing was hacked yet, so advice about driving would not help. */
@@ -490,6 +708,7 @@ export class App {
     this.last = now;
     this.clock += this.slow ? dt / 2 : dt;
     while (this.clock >= STEP) {
+      this.replay?.step();
       this.game.world.step(STEP);
       this.clock -= STEP;
     }
@@ -518,6 +737,7 @@ export class App {
   }
 
   private idle(access: boolean): string {
+    if (this.desk) return t(this.desk.question ? S.idleTrace : S.idlePatch);
     const { mission, owns } = this.game;
     if (!mission.gear) return t(access ? S.open : S.locked);
     if (!access) return t(S.lockedGear);
@@ -527,6 +747,7 @@ export class App {
   }
 
   private onTheWay(id: string): string {
+    if (this.desk) return fill(t(S.watching), { id });
     const { patrols, danger, boarding, visited, hidden, run } = this.game.world;
     const stop = this.game.places[visited + 1];
     if (boarding && !(danger < 7)) return fill(t(S.boarding), { id: stop.letter, name: t(stop.place.name) });
@@ -537,6 +758,7 @@ export class App {
   }
 
   private renderStatus() {
+    this.renderTimer();
     const { world, access } = this.game;
     const { run, car, heat } = world;
     const text =
@@ -546,13 +768,15 @@ export class App {
           ? this.onTheWay(world.ahead.startsWith('M-') ? world.ahead : this.goal)
           : this.idle(access);
     const lit = Math.min(CELLS, Math.ceil((heat / 100) * CELLS));
-    const key = `${text}|${lit}|${world.running}`;
+    const key = `${text}|${lit}|${world.running}|${!!this.desk}`;
     if (key === this.shown) return;
     this.shown = key;
     this.status.textContent = text;
     this.status.classList.toggle('hot', world.patrols.length > 0 && world.danger < 7);
-    this.launch.textContent = t(S.launch);
-    this.launch.disabled = world.running;
+    const { desk } = this;
+    this.launch.textContent = t(!desk ? S.launch : world.running ? S.nightSkip : desk.question ? S.nightWas : S.night);
+    this.launch.disabled = world.running && !desk;
+    this.gauge.parentElement!.hidden = !!desk;
     [...this.gauge.children].forEach((c, i) => c.classList.toggle('on', i < lit));
     this.gauge.setAttribute('aria-valuenow', String(Math.round(heat)));
     this.mood.textContent = `${t(S.attention)}: ${t(heat < 35 ? S.calm : heat < 70 ? S.wary : S.alarm)}`;

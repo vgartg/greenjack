@@ -5,6 +5,7 @@ import type { Chase, Outcome } from '../city/world';
 import type { Req, Res } from '../net/http';
 import type { Text } from '../ui/i18n';
 import type { Hint } from './steps';
+import type { Case } from '../cases/types';
 
 /** What a simulated server may do to the city. */
 export interface Ctx {
@@ -103,5 +104,9 @@ export interface Mission {
   gear?: Gear;
   lesson: Text;
   fix?: { ask: Text; options: Option[] };
+  /** The other side: read the logs and close the hole instead of using it. */
+  case?: Case;
+  /** A mission made for one day, counted from 1970. */
+  day?: number;
   create(): Backend;
 }

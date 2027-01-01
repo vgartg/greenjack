@@ -10,6 +10,8 @@ import { fill, S } from './strings';
 export interface TaskActions {
   use: Uses;
   onHint: (index: number, way?: string) => void;
+  /** Above the text: the clock of a shift of the day. */
+  banner?: HTMLElement;
   /** Starts the mission afresh to earn the third lamp back. */
   onByHeart: () => void;
 }
@@ -19,25 +21,32 @@ export function taskView(game: Game, mark: Mark, byHeart: { seen: Record<string,
   const { mission } = game;
   const letters = game.places.map((p) => p.letter);
   const seen = (m: { hints: number; seen?: number }, way = '') => (byHeart ? (byHeart.seen[way] ?? 0) : opened(m));
-  const costs = !mark.alone && (byHeart ? !Object.keys(byHeart.seen).length : !mark.solved && !mark.hints);
+  // A case is over when the hole is closed, not when the trace is found.
+  const over = mission.case ? mark.fixed || !!mark.missed : mark.solved;
+  const missed = !!mark.missed && !mark.fixed;
+  const hinted = !mark.alone && (!mission.case || mark.hints > 0);
+  const costs = !mark.alone && (byHeart ? !Object.keys(byHeart.seen).length : !(mission.case ? mark.fixed : over) && !mark.hints);
   return h(
     'div',
     { class: 'task' },
     h('h2', {}, t(mission.title)),
-    h('div', { class: 'lamp-line' }, lampList(mission, mark), lampHelp()),
-    byHeart && h('p', { class: 'memo' }, t(S.byHeartOn)),
+    h('div', { class: 'lamp-line' }, lampList(mission, mark), lampHelp(mission)),
+    act.banner ?? null,
+    byHeart && h('p', { class: 'memo' }, t(mission.case ? S.byHeartCase : S.byHeartOn)),
     !byHeart &&
-      mark.solved &&
-      !mark.alone &&
-      h('div', { class: 'memo' }, h('p', {}, t(S.lampLost)), h('button', { type: 'button', class: 'key', onclick: act.onByHeart }, t(S.byHeart))),
+      over &&
+      (hinted || missed) &&
+      h('div', { class: 'memo' }, h('p', {}, t(!hinted ? S.lampMissed : missed ? S.lampBoth : S.lampLost)), h('button', { type: 'button', class: 'key', onclick: act.onByHeart }, t(S.byHeart))),
     h('p', { class: 'brief' }, ...refs(t(mission.brief))),
     h(
       'ol',
       { class: 'way', 'aria-label': t(S.way) },
       ...[mission.from, ...(mission.via ?? []).map((v) => v.place), mission.to].map((p, i) => h('li', {}, h('b', {}, letters[i]), t(p.name))),
     ),
-    h('p', { class: 'goal' }, fill(t(mission.chase ? S.goalChase : mission.limit ? S.goalLimit : S.goal), { a: letters[0], z: letters[letters.length - 1], n: mission.limit ?? 0 })),
-    mark.solved && h('p', { class: 'best' }, fill(t(S.best), { p: mark.quiet })),
+    h('p', { class: 'goal' }, fill(t(mission.case ? S.caseGoal : mission.chase ? S.goalChase : mission.limit ? S.goalLimit : S.goal), { a: letters[0], z: letters[letters.length - 1], n: mission.limit ?? 0 })),
+    !!mission.case && h('h3', {}, t(S.caseHow)),
+    !!mission.case && h('ol', {}, ...[S.caseHow1, S.caseHow2, S.caseHow3].map((x) => h('li', {}, t(x)))),
+    !mission.case && mark.solved && h('p', { class: 'best' }, fill(t(S.best), { p: mark.quiet })),
     h('h3', {}, t(S.known)),
     h('ul', {}, ...mission.known.map((k) => h('li', {}, ...rich(t(k), act.use)))),
     ...(mission.ways
@@ -49,12 +58,12 @@ export function taskView(game: Game, mark: Mark, byHeart: { seen: Record<string,
             return wayCard(w, m, hintBox(w.hints, game.passed(w.id), seen(m ?? { hints: 0 }, w.id), false, act, w.id));
           }),
         ]
-      : [h('h3', {}, t(S.hints)), hintBox(mission.hints, game.passed(), seen(mark), costs, act)]),
+      : [h('h3', {}, t(S.hints)), hintBox(mission.hints, game.passed(), seen(mark), costs, act, undefined, !!mission.case)]),
   );
 }
 
 /** Hints that are open, then a key for the next one that would tell the player something new. */
-function hintBox(hints: Hint[], passed: boolean[], seen: number, costs: boolean, act: TaskActions, way?: string): HTMLElement {
+function hintBox(hints: Hint[], passed: boolean[], seen: number, costs: boolean, act: TaskActions, way?: string, kase = false): HTMLElement {
   const next = nextHint(passed, seen);
   const step = passed.indexOf(false);
   const shown = hints.map((x, i) => [x, i] as const).filter(([, i]) => seen & (1 << i));
@@ -67,7 +76,7 @@ function hintBox(hints: Hint[], passed: boolean[], seen: number, costs: boolean,
     { class: 'hints' },
     shown.length > 0 && h('ol', {}, ...shown.map(([x, i]) => h('li', { class: passed[i] ? 'known' : '' }, ...rich(t(x), act.use)))),
     step < 0
-      ? h('p', { class: 'note' }, t(S.hintsNone))
+      ? h('p', { class: 'note' }, t(kase ? S.hintsCase : S.hintsNone))
       : next < 0
         ? h('p', { class: 'note' }, t(S.hintsOut))
         : h(

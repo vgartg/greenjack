@@ -6,7 +6,13 @@ import { Limit } from '../server/limits';
 import { isObvious } from '../src/passwords';
 import { MAX_SESSIONS, MemoryStore, PgStore, secured, type Store } from '../server/store';
 import { missions } from '../src/cities';
-import { clean, merge, rankOf, type Mark } from '../src/marks';
+import { dayId, today } from '../src/daily/days';
+import { shiftOf } from '../src/daily/shift';
+import { leastSeconds } from '../src/daily/trace';
+import { Game } from '../src/game';
+import { run } from '../src/shell/shell';
+import { CODE, RUNNABLE } from '../src/ui/dom';
+import { answered, clean, merge, rankOf, type Mark } from '../src/marks';
 
 const mark = (m: Partial<Mark>): Mark => ({ solved: false, quiet: 100, hints: 0, fixed: false, alone: false, ...m });
 
@@ -29,6 +35,21 @@ test('marks: anything may arrive from outside', () => {
   expect(rankOf(0).from).toBe(0);
   // The top rank takes every lamp there is.
   expect(rankOf(missions.length * 3).from).toBe(missions.length * 3);
+});
+
+test('the lamp for the hole is only given for the first answer', () => {
+  const fresh = mark({ solved: true });
+  expect(answered(fresh, true, true)).toEqual({ fixed: true });
+  expect(answered(fresh, false, true)).toEqual({ missed: true });
+  expect(answered(fresh, true, false)).toEqual({});
+  const missed = mark({ solved: true, missed: true });
+  // Neither a reload nor another device gives a second first try.
+  expect(answered(missed, true, true)).toEqual({});
+  expect(clean({ cabinet: missed }, () => true).cabinet.missed).toBe(true);
+  expect(merge({ cabinet: missed }, { cabinet: fresh }).cabinet.missed).toBe(true);
+  // A new run from memory does.
+  expect(answered(missed, true, true, true)).toEqual({ fixed: true });
+  expect(answered(mark({ solved: true, fixed: true }), false, true)).toEqual({});
 });
 
 test('limit: a sliding window', () => {
@@ -361,6 +382,95 @@ describe.each(stores)('accounts in %s', (_, makeStore) => {
     const form = await fetch(`${base}/api/logout`, { method: 'POST', body: 'a=b', headers: { 'content-type': 'text/plain' } });
     expect(form.status).toBe(200);
     expect((await fetch(`${base}/api/login`, { method: 'POST', body: '{}', headers: { 'content-type': 'text/plain' } })).status).toBe(415);
+  });
+
+  describe('shift of the day', () => {
+    const work = (day: number) => {
+      const g = new Game(shiftOf(day), shiftOf(day).site!);
+      for (const code of g.mission.hints.flatMap((x) => x.en.split(CODE).filter((c, i) => i % 2 && RUNNABLE.test(c)))) run(g, code.startsWith('http:') ? `curl "${code}"` : code);
+      return g.trace.steps;
+    };
+    /** As if the shift had been opened earlier. */
+    const earlier = async (day: number, id: string, seconds: number) => {
+      if (store instanceof PgStore) await store['query']("UPDATE shifts SET started = now() - $3 * interval '1 second' WHERE day = $1 AND user_id = $2", [day, id, seconds]);
+      else (await store.shift(day, id))!.started = new Date(Date.now() - seconds * 1000);
+    };
+    const join = async (tag: string) => {
+      const go = browser();
+      const name = `${unique}_${tag}`;
+      await go('POST', '/api/register', { name, password: 'long enough' });
+      return { go, name, id: (await store.byKey(name.normalize('NFKC').toLowerCase()))!.id };
+    };
+    const day = today();
+
+    test('the clock is kept here, the work is checked, names are shown on request', async () => {
+      await restart();
+      const before = (await browser()('GET', '/api/daily')).data;
+      expect(before).toMatchObject({ day, me: null });
+      const a = await join('d1');
+      const trace = work(day);
+      const end = (body: object) => a.go('POST', '/api/daily/finish', { day, hints: 0, trace, ...body });
+
+      expect((await end({})).data).toEqual({ error: 'start' });
+      const started = await a.go('POST', '/api/daily/start', {});
+      expect(started.data.me).toMatchObject({ listed: false, seconds: null, place: null, streak: 0 });
+      await earlier(day, a.id, 100);
+      // Opening it again does not turn the clock back.
+      expect((await a.go('POST', '/api/daily/start', {})).data.me.running).toBeGreaterThanOrEqual(99);
+
+      for (const bad of [{ day: day + 1 }, { day: day - 2 }, { day: 'x' }, { hints: -1 }, { hints: 1.5 }, { hints: 99 }, { trace: [] }, { trace: undefined }, { trace: work(day - 1) }])
+        expect((await end(bad)).status, JSON.stringify(bad)).toBeGreaterThanOrEqual(400);
+      await earlier(day, a.id, leastSeconds(shiftOf(day)) - 3);
+      expect((await end({})).data).toEqual({ error: 'early' });
+
+      await earlier(day, a.id, 200);
+      const done = await end({ hints: 2 });
+      expect(done.data.me).toMatchObject({ running: null, hints: 2, streak: 1 });
+      expect(done.data.me.seconds).toBeGreaterThanOrEqual(800);
+      // The first result stays.
+      expect((await end({ hints: 0 })).data.me.seconds).toBe(done.data.me.seconds);
+
+      const b = await join('d2');
+      await b.go('POST', '/api/daily/start', {});
+      await earlier(day, b.id, 90);
+      const second = (await b.go('POST', '/api/daily/finish', { day, hints: 0, trace })).data;
+      expect(second.total).toBe(before.total + 2);
+      expect(second.me.place).toBeLessThan((await a.go('GET', '/api/daily')).data.me.place);
+      const mine = second.top.find((r: { me: boolean }) => r.me);
+      expect(mine.name).toBeNull();
+      expect((await b.go('POST', '/api/daily/listed', { on: true })).data.top.find((r: { me: boolean }) => r.me).name).toBe(b.name);
+      const seen = (await browser()('GET', '/api/daily')).data;
+      expect(seen.top.some((r: { name: string }) => r.name === b.name)).toBe(true);
+      expect(JSON.stringify(seen)).not.toContain(a.name);
+      expect(JSON.stringify(seen)).not.toContain('userId');
+      await b.go('POST', '/api/daily/listed', { on: false });
+      expect(JSON.stringify((await browser()('GET', '/api/daily')).data)).not.toContain(b.name);
+
+      // Whoever leaves takes the result along.
+      await b.go('POST', '/api/delete', { password: 'long enough' });
+      expect((await browser()('GET', '/api/daily')).data.total).toBe(before.total + 1);
+      await a.go('POST', '/api/delete', { password: 'long enough' });
+    });
+
+    test('a shift begun yesterday counts for yesterday, and days in a row are counted', async () => {
+      const a = await join('d3');
+      for (const d of [day - 1, day - 2, day - 4]) await store.startShift(d, a.id);
+      await store.endShift(day - 2, a.id, 300, 0);
+      await store.endShift(day - 4, a.id, 300, 0);
+      await earlier(day - 1, a.id, 500);
+      const done = await a.go('POST', '/api/daily/finish', { day: day - 1, hints: 0, trace: work(day - 1) });
+      expect(done.data).toMatchObject({ day, me: { streak: 2, seconds: null } });
+      expect((await store.shift(day - 1, a.id))!.seconds).toBeGreaterThanOrEqual(500);
+      await a.go('POST', '/api/delete', { password: 'long enough' });
+    });
+
+    test('only for players, and marks of recent days are kept', async () => {
+      for (const path of ['start', 'finish', 'listed']) expect((await browser()('POST', `/api/daily/${path}`, { day, on: true })).status).toBe(401);
+      const a = await join('d4');
+      const marks = { [dayId(day)]: mark({ solved: true }), [dayId(day - 30)]: mark({ solved: true }), [dayId(day + 9)]: mark({ solved: true }) };
+      expect(Object.keys((await a.go('PUT', '/api/marks', { marks })).data.marks)).toEqual([dayId(day)]);
+      await a.go('POST', '/api/delete', { password: 'long enough' });
+    });
   });
 
   test('strange names are nobody, not an error', async () => {

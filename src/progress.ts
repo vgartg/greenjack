@@ -1,9 +1,10 @@
 import { missions } from './cities';
+import { isRecent } from './daily/days';
 import { load, store } from './storage';
 import { clean, empty, merge, type Mark, type Marks } from './marks';
 
 const ids = new Set(missions.map((m) => m.id));
-export const cleanMarks = (raw: unknown) => clean(raw, (id) => ids.has(id));
+export const cleanMarks = (raw: unknown) => clean(raw, (id) => ids.has(id) || isRecent(id));
 
 export class Progress {
   marks: Marks = {};

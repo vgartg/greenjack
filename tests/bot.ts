@@ -1,5 +1,6 @@
 import type { Run } from '../src/city/world';
 import type { Tool } from '../src/city/gear';
+import { greenAhead } from '../src/city/pilot';
 import type { Game } from '../src/game';
 
 const DT = 1 / 30;
@@ -45,19 +46,7 @@ export function drive(game: Game, lead: number, block = true, each?: () => void)
     if (step % 8) continue;
     each?.();
     if (!lead) continue;
-    const busy = new Set<string>();
-    const at = world.car ? lanes.indexOf(world.car.lane) : 0;
-    let ahead = (world.run.state === 'countdown' ? world.run.t * 2.2 : 0) - (world.car?.inTurn ? 0 : (world.car?.s ?? 0));
-    for (let i = at + (world.car?.inTurn ? 1 : 0); i < lanes.length - 1; i++) {
-      ahead += lanes[i].len + (i > at ? 2 : 0);
-      const eta = ahead / 2.2;
-      if (eta > lead) break;
-      const signal = world.signals.get(lanes[i].to)!;
-      const { axis } = lanes[i];
-      busy.add(lanes[i].to);
-      if (signal.forced && signal.hold > eta && signal.light(axis) !== 'red') continue;
-      game.aim(lanes[i].to, axis);
-    }
+    const busy = greenAhead(world, lanes, lead, game.aim);
     if (!block) continue;
     // Shut the road in front of every patrol, unless the car needs that light itself.
     for (const { lane, inTurn, s } of world.patrols) {

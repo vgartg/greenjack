@@ -35,6 +35,8 @@ export const refs = (text: string): (Node | string)[] =>
 export interface Uses {
   /** A command goes to the console. */
   run(code: string): void;
+  /** In the logs every code is a filter. */
+  filter?(code: string): void;
   /** Anything else is copied. */
   copy(text: string, el: HTMLElement): void;
   titles: { run: string; copy: string };
@@ -46,6 +48,7 @@ export function rich(text: string, use: Uses): (Node | string)[] {
   return text.split(CODE).flatMap((code, i) => {
     if (i % 2 === 0) return refs(code);
     const place = /M-\d\d(?!.*M-\d\d)/s.exec(code)?.[0];
+    if (use.filter) return h('button', { class: 'code', type: 'button', title: use.titles.run, onclick: () => use.filter!(code) }, code);
     // The name of a field or a file is no use in the clipboard.
     if (/^[a-z.-]+$/i.test(code) && !RUNNABLE.test(code)) return h('code', {}, code);
     if (!RUNNABLE.test(code)) {

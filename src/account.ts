@@ -1,3 +1,5 @@
+import type { Step } from './daily/trace';
+import { today } from './daily/days';
 import type { Marks } from './marks';
 import { cleanMarks, type Progress } from './progress';
 
@@ -24,6 +26,15 @@ export interface Profile {
   sessions: number;
 }
 
+/** The shift of the day: the fastest players and how this one is doing. */
+export interface Table {
+  day: number;
+  total: number;
+  top: { name: string | null; seconds: number; hints: number; me: boolean }[];
+  /** `running`: seconds since the start, null before it and after the end. */
+  me: { listed: boolean; place: number | null; seconds: number | null; hints: number; running: number | null; streak: number } | null;
+}
+
 interface Reply {
   user?: Profile | null;
   /** Is there a way in through GitHub? */
@@ -33,7 +44,7 @@ interface Reply {
   recovery?: string;
 }
 
-async function api(method: string, path: string, body?: unknown, keepalive = false): Promise<Reply> {
+async function api<T = Reply>(method: string, path: string, body?: unknown, keepalive = false): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`/api/${path}`, {
@@ -65,6 +76,10 @@ export class Account {
   sync: Sync = 'saved';
   me: Profile | null = null;
   github = false;
+  table: Table | null = null;
+  tableFailed = false;
+  /** When the shift of today began, by the clock of this computer. */
+  private began = 0;
   private timer = 0;
   private dirty = false;
 
@@ -88,6 +103,63 @@ export class Account {
     void this.greet(back);
   }
 
+  /** Seconds since the shift of today was opened, or null if the clock stands still. */
+  get running(): number | null {
+    return this.table?.day === today() && this.table.me?.running != null ? Math.floor((Date.now() - this.began) / 1000) : null;
+  }
+
+  private async askTable(method: string, path: string, body?: unknown) {
+    const { state } = this;
+    try {
+      const table = await api<Table>(method, path, body);
+      // Somebody may have signed in or out meanwhile.
+      if (state !== this.state) return;
+      this.table = table;
+      this.tableFailed = false;
+      if (table.me?.running != null) this.began = Date.now() - table.me.running * 1000;
+    } catch (e) {
+      this.tableFailed = true;
+      throw e;
+    } finally {
+      this.onChange();
+    }
+  }
+
+  loadTable() {
+    if (this.state === 'none') return;
+    void this.askTable('GET', 'daily').catch(() => {});
+  }
+
+  /** The clock belongs to the server. If it sleeps, try until it wakes up. */
+  async startShift(still: () => boolean) {
+    while (this.state === 'in' && still() && !(this.table?.day === today() && this.table.me && (this.table.me.running !== null || this.table.me.seconds !== null))) {
+      try {
+        return await this.askTable('POST', 'daily/start', {});
+      } catch (e) {
+        if (e instanceof ApiError && e.code !== 'offline' && e.code !== 'server') return;
+        await new Promise((ok) => setTimeout(ok, RETRY / 2));
+      }
+    }
+  }
+
+  /** False if the result does not count, for whatever reason. */
+  async endShift(day: number, hints: number, trace: Step[]): Promise<boolean> {
+    for (let i = 0; i < 3 && this.state === 'in'; i++) {
+      try {
+        await this.askTable('POST', 'daily/finish', { day, hints, trace });
+        return true;
+      } catch (e) {
+        if (e instanceof ApiError && e.code !== 'offline' && e.code !== 'server') return false;
+        await new Promise((ok) => setTimeout(ok, 4000));
+      }
+    }
+    return false;
+  }
+
+  async setListed(on: boolean) {
+    await this.askTable('POST', 'daily/listed', { on }).catch(() => {});
+  }
+
   get name() {
     return this.me?.name ?? '';
   }
@@ -109,6 +181,7 @@ export class Account {
     this.progress.adopt(me.name, cleanMarks(raw));
     this.me = me;
     this.state = 'in';
+    this.table = null;
     if (JSON.stringify(this.progress.marks) !== before) this.later(0);
     this.onChange();
   }
@@ -201,6 +274,7 @@ export class Account {
     this.sync = 'saved';
     this.dirty = false;
     this.me = null;
+    this.table = null;
     this.onChange();
   }
 

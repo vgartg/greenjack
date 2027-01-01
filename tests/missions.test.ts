@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { cities, cityOf, missions, siteOf } from '../src/cities';
+import { cities, cityOf, drives, missions, siteOf } from '../src/cities';
 import { run } from '../src/shell/shell';
 import { byId, play, solutions } from './solutions';
 
@@ -27,7 +27,7 @@ describe('every mission', () => {
     }
   });
 
-  const lit = missions.filter((m) => !m.gear);
+  const lit = drives.filter((m) => !m.gear);
   test.each(lit)('$id obeys clicks after the solution, on every junction', (m) => {
     const game = play(m);
     expect(game.aim(m.route[1], 'NS')).toBe(false);

@@ -1,3 +1,4 @@
+import { watch } from '../cases';
 import type { Mission } from '../missions/types';
 import { kremen } from './kremen';
 import { solonets } from './solonets';
@@ -6,11 +7,14 @@ import { veresk } from './veresk';
 import { zaton } from './zaton';
 import { zlatov } from './zlatov';
 
-export { kremen, solonets, veresk, zaton, zlatov };
+export { kremen, solonets, veresk, watch, zaton, zlatov };
 
-export const cities: City[] = [veresk, solonets, kremen, zlatov, zaton];
+export const cities: City[] = [veresk, solonets, kremen, zlatov, zaton, watch];
 
 export const missions: Mission[] = cities.flatMap((c) => c.missions);
+
+/** Missions in which the player is at the wheel. */
+export const drives: Mission[] = missions.filter((m) => !m.case);
 
 export const cityOf = (mission: Mission): City => cities.find((c) => c.missions.includes(mission))!;
 

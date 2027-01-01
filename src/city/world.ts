@@ -447,6 +447,11 @@ export class World {
     return hunt(this.map, lane, this.car, closed);
   }
 
+  /** Ends a run that is only being watched. */
+  skip() {
+    if (this.running) this.end('stopped');
+  }
+
   private end(state: RunState) {
     this.run.state = state;
     for (const p of this.patrols) this.traffic.remove(p);

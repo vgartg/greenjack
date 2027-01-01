@@ -1,4 +1,4 @@
-import { missions, siteOf } from '../src/cities';
+import { drives, missions, siteOf } from '../src/cities';
 import { Game } from '../src/game';
 import type { Mission } from '../src/missions/types';
 import type { Step } from './bot';
@@ -211,7 +211,7 @@ export const plans: Record<string, { plan: Step[]; lead?: number }> = {
 };
 
 /** A mission with several ways has a solution for each: `id/way`. */
-export const solved = missions.flatMap((m) =>
+export const solved = drives.flatMap((m) =>
   (m.ways ?? [null]).map((way) => ({ name: way ? `${m.id}/${way.id}` : m.id, mission: m, way })),
 );
 
