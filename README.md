@@ -16,7 +16,7 @@ The cities, their servers and the radio bus are simulated inside the page. `curl
 4. Send the car. In most missions it must not stop, in a chase it may stop but must not be caught.
 5. Choose the right fix out of three and read why the other two leave the hole open.
 
-A mission has three lamps: the car has arrived, the hole is closed, no hints were used. A lamp lost to a hint can be earned back by playing the mission again from memory. Lamps give ranks, and enough finished missions open the next city.
+A mission has three lamps: the car has arrived, the hole is closed, no hints were used. The fix lamp is only given for a right answer at the first try. A lost lamp can be earned back by playing the mission again from memory. Lamps give ranks, and enough finished missions open the next city.
 
 Hints follow what you have already done in the console or the request form, so the next one is about the step you are stuck on.
 
@@ -27,10 +27,25 @@ Hints follow what you have already done in the console or the request form, so t
 | Kremen | 7 | chains: one hole is not enough |
 | Zlatov | 4 | robberies, with patrol cars that hunt you |
 | Zaton | 10 | road boards, police radio, drawbridges, a substation, rubbish trucks and a garage to hide in |
+| The other side | 6 | you are the one who was hacked: logs, a patch, and the same night again |
 
 Zaton shows its devices one at a time, then two together, and ends with missions that can be won in several ways. Hints there belong to a way: you pick a direction and open hints for that one only, and the others stay a secret.
 
 ![Hints for three ways](docs/screenshots/ways.png)
+
+## The other side
+
+Here the car has already got through at night, and you have the logs: web server, sign-ins, signals, cameras. Filter them, answer three questions by pointing at the line that proves it, then choose the patch and let the night repeat. The same requests run against your patched code. If the patch is too weak the car gets through again, and if it is too strict the people on duty are locked out, which is just as bad. Only the first patched night counts for the lamp.
+
+![Reading the logs](docs/screenshots/logs.png)
+
+## Shift of the day
+
+Every day at midnight UTC there is a new route and a new hole, the same for everybody, made from the date. The clock starts when you open the shift and stops when the car arrives, and every hint costs five minutes. Signed-in players get into the table of the day, and a name is shown there only if its owner ticks the box. The last seven days can still be played without the clock.
+
+The server keeps the time itself and replays your requests against its own copy of the mission, so a result without the hack is refused. The number of hints is what the page reports, so that part is a matter of honour.
+
+## About the holes
 
 The holes are real code, not a list of accepted answers. The login page builds a query string and runs it through a small SQL engine, so `UNION SELECT` works there as well as a comment. Tokens are signed with an actual HMAC. If you find a way in that I did not think of, it counts.
 
@@ -65,7 +80,8 @@ Signing in with GitHub is optional. Create an OAuth app with the callback `https
 - `src/cities` has the maps and what they look like from above.
 - `src/missions` holds one file per mission: texts, hints, route, fix options and the vulnerable server.
 - `src/net` has HTTP parsing, JWT, SHA-256, CRC-16, a template engine and small SQL and GraphQL engines.
-- `src/shell` is the console, `src/ui` is everything on screen, `server` is accounts and progress.
+- `src/shell` is the console, `src/ui` is everything on screen, `server` is accounts, progress and the table of the day.
+- `src/cases` is the other side: the nights, the logs and the patches. `src/daily` makes the shift of the day.
 - `tests` solve every mission through the console, every way of it, and then drive the car with a bot. They also check that no mission is won by doing nothing. `tests/solutions.ts` is one big spoiler.
 
 To add a mission, write a file like `src/missions/zaton/d1-boards.ts`, list it in its city and put a solution into `tests/solutions.ts`.
