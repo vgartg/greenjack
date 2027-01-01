@@ -1,17 +1,17 @@
-import type { Bridge, Garage, Power, Sign, Tool } from './gear';
+import type { Bridge, Camera, Garage, Post, Power, Sign, Tool, Tram } from './gear';
 import { exitFor, hunt, toward } from './hunt';
 import type { Placed } from './places';
 import { dist, type Axis, type CityMap, type Lane } from './map';
 import { rng } from './rng';
 import { Signal } from './signal';
-import { Traffic, type Car } from './traffic';
+import { CAR, Traffic, type Car } from './traffic';
 
-export type RunState = 'idle' | 'countdown' | 'driving' | 'arrived' | 'stopped' | 'noticed' | 'caught' | 'late';
+export type RunState = 'idle' | 'countdown' | 'driving' | 'arrived' | 'stopped' | 'noticed' | 'caught' | 'late' | 'seen' | 'followed';
 
 export interface Run {
   state: RunState;
   t: number;
-  /** Junction the car got stuck in front of. */
+  /** Junction the car got stuck in front of, or the camera that has seen it. */
   at: string;
   peak: number;
 }
@@ -19,6 +19,8 @@ export interface Run {
 /** A getaway: patrols come from these gates, so many seconds after the start. */
 export interface Chase {
   patrols: { gate: string; after: number }[];
+  /** No patrol may be nearer than this, in tiles, when the car turns into the yard: they would see where it lives. */
+  unseen?: number;
 }
 
 export interface Devices {
@@ -29,9 +31,15 @@ export interface Devices {
   radio: boolean;
   trucks: number;
   flood: string | null;
+  posts: Post[];
+  /** May the posts be moved at all? */
+  canPost: boolean;
+  tram: Tram | null;
+  cameras: Camera[];
+  shut: { walks: string[]; rails: string[] };
 }
 
-export const noDevices = (): Devices => ({ signs: [], bridges: [], power: null, garage: null, radio: false, trucks: 0, flood: null });
+export const noDevices = (): Devices => ({ signs: [], bridges: [], power: null, garage: null, radio: false, trucks: 0, flood: null, posts: [], canPost: false, tram: null, cameras: [], shut: { walks: [], rails: [] } });
 
 export interface Truck {
   car: Car;
@@ -53,8 +61,16 @@ export const BOARDING = 3;
 const CHASE_HEAT = 0.5;
 const CHASE_PACE = 1.12;
 /** Seconds each trick lasts, and how much attention it draws. */
-export const LASTS = { sign: 20, radio: 14, bridge: 14, power: 16, truck: 24, garage: 15 } as const;
-const COSTS: Record<Exclude<Tool, 'light'>, number> = { sign: 6, radio: 8, bridge: 12, power: 14, truck: 5, garage: 3 };
+export const LASTS = { sign: 20, radio: 14, bridge: 14, power: 16, truck: 24, garage: 15, post: 10, tram: 14, camera: 16 } as const;
+const COSTS: Record<Exclude<Tool, 'light'>, number> = { sign: 6, radio: 8, bridge: 12, power: 14, truck: 5, garage: 3, post: 4, tram: 9, camera: 5 };
+/** How far from the middle of its junction a camera knows a car, and how long it needs. */
+export const VIEW = 2.3;
+const KNOWS = 0.5;
+/** A recording is made of the seconds before it. With the car on it, it would be no help. */
+export const TAPE = 4;
+/** Behind the nose of a tram, in tiles. */
+export const TRAM = 2.3;
+const TRAM_REST = 3;
 /** The dispatcher does not believe two reports in a row. */
 const RADIO_REST = 10;
 const POWER_REST = 12;
@@ -67,6 +83,8 @@ const LOST = 4;
 export const LEAVING = 1.4;
 /** Two lanes of one street are 0.8 apart: meeting head-on counts. */
 const CATCH = 1.15;
+/** In front of something shut the car has nowhere to go: a patrol behind it is enough. */
+const NOWHERE = 1.4;
 const HEAT_CHANGE = 9;
 const HEAT_DECAY = 1.2;
 const PATIENCE = 14;
@@ -114,7 +132,8 @@ export class World {
   ) {
     const rnd = rng(seed);
     for (const j of map.junctions) this.signals.set(j.id, new Signal(6.5 + rnd() * 1.5, rnd() * 20));
-    this.traffic = new Traffic(map, this.signals, rnd, population, [route[0], ...(chase?.patrols.map((p) => p.gate) ?? [])]);
+    this.traffic = new Traffic(map, this.signals, rnd, population, [route[0], ...(chase?.patrols.map((p) => p.gate) ?? [])], new Set([...gear.shut.walks, ...gear.shut.rails]));
+    if (gear.tram) this.bringTram(gear.tram, true);
     // The jam is there before the player comes.
     if (gear.flood) for (let i = 0; i < 900; i++) this.step(1 / 30);
     this.ticks = 0;
@@ -140,7 +159,8 @@ export class World {
     const signal = this.signals.get(id);
     if (!signal) return false;
     this.used.add('light');
-    if (signal.force(axis)) this.addHeat(HEAT_CHANGE * (this.chase ? CHASE_HEAT : 1));
+    // Under a camera that shows a recording nobody sees the lights change.
+    if (signal.force(axis) && !this.gear.cameras.some((c) => c.at === id && c.left)) this.addHeat(HEAT_CHANGE * (this.chase ? CHASE_HEAT : 1));
     return true;
   }
 
@@ -219,6 +239,110 @@ export class World {
     return 'done';
   }
 
+  /** A second press brings them up early. */
+  private post(id: string): Outcome {
+    const post = this.gear.posts.find((p) => p.id === id);
+    if (!post || !this.gear.canPost) return 'none';
+    post.left = post.left ? 0 : LASTS.post;
+    return 'done';
+  }
+
+  private tram(id: string): Outcome {
+    const { tram } = this.gear;
+    if (tram?.id !== id) return 'none';
+    if (tram.stage !== 'ready') return 'busy';
+    tram.stage = 'rolling';
+    return 'done';
+  }
+
+  private camera(id: string): Outcome {
+    const camera = this.gear.cameras.find((c) => c.id === id);
+    if (!camera) return 'none';
+    if (camera.left || camera.ago < TAPE) return 'busy';
+    camera.left = LASTS.camera;
+    return 'done';
+  }
+
+  private stepPost(p: Post, dt: number) {
+    p.left = Math.max(0, p.left - dt);
+    const [barrier, over] = [p.lanes[0].len / 2 - 0.85, 0.95];
+    // They do not come up under a car.
+    const busy = !p.left && p.sunk > 0 && this.traffic.cars.some((c) => !c.inTurn && p.lanes.includes(c.lane) && Math.abs(c.s - c.lane.len / 2) < over);
+    p.sunk = Math.min(1, Math.max(0, p.sunk + (p.left || busy ? dt : -dt) * 1.6));
+    if (p.sunk < 1) for (const lane of p.lanes) this.traffic.barriers.set(lane.key, barrier);
+  }
+
+  /** At first it stands at the stop already. Later ones have to come in from the edge. */
+  private bringTram(tram: Tram, there: boolean) {
+    const from = there ? tram.line.indexOf(tram.stop) : 0;
+    const halt = { lane: tram.stop, s: tram.stop.len - 0.7 };
+    const car = this.traffic.addPlanned(tram.line.slice(from), there ? halt.s : 0);
+    Object.assign(car, { kind: 'tram', long: TRAM, pace: 0.85, halt });
+    if (there) car.v = 0;
+    tram.car = car;
+    tram.stage = there ? 'ready' : 'coming';
+    const [x, y, a] = Traffic.pose(car);
+    tram.trail = Array.from({ length: 60 }, (_, i) => [x - car.lane.dx * i * 0.06, y - car.lane.dy * i * 0.06, a]);
+  }
+
+  private stepTram(tram: Tram, dt: number) {
+    const { car } = tram;
+    const { traffic } = this;
+    if (!car) {
+      tram.left = Math.max(0, tram.left - dt);
+      if (!tram.left) this.bringTram(tram, false);
+      return;
+    }
+    const pose = Traffic.pose(car);
+    if (dist(pose[0] - tram.trail[0][0], pose[1] - tram.trail[0][1]) > 0.05) tram.trail = [pose, ...tram.trail].slice(0, 70);
+    if (!traffic.cars.includes(car)) {
+      tram.car = null;
+      tram.stage = 'away';
+      tram.left = TRAM_REST;
+      return;
+    }
+    if (tram.stage === 'coming') {
+      if (car.lane === tram.stop && !car.inTurn && tram.stop.len - car.s < 0.8) tram.stage = 'ready';
+      return;
+    }
+    if (tram.stage === 'ready') return;
+    const crossing = car.lane === tram.stop;
+    const clear = !crossing && car.s > TRAM * 0.8;
+    if (tram.stage === 'leaving' && clear) {
+      car.free = false;
+      return;
+    }
+    // Everybody else waits in front of the junction.
+    for (const lane of this.map.lanes.values()) if (lane.to === tram.at && lane !== tram.stop) traffic.barriers.set(lane.key, lane.len - CAR / 2);
+    if (tram.stage === 'rolling' && car.halt) {
+      const box = traffic.cars.some((c) => c !== car && c.lane.to === tram.at && (c.inTurn || c.s > c.lane.len - CAR / 2 + 0.05));
+      if (box) return;
+      car.halt = undefined;
+      car.free = true;
+    } else if (tram.stage === 'rolling' && car.inTurn && Traffic.part(car) > 0.62) {
+      tram.stage = 'stuck';
+      tram.left = LASTS.tram;
+      car.held = true;
+    } else if (tram.stage === 'stuck') {
+      tram.left = Math.max(0, tram.left - dt);
+      if (tram.left) return;
+      car.held = false;
+      tram.stage = 'leaving';
+    }
+  }
+
+  /** The nearest the car comes to the middle of a picture that is not a recording. */
+  private watch(dt: number): Camera | null {
+    const at = this.car && !this.hidden ? Traffic.pose(this.car) : null;
+    for (const c of this.gear.cameras) {
+      c.left = Math.max(0, c.left - dt);
+      const inView = !!at && dist(at[0] - c.x, at[1] - c.y) < VIEW;
+      c.ago = inView ? 0 : c.ago + dt;
+      c.seen = inView && !c.left ? c.seen + dt : 0;
+    }
+    return this.gear.cameras.find((c) => c.seen >= KNOWS) ?? null;
+  }
+
   private stepGear(dt: number) {
     const { gear, traffic } = this;
     traffic.avoided.clear();
@@ -237,6 +361,8 @@ export class World {
 
     traffic.barriers.clear();
     for (const b of gear.bridges) this.stepBridge(b, dt);
+    for (const p of gear.posts) this.stepPost(p, dt);
+    if (gear.tram) this.stepTram(gear.tram, dt);
 
     traffic.dark.clear();
     if (gear.power) {
@@ -296,6 +422,9 @@ export class World {
     if (this.gear.power?.out) this.used.add('power');
     if (this.decoy) this.used.add('radio');
     if (this.trucks.some((t) => t.left !== 0)) this.used.add('truck');
+    if (this.gear.posts.some((p) => p.left)) this.used.add('post');
+    if (this.gear.cameras.some((c) => c.left)) this.used.add('camera');
+    if (this.gear.tram && ['rolling', 'stuck', 'leaving'].includes(this.gear.tram.stage)) this.used.add('tram');
     let wait = COUNTDOWN;
     // A run is won by the player and not by the traffic: start when the town alone would stop the car.
     // In a chase the patrols do that, and the moment they come must not move.
@@ -308,8 +437,9 @@ export class World {
     const copy: { -readonly [K in keyof World]: World[K] } & World = Object.assign(Object.create(World.prototype), this);
     copy.signals = new Map([...this.signals].map(([id, s]) => [id, s.copy()]));
     copy.traffic = this.traffic.copy(copy.signals);
-    const { signs, bridges, power, garage } = this.gear;
-    copy.gear = { ...this.gear, signs: signs.map((s) => ({ ...s })), bridges: bridges.map((b) => ({ ...b })), power: power && { ...power }, garage: garage && { ...garage } };
+    const { signs, bridges, power, garage, posts, cameras } = this.gear;
+    // No mission with a tram ever asks.
+    copy.gear = { ...this.gear, tram: null, posts: posts.map((p) => ({ ...p })), cameras: cameras.map((c) => ({ ...c })), signs: signs.map((s) => ({ ...s })), bridges: bridges.map((b) => ({ ...b })), power: power && { ...power }, garage: garage && { ...garage } };
     copy.patrols = [];
     copy.used = new Set();
     copy.onRunEnd = () => {};
@@ -333,8 +463,9 @@ export class World {
 
   /** Nobody is on the way and nothing the player has done is still at work. */
   get calm(): boolean {
-    const { signs, bridges, power, garage } = this.gear;
+    const { signs, bridges, power, garage, posts, cameras, tram } = this.gear;
     return (
+      posts.every((p) => !p.left && !p.sunk) && cameras.every((c) => !c.left) && (!tram || tram.stage === 'ready') &&
       !this.running && !this.decoy && !this.radioRest && !this.trucks.length && !garage?.open && !power?.out && !power?.rest &&
       signs.every((s) => !s.left) && bridges.every((b) => b.stage === 'down' && !b.open) && [...this.signals.values()].every((s) => !s.forced)
     );
@@ -366,6 +497,7 @@ export class World {
 
   private stepRun(dt: number) {
     const run = this.run;
+    const camera = this.watch(dt);
     if (run.state === 'countdown') {
       run.t -= dt;
       if (run.t > 0) return;
@@ -380,12 +512,13 @@ export class World {
     } else if (run.state === 'driving' && this.car) {
       run.t += dt;
       if (run.t > this.limit) this.end('late');
+      else if (camera) this.end('seen', camera.id);
       else if (this.hidden) this.hide(this.hidden, dt);
-      else if (this.isHome(this.car)) this.end('arrived');
+      else if (this.isHome(this.car)) this.end(this.danger < (this.chase?.unseen ?? 0) ? 'followed' : 'arrived');
       else if (this.atGarage(this.car)) this.pullIn(this.car);
       else if (!this.chase) {
         if (this.limit === Infinity && this.car.wait > 0.4 && !this.atStop(this.car)) this.end('stopped');
-      } else if (this.danger < CATCH) this.end('caught');
+      } else if (this.danger < (this.isShut(this.car) ? NOWHERE : CATCH)) this.end('caught');
       else this.sendPatrols(this.chase);
       if (this.car && !this.hidden && this.atStop(this.car)) this.board(dt);
     }
@@ -448,17 +581,34 @@ export class World {
   private sent = 0;
 
   private sendPatrols({ patrols }: Chase) {
+    // All of them have driven past and out of the town, and the car stands at something shut: others come.
+    if (this.sent === patrols.length && !this.patrols.length && this.car && this.car.wait > 3 && this.isShut(this.car)) this.sent = 0;
     const next = patrols[this.sent];
     if (!next || this.lost || this.run.t < next.after) return;
     this.sent++;
     this.patrols.push(this.traffic.addPatrol(next.gate, CHASE_PACE, (lane) => this.chooseWay(lane)));
   }
 
+  /** Is the street of the car shut in front of it? */
+  private isShut(car: Car): boolean {
+    const barrier = this.traffic.barriers.get(car.lane.key);
+    return barrier !== undefined && !car.inTurn && car.s <= barrier + 0.1;
+  }
+
   private chooseWay(lane: Lane): Lane | null {
     // They know which bridges are up, but not where the lights are red.
-    const closed = new Set(this.traffic.barriers.keys());
+    // A tram across the junction is news to them: they drive up to it and wait.
+    const { tram } = this.gear;
+    const known = [...this.traffic.barriers.keys()].filter((key) => tram?.at !== this.map.lanes.get(key)!.to);
+    const closed = new Set([...known, ...this.gear.shut.rails]);
     if (this.lost || !this.car) return toward(this.map, lane, exitFor(this.map, lane.x1, lane.y1), closed);
     if (this.decoy) return toward(this.map, lane, this.decoy.id, closed);
+    const { car } = this;
+    if (this.isShut(car)) {
+      // It stands in front of something shut and cannot go on: they come from behind.
+      closed.delete(car.lane.key);
+      return lane.to === car.lane.from ? car.lane : toward(this.map, lane, car.lane.from, closed);
+    }
     return hunt(this.map, lane, this.car, closed);
   }
 
@@ -467,14 +617,14 @@ export class World {
     if (this.running) this.end('stopped');
   }
 
-  private end(state: RunState) {
+  private end(state: RunState, at = '') {
     this.run.state = state;
     for (const p of this.patrols) this.traffic.remove(p);
     this.patrols = [];
     this.hidden = null;
     if (this.gear.garage) this.gear.garage.open = 0;
     if (this.car) {
-      this.run.at = this.ahead;
+      this.run.at = at || this.ahead;
       this.traffic.remove(this.car);
       this.car = null;
     }

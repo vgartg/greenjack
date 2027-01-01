@@ -2,7 +2,7 @@ import type { Site } from '../cities/types';
 import { HEIGHT, ROAD_HALF, turn, WIDTH, type Lane } from '../city/map';
 import { HOLD } from '../city/signal';
 import { driveway, freeLabels, PLATE, type Placed } from '../city/places';
-import { CAR, Traffic } from '../city/traffic';
+import { CAR, Traffic, type Car } from '../city/traffic';
 import { BOARDING, COUNTDOWN, LEAVING } from '../city/world';
 import type { Game } from '../game';
 import { h } from './dom';
@@ -11,6 +11,7 @@ import { drawAim, drawDevices, drawGround, spots, type Hit } from './devices';
 import type { Aimed } from './gearbar';
 import { getLang, t } from './i18n';
 import { LABEL_HEIGHT, placeLabels } from './labels';
+import { drawTram } from './oldtown';
 import { Fleet } from './ships';
 
 const C = {
@@ -86,6 +87,33 @@ export class Board {
     this.paintBase();
   }
 
+  /** A camera that is on no plan is not given away by the mouse either. */
+  private get spots() {
+    const all = spots(this.game.world);
+    return this.mission?.gear?.unmarked ? all.filter((s) => s.tool !== 'camera') : all;
+  }
+
+  /** The town as it is, without a route, numbers and rings: what a camera over this place sees. */
+  glimpse(g: Ctx, x: number, y: number, wide: number, high: number, unit: number, time: number) {
+    if (!this.unit || this.stage.width < 2) return;
+    const { world } = this.game;
+    const [x0, y0] = [x - wide / 2, y - high / 2];
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.drawImage(this.stage, x0 * this.unit, y0 * this.unit, wide * this.unit, high * this.unit, 0, 0, wide * unit, high * unit);
+    g.setTransform(unit, 0, 0, unit, -x0 * unit, -y0 * unit);
+    const night = this.site.look.light !== 'day';
+    const near = (c: Car) => {
+      const [cx, cy] = Traffic.pose(c);
+      return Math.abs(cx - x) < wide / 2 + 1 && Math.abs(cy - y) < high / 2 + 1;
+    };
+    for (const car of world.traffic.cars) {
+      if (!near(car) || car.kind === 'tram' || car.kind === 'truck') continue;
+      if (car.kind === 'patrol') drawPatrol(g, Traffic.pose(car), time);
+      else drawCar(g, Traffic.pose(car), car === world.car ? C.route : PAINTS[car.paint], night, car === world.car);
+    }
+    if (world.gear.tram) drawTram(g, world.gear.tram, time);
+  }
+
   ping(id: string) {
     this.pings.push({ id, t: 0 });
   }
@@ -136,7 +164,7 @@ export class Board {
     const box = this.el.getBoundingClientRect();
     const x = ((e.clientX - box.left) / box.width) * WIDTH;
     const y = ((e.clientY - box.top) / box.height) * HEIGHT;
-    const spot = spots(this.game.world).find((s) => Math.hypot(s.x - x, s.y - y) < 1.5);
+    const spot = this.spots.find((s) => Math.hypot(s.x - x, s.y - y) < 1.5);
     if (spot) return { tool: spot.tool, id: spot.id, axis: 'NS' };
     if (this.aim === 'truck') {
       const lane = this.laneAt(x, y);
@@ -205,7 +233,7 @@ export class Board {
         g.stroke();
       }
     }
-    drawDevices(g, world, this.calm ? 0 : time);
+    drawDevices(g, world, this.calm ? 0 : time, !!this.mission?.gear?.unmarked);
     for (const p of world.patrols) drawPatrol(g, Traffic.pose(p), this.calm ? 0 : time);
     for (const p of this.game.places) pin(g, p, p.letter > 'A' && this.game.places.indexOf(p) <= world.visited);
     this.pings = this.pings.filter((p) => (p.t += dt) < 0.6);
@@ -243,7 +271,7 @@ export class Board {
     if (lane) drawAim(g, lane);
     const at = lane
       ? { x: (lane.x0 + lane.x1) / 2, y: (lane.y0 + lane.y1) / 2 }
-      : (this.game.map.nodes.get(this.mark) ?? spots(this.game.world).find((s) => s.id === this.mark));
+      : (this.game.map.nodes.get(this.mark) ?? this.spots.find((s) => s.id === this.mark));
     if (!at) return;
     // Dark under light, so the ring is seen on snow and at night.
     for (const [colour, width] of [['rgba(16, 20, 20, .8)', 0.62], ['#fff', 0.3]] as const) {
@@ -264,7 +292,7 @@ export class Board {
     if (tool === 'truck') return drawAim(g, this.game.map.lanes.get(id.replace(':', '>'))!);
     const n = this.game.map.nodes.get(id);
     if (tool !== 'light') {
-      const s = n ?? spots(this.game.world).find((p) => p.id === id)!;
+      const s = n ?? this.spots.find((p) => p.id === id)!;
       g.strokeStyle = tool === 'radio' ? '#9cc0ff' : C.yellow;
       g.lineWidth = 0.22;
       circle(g, s.x, s.y, 2);

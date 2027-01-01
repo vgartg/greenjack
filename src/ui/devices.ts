@@ -1,11 +1,12 @@
 import type { Site } from '../cities/types';
-import type { Bridge, Sign, Tool } from '../city/gear';
+import type { Bridge, Camera, Sign, Tool } from '../city/gear';
 import { ROAD_HALF, type Axis, type Lane } from '../city/map';
 import type { Box, Placed } from '../city/places';
 import { CAR, Traffic } from '../city/traffic';
-import { LASTS, type World } from '../city/world';
+import { LASTS, VIEW, type World } from '../city/world';
 import { sea, type Ctx } from './aerial';
 import { t } from './i18n';
+import { drawPoints, drawPosts, drawTram, drawWalkers, stuckFor } from './oldtown';
 import { S } from './strings';
 
 const FONT = "'Sofia Sans Extra Condensed Variable', 'Arial Narrow', sans-serif";
@@ -25,6 +26,9 @@ export function spots({ gear }: World): Spot[] {
   return [
     ...gear.signs.map((s) => at('sign', s.id, s.x, s.y)),
     ...gear.bridges.map((b) => at('bridge', b.id, b.x, b.y)),
+    ...(gear.canPost ? gear.posts.map((p) => at('post', p.id, p.x, p.y)) : []),
+    ...(gear.tram ? [at('tram', gear.tram.id, gear.tram.stop.x1 - gear.tram.stop.dx * 3, gear.tram.stop.y1 - 0.4)] : []),
+    ...gear.cameras.map((c) => at('camera', c.id, c.x + MAST, c.y - MAST)),
     ...(gear.power ? [at('power', gear.power.id, gear.power.plot.x, gear.power.plot.y)] : []),
     ...(gear.garage ? [at('garage', gear.garage.id, gear.garage.plot.x, gear.garage.plot.y)] : []),
   ];
@@ -32,6 +36,8 @@ export function spots({ gear }: World): Spot[] {
 
 /** Below the cars: the river shows through an open bridge, with whatever sails there. */
 export function drawGround(g: Ctx, world: World, site: Site, time: number, sail: (gap: Box) => void) {
+  for (const p of world.gear.posts) drawWalkers(g, p, p.lanes, time);
+  if (world.gear.tram) drawPoints(g, world.gear.tram, time, 'rgba(255, 197, 49, .75)');
   for (const b of world.gear.bridges) {
     if (b.open > 0) {
       const gap = gapOf(b);
@@ -49,8 +55,19 @@ const DECK = ROAD_HALF + 0.42;
 const gapOf = ({ x, y, half, axis }: Bridge): Box => (axis === 'EW' ? [x - half, y - DECK, x + half, y + DECK] : [x - DECK, y - half, x + DECK, y + half]);
 
 /** Above the cars. */
-export function drawDevices(g: Ctx, world: World, time: number) {
+export function drawDevices(g: Ctx, world: World, time: number, unmarked = false) {
   const { gear } = world;
+  for (const p of gear.posts) {
+    drawPosts(g, p, time, gear.canPost);
+    if (gear.canPost) tag(g, p.x + (p.axis === 'EW' ? 0 : ROAD_HALF + 1.35), p.y - (p.axis === 'EW' ? ROAD_HALF + 1.1 : 0), p.id, p.left / LASTS.post);
+  }
+  if (gear.tram) {
+    const { tram } = gear;
+    drawTram(g, tram, time);
+    tag(g, tram.stop.x1 - tram.stop.dx * 4.4, tram.stop.y1 - 0.4, tram.id, stuckFor(tram));
+    if (tram.car && tram.stage === 'stuck') ring(g, world.map.nodes.get(tram.at)!.x, world.map.nodes.get(tram.at)!.y, 1.7, stuckFor(tram), AMBER);
+  }
+  if (!unmarked) for (const c of gear.cameras) drawCamera(g, c, time);
   if (gear.power) {
     const { feeds, out } = gear.power;
     for (const id of feeds) {
@@ -95,6 +112,54 @@ export function drawDevices(g: Ctx, world: World, time: number) {
     }
     ring(g, n.x, n.y, 0.9, world.decoy.left / LASTS.radio, '#9cc0ff');
   }
+}
+
+/** From the middle of a junction to the foot of its mast. */
+const MAST = 1.45;
+
+/** A camera on a mast at the corner, and the part of the street it sees. */
+function drawCamera(g: Ctx, c: Camera, time: number) {
+  const blind = c.left > 0;
+  const [x, y] = [c.x + MAST, c.y - MAST];
+  const paint = blind ? '120, 200, 255' : c.seen ? '255, 74, 54' : '255, 120, 96';
+  const view = g.createRadialGradient(x, y, 0.2, c.x, c.y, VIEW + 0.3);
+  view.addColorStop(0, `rgba(${paint}, ${blind ? 0.2 : 0.42})`);
+  view.addColorStop(1, `rgba(${paint}, ${blind ? 0.05 : 0.1})`);
+  g.fillStyle = view;
+  circle(g, c.x, c.y, VIEW);
+  g.fill();
+  g.strokeStyle = `rgba(${paint}, .8)`;
+  g.lineWidth = 0.07;
+  g.setLineDash([0.3, 0.26]);
+  g.lineDashOffset = blind ? 0 : time * 0.5;
+  g.stroke();
+  g.setLineDash([]);
+  // It looks to and fro, and stands still while the recording runs.
+  const turn = Math.atan2(c.y - y, c.x - x) + (blind ? 0 : Math.sin(time * 0.8 + c.x) * 0.35);
+  g.fillStyle = 'rgba(0, 0, 0, .35)';
+  circle(g, x + 0.12, y + 0.14, 0.34);
+  g.fill();
+  g.fillStyle = '#596469';
+  circle(g, x, y, 0.16);
+  g.fill();
+  g.save();
+  g.translate(x, y);
+  g.rotate(turn);
+  g.fillStyle = '#f1f2e6';
+  g.beginPath();
+  g.roundRect(-0.34, -0.21, 0.72, 0.42, 0.08);
+  g.fill();
+  g.strokeStyle = DARK;
+  g.lineWidth = 0.06;
+  g.stroke();
+  g.fillStyle = DARK;
+  g.fillRect(0.38, -0.15, 0.13, 0.3);
+  g.fillStyle = blind ? '#78c8ff' : Math.floor(time * 1.6) % 2 ? '#ff4a36' : '#6d2b24';
+  circle(g, -0.18, 0, 0.08);
+  g.fill();
+  g.restore();
+  if (blind) ring(g, c.x, c.y, VIEW, c.left / LASTS.camera, '#78c8ff');
+  tag(g, x + 1.25, y - 0.15, c.id, blind ? c.left / LASTS.camera : 0);
 }
 
 /** What a click would do. */

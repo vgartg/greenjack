@@ -44,6 +44,10 @@ const strolls: [string, number, (g: Game) => void][] = [
   ['plan', 1, (g) => run(g, 'curl -H "X-Forwarded-Host: x.test" "http://plan.polyn.test/today?a=1"')],
   ['baggage', 1, (g) => run(g, `curl -d '{"@type":"polyn.X"}' http://trips.polyn.test/load`)],
   ['customs', 1, (g) => run(g, 'curl -i -H "Origin: http://papers.polyn.test" http://customs.polyn.test/me')],
+  ['list', 1, (g) => run(g, 'curl http://yard.yasen.test/rules')],
+  ['bread', 1, (g) => run(g, `curl -d '{"pass":"x","post":"K3","time":"08:00"}' http://posts.yasen.test/open`)],
+  ['blind-spots', 2, (g) => run(g, 'curl "http://clips.yasen.test/export?camera=x;cat README"')],
+  ['night-badge', 1, (g) => run(g, 'curl -d "shop=badge&goods=x" http://till.yasen.test/receipt')],
   ['shift', 1, (g) => run(g, `jwt decode ${token(g, 'curl http://duty.zaton.test/token')}`)],
 ];
 

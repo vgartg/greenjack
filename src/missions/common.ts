@@ -13,7 +13,7 @@ export function setPhase(ctx: Ctx, id: string, axis: unknown): Res {
   return json(200, { signal: id, phase: axis, hold: 12 });
 }
 
-const NOUN = { sign: 'board', radio: 'junction', bridge: 'bridge', power: 'feeder', truck: 'street', garage: 'door' } as const;
+const NOUN = { sign: 'board', radio: 'junction', bridge: 'bridge', power: 'feeder', truck: 'street', garage: 'door', post: 'posts', tram: 'points', camera: 'camera' } as const;
 
 /** The same for everything else that can be ordered. */
 export function order(ctx: Ctx, tool: Exclude<Tool, 'light'>, id: string): Res {

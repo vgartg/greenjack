@@ -216,6 +216,32 @@ export class Sound {
     if (v) for (let i = 0; i < 4; i++) this.bell(i % 2 ? 660 : 698, { ...v, at: v.at + i * 0.32 }, 0.07);
   }
 
+  /** Posts go into the ground: air, steel on steel, and a thud at the end. */
+  posts() {
+    const v = this.voice('posts', 0.25);
+    if (!v) return;
+    this.hiss(1900, 0.8, v, 0.5, 0.03, 0.5);
+    for (let i = 0; i < 5; i++) this.tone(430 - i * 28, { ...v, at: v.at + 0.06 + i * 0.07 }, 0.05, 0.002, 0.07, 'triangle', 300 - i * 20);
+    this.tone(92, { ...v, at: v.at + 0.55 }, 0.3, 0.003, 0.2, 'sine', 54);
+  }
+
+  /** The bell of a tram, twice, and its wheels in the curve. */
+  tram() {
+    const v = this.voice('tram', 0.8);
+    if (!v) return;
+    for (const at of [0, 0.19, 0.6, 0.79]) this.bell(1244.5, { ...v, at: v.at + at }, 0.075);
+    this.hiss(3100, 14, { ...v, at: v.at + 1 }, 0.3, 0.35, 0.8);
+  }
+
+  /** A tape is put in. */
+  shutter() {
+    const v = this.voice('shutter', 0.15);
+    if (!v) return;
+    this.hiss(3200, 2, v, 0.9, 0.001, 0.02);
+    this.hiss(1500, 2, { ...v, at: v.at + 0.09 }, 0.9, 0.001, 0.035);
+    this.tone(1960, { ...v, at: v.at + 0.16 }, 0.035, 0.01, 0.16);
+  }
+
   /** A motor and a chain: garage, substation, lorry. */
   motor() {
     const v = this.voice('motor', 0.6);

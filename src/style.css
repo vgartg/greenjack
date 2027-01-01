@@ -410,6 +410,199 @@ main {
   touch-action: manipulation;
 }
 
+/* Kept in its place and at its size: the cameras take their pictures from it. */
+.scroll.away {
+  height: 0;
+  overflow: hidden;
+}
+
+.views {
+  display: flex;
+  gap: 3px;
+  margin: 0 0 6px;
+}
+
+.views button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 16px 4px 12px;
+  border: 0;
+  border-radius: 4px;
+  background: #6c766d;
+  color: #f2f4ea;
+  font: 700 19px/1 var(--narrow);
+}
+
+.views button::before {
+  content: '';
+  width: 18px;
+  height: 14px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 14'%3E%3Cpath d='M1 2l5-1.500v11L1 13zM7 .5l4 1.500v11l-4-1.500zM12 2l5-1.500v11L12 13z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.views .to-wall::before {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 14'%3E%3Cpath d='M0 3h11v8H0zM12 6l5-3v8l-5-3z'/%3E%3C/svg%3E");
+}
+
+.views button:hover {
+  background: #59635a;
+}
+
+.views [aria-pressed='true'],
+.views [aria-pressed='true']:hover {
+  background: #1b2224;
+  color: #fff;
+}
+
+.wall {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  aspect-ratio: 51 / 33;
+  padding: 10px;
+  border-radius: 3px;
+  background: #14191b;
+}
+
+.screens {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-auto-rows: minmax(0, 1fr);
+  justify-items: center;
+  align-content: center;
+  gap: 10px;
+}
+
+.screens button {
+  position: relative;
+  max-width: 100%;
+  max-height: 100%;
+  aspect-ratio: 480 / 300;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 10px;
+  background: #000;
+  box-shadow: 0 0 0 3px #39444a, 0 0 0 5px #0b0e0f;
+}
+
+.screens i {
+  max-width: 100%;
+  height: 100%;
+  aspect-ratio: 480 / 300;
+  border-radius: 10px;
+  background: linear-gradient(125deg, #232c2f 0 38%, #1b2224 38.5%);
+  box-shadow: 0 0 0 3px #2b3437, 0 0 0 5px #0b0e0f;
+}
+
+.screens canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.screens button:hover {
+  box-shadow: 0 0 0 3px #7f8d92, 0 0 0 5px #0b0e0f;
+}
+
+.screens .tape {
+  box-shadow: 0 0 0 3px #78c8ff, 0 0 0 5px #0b0e0f;
+}
+
+.screens .spotted {
+  box-shadow: 0 0 0 3px var(--red), 0 0 0 5px #0b0e0f;
+}
+
+.screens b,
+.screens span {
+  position: absolute;
+  bottom: 9px;
+  padding: 4px 8px 3px;
+  border-radius: 3px;
+  background: #0b0e0fc9;
+  color: #f2f4ea;
+  font: 800 20px/1 var(--narrow);
+}
+
+.screens b {
+  left: 10px;
+}
+
+.screens small {
+  margin-left: 7px;
+  color: #b8c3bf;
+  font: 600 18px/1 var(--narrow);
+}
+
+.screens span {
+  right: 10px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.screens span::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ff4a36;
+}
+
+.screens .tape span {
+  color: #a5dcff;
+}
+
+.screens .tape span::before {
+  border-radius: 1px;
+  background: #78c8ff;
+}
+
+.screens .spotted span {
+  background: #c22d1e;
+  color: #fff;
+}
+
+.screens .spotted span::before {
+  background: #fff;
+}
+
+.wall p {
+  margin: 0;
+  color: #b8c3bf;
+  font-size: 16px;
+  line-height: 1.3;
+}
+
+@media (max-width: 760px) {
+  .wall {
+    aspect-ratio: auto;
+  }
+
+  .screens {
+    grid-template-columns: 1fr;
+    grid-auto-rows: auto;
+  }
+
+  .screens i {
+    display: none;
+  }
+
+  .screens b,
+  .screens span {
+    font-size: 18px;
+  }
+}
+
+.views[hidden],
+.wall[hidden] {
+  display: none;
+}
+
 /* Keys and verdict share one place, so nothing jumps and the map stays free. */
 .under {
   width: 100%;
@@ -763,6 +956,10 @@ main {
   --fit: calc((100dvh - 324px) * 51 / 33);
 }
 
+.panel:has(.views:not([hidden])) {
+  --fit: calc((100dvh - 366px) * 51 / 33);
+}
+
 .gear {
   width: 100%;
   max-width: var(--fit);
@@ -812,6 +1009,31 @@ main {
   display: block;
   color: var(--dim);
   font: 500 14px/1.2 var(--sans);
+}
+
+/* Six of them still make one row. */
+@media (min-width: 761px) {
+  .gear:has(> :nth-child(6)) {
+    gap: 6px;
+  }
+
+  .gear:has(> :nth-child(6)) button {
+    flex-basis: 96px;
+  }
+
+  .gear:has(> :nth-child(6)) b {
+    width: 31px;
+    font-size: 20px;
+  }
+
+  .gear:has(> :nth-child(6)) span {
+    padding: 7px 4px 8px 7px;
+    white-space: normal;
+  }
+
+  .gear:has(> :nth-child(6)) small {
+    font-size: 13px;
+  }
 }
 
 .gear button::after {
@@ -1980,8 +2202,8 @@ progress::-moz-progress-bar {
 
 .cities {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 8px;
 }
 
 /* A stop on the line: the picture of a city, its name and its lamps. */
@@ -4466,6 +4688,18 @@ a.key {
   line-height: 1.3;
 }
 
+/* Eight in a row leave no room for a name and a number side by side. */
+@media (min-width: 761px) and (max-width: 1380px) {
+  .cities:not(.wide) .stop {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+
+  .cities:not(.wide) .stop span {
+    padding-left: 5px;
+  }
+}
+
 @media (max-width: 1000px) {
   .page {
     padding: 18px 16px 22px;
@@ -4474,21 +4708,7 @@ a.key {
 
 @media (max-width: 760px) {
   .cities:not(.wide) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  /* One left over takes the whole row. */
-  .cities:not(.wide) .stop:last-child:nth-child(3n + 1) {
-    grid-column: 1 / -1;
-    grid-template-columns: calc((100% - 20px) / 3) minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 12px;
-    padding-right: 12px;
-    text-align: left;
-  }
-
-  .cities:not(.wide) .stop:last-child:nth-child(3n + 1) canvas {
-    grid-column: 1;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
   .skills li {

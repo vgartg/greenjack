@@ -2,10 +2,11 @@ import type { Site } from '../cities/types';
 import type { Text } from '../ui/i18n';
 import type { Lane } from './map';
 import type { Placed } from './places';
+import type { Car } from './traffic';
 import { inside } from './shapes';
 
 /** Everything in a city that can be taken over. */
-export type Tool = 'light' | 'sign' | 'radio' | 'bridge' | 'power' | 'truck' | 'garage';
+export type Tool = 'light' | 'sign' | 'radio' | 'bridge' | 'power' | 'truck' | 'garage' | 'post' | 'tram' | 'camera';
 
 /** What a mission puts on the map besides the traffic lights. */
 export interface Gear {
@@ -21,6 +22,54 @@ export interface Gear {
   trucks?: number;
   /** A garage on the route where the car can wait until the patrols give up. */
   garage?: { id: string; after: string; name: Text };
+  /** The posts of the city may be lowered. */
+  posts?: boolean;
+  /** The number of the points that may be thrown. */
+  tram?: string;
+  /** Cameras over junctions. They know the orange car. */
+  cameras?: { id: string; at: string }[];
+  /** Nobody has written down where the cameras hang. */
+  unmarked?: boolean;
+}
+
+/** A row of posts across a street for people on foot. */
+export interface Post {
+  id: string;
+  lanes: Lane[];
+  x: number;
+  y: number;
+  axis: Lane['axis'];
+  /** Seconds until they come up again. */
+  left: number;
+  /** 0 is up, 1 is level with the ground. */
+  sunk: number;
+}
+
+export interface Tram {
+  id: string;
+  /** The junction it can be left standing on. */
+  at: string;
+  /** All of its way, from edge to edge, and the street with the stop in front of the points. */
+  line: Lane[];
+  stop: Lane;
+  car: Car | null;
+  stage: 'coming' | 'ready' | 'rolling' | 'stuck' | 'leaving' | 'away';
+  left: number;
+  /** Where its nose has been, the latest first: the cars behind follow it. */
+  trail: [x: number, y: number, angle: number][];
+}
+
+export interface Camera {
+  id: string;
+  /** The junction below and its middle. */
+  at: string;
+  x: number;
+  y: number;
+  /** Seconds of the recording still to run. */
+  left: number;
+  /** How long it has been looking at the car, and how long ago that was. */
+  seen: number;
+  ago: number;
 }
 
 export interface Bridge {
@@ -74,6 +123,9 @@ export function toolsOf({ gear, ways }: { gear?: Gear; ways?: { tools: Tool[] }[
   if (gear.power) out.push('power');
   if (gear.trucks) out.push('truck');
   if (gear.garage) out.push('garage');
+  if (gear.cameras) out.push('camera');
+  if (gear.posts) out.push('post');
+  if (gear.tram) out.push('tram');
   return out;
 }
 
@@ -117,4 +169,46 @@ export function placeSign(site: Site, { id, street }: { id: string; street: stri
   const lane = findLane(site, street);
   // On the pavement to the right, where the street begins.
   return { id, lane, x: lane.x0 - lane.dy * 1.15 + lane.dx * 0.9, y: lane.y0 + lane.dx * 1.15 + lane.dy * 0.9, left: 0 };
+}
+
+export function placePost(site: Site, { id, street }: { id: string; street: string }): Post {
+  const [a, b] = ends(street);
+  const lanes = [findLane(site, street), findLane(site, `${b}:${a}`)];
+  const [p, q] = [a, b].map((n) => site.map.nodes.get(n)!);
+  return { id, lanes, x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, axis: lanes[0].axis, left: 0, sunk: 0 };
+}
+
+/** Lanes no car of the town ever takes. */
+export function shutLanes({ walks = [], rails }: Site): { walks: string[]; rails: string[] } {
+  const both = (street: string) => {
+    const [a, b] = ends(street);
+    return [`${a}>${b}`, `${b}>${a}`];
+  };
+  const line = rails?.line ?? [];
+  return { walks: walks.flatMap((w) => both(w.street)), rails: line.slice(1).flatMap((to, i) => both(`${line[i]}:${to}`)) };
+}
+
+/** Down the green street to the points, round the corner and straight on to the edge of the town. */
+export function tramLine(site: Site, id: string): { at: string; stop: number; lanes: Lane[] } {
+  const { line, points } = site.rails!;
+  const { at, to } = points.find((p) => p.id === id)!;
+  const nodes = [...line.slice(0, line.indexOf(at) + 1), to];
+  const lanes = site.map.routeLanes(nodes);
+  const stop = lanes.length - 2;
+  for (let last = lanes[lanes.length - 1]; !site.map.nodes.get(last.to)!.gate; lanes.push(last)) {
+    const on = site.map.lanesFrom.get(last.to)!.find((l) => l.dx === last.dx && l.dy === last.dy);
+    if (!on) throw new Error(`the tram ${id} has no way out`);
+    last = on;
+  }
+  return { at, stop, lanes };
+}
+
+export function placeTram(site: Site, id: string): Tram {
+  const { at, stop, lanes } = tramLine(site, id);
+  return { id, at, line: lanes, stop: lanes[stop], car: null, stage: 'away', left: 0, trail: [] };
+}
+
+export function placeCamera({ map }: Site, { id, at }: { id: string; at: string }): Camera {
+  const { x, y } = map.nodes.get(at)!;
+  return { id, at, x, y, left: 0, seen: 0, ago: Infinity };
 }

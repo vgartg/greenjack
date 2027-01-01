@@ -236,6 +236,35 @@ export const solutions: Record<string, (game: Game) => void> = {
     g.vars.K = /seal-\w+/.exec(run(g, 'curl http://catch.test/'))![0];
     run(g, `curl -H "Authorization: Bearer $K" -d '{"phase":"EW"}' http://customs.polyn.test/signals/M-13`);
   },
+  posts: (g) => {
+    run(g, 'curl -d "who=florist" http://old.yasen.test/visits');
+    run(g, 'curl -d "post=K1" http://old.yasen.test/visits/1/lower');
+  },
+  eyes: (g) => {
+    run(g, 'curl -X POST -H "Authorization: Bearer yard-9-pelmeni" http://cams.yasen.test/cameras/C1/loop');
+  },
+  points: (g) => {
+    run(g, 'bus send 7e 01 20 01 50 0e');
+  },
+  list: (g) => {
+    run(g, 'together 3 curl -d "neighbour=zina" http://yard.yasen.test/vouch');
+    run(g, 'curl -d "post=K2" http://yard.yasen.test/lower');
+    run(g, 'curl "http://wall.yasen.test/check?url=http://169082885/loop?camera=C1"');
+  },
+  bread: (g) => {
+    run(g, `curl -d '{"pass":"BREAD-7","post":"K3","time":"07:15"}' http://posts.yasen.test/open`);
+    run(g, 'curl -d "order=Y3:side&code=618" http://depot.yasen.test/orders');
+  },
+  'blind-spots': (g) => {
+    run(g, 'curl "http://clips.yasen.test/export?camera=x;camctl loop C1"');
+    run(g, 'curl -H "X-HTTP-Method-Override: POST" http://tram.yasen.test/points/Y1');
+  },
+  'night-badge': (g) => {
+    g.vars.S = /"seal": "(\w+)"/.exec(run(g, 'curl -d "shop=badge&goods=night" http://till.yasen.test/receipt'))![1];
+    run(g, 'curl -d "badge=night&seal=$S&post=K1" http://hub.yasen.test/posts');
+    run(g, 'curl -d "badge=night&seal=$S&points=Y1" http://hub.yasen.test/points');
+    run(g, 'curl -d "badge=night&seal=$S&camera=C1" http://hub.yasen.test/cameras');
+  },
   'choices/lamps': (g) => {
     run(g, `curl -X PUT -d '{"phase":"EW"}' http://lights.zaton.test/v1/signals/M-08`);
   },
@@ -278,6 +307,13 @@ export const plans: Record<string, { plan: Step[]; lead?: number }> = {
   'everything/air': { plan: [[2.5, 'radio', 'M-10'], [5.5, 'garage', 'G1']] },
   'everything/water': { plan: [[0.75, 'truck', 'M-14:M-08'], [4.75, 'bridge', 'B2']] },
   'everything/dark': { plan: [[2.75, 'power', 'P1']], lead: 7 },
+  posts: { plan: [[1.6, 'post', 'K1'], [2.75, 'post', 'K1'], [4.7, 'post', 'K2'], [5.75, 'post', 'K2']] },
+  eyes: { plan: [[1.4, 'camera', 'C1'], [3.3, 'camera', 'C2'], [6.3, 'camera', 'C3']] },
+  points: { plan: [[3.1, 'tram', 'Y1']] },
+  list: { plan: [[2.3, 'camera', 'C1'], [4.1, 'post', 'K2'], [4.75, 'post', 'K2'], [6.2, 'camera', 'C2']] },
+  bread: { plan: [[1.1, 'post', 'K3'], [1.75, 'post', 'K3'], [3.1, 'tram', 'Y3'], [5.1, 'post', 'K2'], [5.75, 'post', 'K2']] },
+  'blind-spots': { plan: [[1.5, 'camera', 'C1'], [3.1, 'tram', 'Y1'], [5.5, 'camera', 'C2']] },
+  'night-badge': { plan: [[2.1, 'post', 'K1'], [2.3, 'camera', 'C1'], [2.75, 'post', 'K1'], [4.1, 'tram', 'Y1'], [5.1, 'post', 'K2'], [5.75, 'post', 'K2'], [6.3, 'camera', 'C2']] },
 };
 
 /** A mission with several ways has a solution for each: `id/way`. */

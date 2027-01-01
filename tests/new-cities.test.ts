@@ -244,17 +244,61 @@ describe('polyn: the front door stays shut', () => {
 test('a city opens after five missions of the one before, and stays open', () => {
   const after = (ids: string[]) => cities.filter((c) => c !== watch).map((c) => isOpen(c, (id) => ids.includes(id)));
   const ids = missions.map((m) => m.id);
-  expect(after([])).toEqual([true, false, false, false, false, false, false]);
-  expect(after(ids.slice(0, 4))).toEqual([true, false, false, false, false, false, false]);
-  expect(after(ids.slice(0, 5))).toEqual([true, true, false, false, false, false, false]);
-  expect(after(solonets.missions.slice(0, 5).map((m) => m.id))).toEqual([true, true, true, true, false, true, false]);
+  expect(after([])).toEqual([true, false, false, false, false, false, false, false]);
+  expect(after(ids.slice(0, 4))).toEqual([true, false, false, false, false, false, false, false]);
+  expect(after(ids.slice(0, 5))).toEqual([true, true, false, false, false, false, false, false]);
+  expect(after(solonets.missions.slice(0, 5).map((m) => m.id))).toEqual([true, true, true, true, false, true, false, false]);
   // Zlatov is short: three of its four missions are enough.
   const zlatov = cities.find((c) => c.id === 'zlatov')!;
-  expect(after(zlatov.missions.slice(0, 2).map((m) => m.id)).at(-3)).toBe(false);
-  expect(after(zlatov.missions.slice(0, 3).map((m) => m.id)).at(-3)).toBe(true);
+  expect(after(zlatov.missions.slice(0, 2).map((m) => m.id)).at(-4)).toBe(false);
+  expect(after(zlatov.missions.slice(0, 3).map((m) => m.id)).at(-4)).toBe(true);
   // The other side waits for the first city only.
   expect(isOpen(watch, (id) => ids.slice(0, 4).includes(id))).toBe(false);
   expect(isOpen(watch, (id) => ids.slice(0, 5).includes(id))).toBe(true);
+  // The old town comes after the steppe.
+  const polyn = cities.find((c) => c.id === 'polyn')!;
+  expect(after(polyn.missions.slice(0, 5).map((m) => m.id)).at(-1)).toBe(true);
   // Solonets opens both the mountains and the capital.
-  expect(after([kremen.missions[0].id])).toEqual([true, false, true, false, false, false, false]);
+  expect(after([kremen.missions[0].id])).toEqual([true, false, true, false, false, false, false, false]);
+});
+
+describe('yasen: the front door stays shut', () => {
+  test('list: one after another only counts once, letters are filtered, and every spelling of the number works', () => {
+    const g = start('list');
+    for (let i = 0; i < 4; i++) run(g, 'curl -d "neighbour=zina" http://yard.yasen.test/vouch');
+    expect(run(g, 'curl -d "post=K2" http://yard.yasen.test/lower')).toContain('1 of 3');
+    const check = (url: string) => run(start('list'), `curl "http://wall.yasen.test/check?url=${url}/loop?camera=C1"`);
+    for (const url of ['http://10.20.0.5', 'http://recorder.lan', 'http://RECORDER.LAN']) expect(check(url)).toContain('not for visitors');
+    for (const url of ['http://169082886', 'http://cam-1.pub', 'nonsense']) expect(check(url)).not.toContain('200');
+    for (const url of ['http://169082885', 'http://0x0a140005', 'http://0xa.20.0.5', 'http://012.20.0.5']) expect(check(url), url).toContain('200');
+  });
+  test('bread: the clock and the code are checked', () => {
+    const g = start('bread');
+    const open = (pass: string, time: string) => run(g, `curl -d '{"pass":"${pass}","post":"K3","time":"${time}"}' http://posts.yasen.test/open`);
+    for (const time of ['05:59', '10:00', '22:40']) expect(open('BREAD-7', time)).toContain('403');
+    for (const time of ['', '25:00', '7:15']) expect(open('BREAD-7', time)).toContain('400');
+    expect(open('BREAD-8', '07:00')).toContain('403');
+    expect(run(g, 'curl -d "order=Y3:side&code=207" http://depot.yasen.test/orders')).toContain('403');
+    expect(run(g, 'curl -d "order=Y3:straight&code=207" http://depot.yasen.test/orders')).toContain('200');
+    expect(run(g, 'fuzz 000..999 curl "http://depot.yasen.test/check?order=Y3:side&code=FUZZ"')).toContain('618');
+    expect(g.access).toBe(false);
+  });
+  test('blind-spots: the proxy knows only GET, and a command alone does nothing', () => {
+    const g = start('blind-spots');
+    expect(run(g, 'curl -X POST http://tram.yasen.test/points/Y1')).toContain('403');
+    expect(run(g, 'curl -X POST -H "X-HTTP-Method-Override: POST" http://tram.yasen.test/points/Y1')).toContain('403');
+    expect(run(g, 'curl http://clips.yasen.test/export?camera=C1')).toContain('30 s from');
+    expect(run(g, 'curl "http://clips.yasen.test/export?camera=x;constructor"')).toContain('not found');
+    expect(g.access).toBe(false);
+  });
+  test('night-badge: a seal is good for its own words only', () => {
+    const g = start('night-badge');
+    const seal = (body: string) => /"seal": "(\w+)"/.exec(run(g, `curl -d "${body}" http://till.yasen.test/receipt`))?.[1];
+    const post = (badge: string, s?: string) => run(g, `curl -d "badge=${badge}&seal=${s}&post=K1" http://hub.yasen.test/posts`);
+    expect(post('night', seal('shop=bakery&goods=bun'))).toContain('403');
+    expect(post('day', seal('shop=badge&goods=day'))).toContain('tonight');
+    expect(seal('shop=&goods=night')).toBeUndefined();
+    expect(run(g, 'curl http://hub.yasen.test/constructor')).toContain('404');
+    expect(g.access).toBe(false);
+  });
 });

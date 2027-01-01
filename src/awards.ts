@@ -40,6 +40,7 @@ export function streakOf(days: number[]): number {
   return best;
 }
 
+/** What the award asks for. Later devices do not count, or it would be given for other things than it says. */
 const TOOLS: Tool[] = ['light', 'sign', 'radio', 'bridge', 'power', 'truck', 'garage'];
 /** Under this the operators have not even looked up. */
 export const SILENT = 15;
@@ -69,6 +70,7 @@ export const awards: Award[] = [
   city('zaton', { en: 'Zaton is yours', ru: 'Затон пройден' }),
   city('zarnitsa', { en: 'Zarnitsa is yours', ru: 'Зарница пройдена' }),
   city('polyn', { en: 'Polyn is yours', ru: 'Полынь пройдена' }),
+  city('yasen', { en: 'Yasen is yours', ru: 'Ясень пройден' }),
   {
     id: 'watch',
     name: { en: 'Night watch', ru: 'Ночной дозор' },
@@ -103,7 +105,7 @@ export const awards: Award[] = [
     id: 'toolbox',
     name: { en: 'The whole toolbox', ru: 'Весь инструмент' },
     how: { en: 'Get through with lights, a board, the radio, a bridge, a substation, a truck and a garage.', ru: 'Проведи машину светофорами, табло, рацией, мостом, подстанцией, мусоровозом и гаражом.' },
-    count: (r) => [new Set(Object.values(r.proofs).flatMap((p) => p.tools ?? [])).size, TOOLS.length],
+    count: (r) => [new Set(Object.values(r.proofs).flatMap((p) => p.tools ?? []).filter((x) => TOOLS.includes(x))).size, TOOLS.length],
   },
   {
     id: 'ways',

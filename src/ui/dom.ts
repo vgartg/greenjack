@@ -24,7 +24,7 @@ export const RUNNABLE = /^(http:|sniff$|[A-Z]=|(curl|jwt|bus|crc|fuzz|together|b
 /** A marker ends at `}}`, unless the braces belong to JSON inside the command. */
 export const CODE = /\{\{(.+?)\}\}(?![}'])/;
 
-const PLACE = /(M-\d\d(?::M-\d\d)?|\b[TBPG]\d\b)/;
+const PLACE = /(M-\d\d(?::M-\d\d)?|\b[TBPGKYC]\d\b)/;
 /** The whole text is the name of something on the map. */
 export const REF = new RegExp(`^${PLACE.source}$`);
 

@@ -5,6 +5,7 @@ import { rng, type Rng } from '../city/rng';
 import { inside, type Point } from '../city/shapes';
 import { drawLandmark, landmarkLights } from './landmarks';
 import { drawPlace } from './places';
+import { paintRails, paintWalks, railStreets, walkStreets } from './oldtown';
 
 export type Ctx = CanvasRenderingContext2D;
 
@@ -26,7 +27,8 @@ function trace(g: Ctx, shape: Point[]) {
 }
 
 /** Paints a place as a pilot would see it: ground, water, streets, roofs, trees and light. */
-export function paintAerial(g: Ctx, { map, look }: Site, places: Placed[] = []) {
+export function paintAerial(g: Ctx, site: Site, places: Placed[] = []) {
+  const { map, look } = site;
   const rnd = rng(look.seed);
   paintLand(g, look, rnd);
   for (const area of look.areas) {
@@ -39,7 +41,9 @@ export function paintAerial(g: Ctx, { map, look }: Site, places: Placed[] = []) 
   const houses = build(taken, look, rnd);
   paintLots(g, houses, look);
   for (const l of look.landmarks) if (l.kind === 'runway' || l.kind === 'salt') drawLandmark(g, l);
-  paintStreets(g, map, look);
+  paintStreets(g, map, look, new Set([...walkStreets(site), ...railStreets(site)]));
+  paintWalks(g, site);
+  paintRails(g, site);
   paintShadows(g, houses);
   for (const b of houses) paintHouse(g, b, look, rnd);
   for (const l of look.landmarks) if (l.kind !== 'runway' && l.kind !== 'salt') drawLandmark(g, l);
@@ -203,7 +207,7 @@ function paintMountain(g: Ctx, shape: Point[], look: Look) {
 
 /* Streets */
 
-function paintStreets(g: Ctx, { streets, lanes, junctions, nodes }: CityMap, look: Look) {
+function paintStreets(g: Ctx, { streets, lanes, junctions, nodes }: CityMap, look: Look, plain: ReadonlySet<string>) {
   const water = look.areas.filter((a) => a.kind === 'water').map((a) => a.shape);
   const wet = (x: number, y: number) => water.some((s) => inside(s, x, y));
   const lines = (half: number, colour: string, off = 0) => {
@@ -245,6 +249,7 @@ function paintStreets(g: Ctx, { streets, lanes, junctions, nodes }: CityMap, loo
   g.lineWidth = 0.06;
   g.setLineDash([0.5, 0.45]);
   for (const [a, b] of streets) {
+    if (plain.has(`${a.id}>${b.id}`)) continue;
     const ew = a.y === b.y;
     const from = a.gate ? 0 : BOX + 0.75;
     const to = b.gate ? 0 : BOX + 0.75;
@@ -258,7 +263,7 @@ function paintStreets(g: Ctx, { streets, lanes, junctions, nodes }: CityMap, loo
   g.fillStyle = 'rgba(236, 235, 224, .82)';
   for (const l of lanes.values()) {
     const j = nodes.get(l.to)!;
-    if (j.gate) continue;
+    if (j.gate || plain.has(l.key)) continue;
     for (let i = 0; i < 4; i++) {
       const o = -ROAD_HALF + 0.14 + i * 0.4;
       const at = BOX + 0.22;

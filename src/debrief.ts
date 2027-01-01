@@ -191,6 +191,18 @@ WHERE id = 7 AND NOT used;
 // and Content-Security-Policy: script-src 'self'`, 'Leave <b>x</b> in every field that others will see. If the x is bold, tags are alive there.', 'Оставь <b>x</b> в каждом поле, которое увидят другие. Если x жирный, теги там живые.', ps('XSS', 'cross-site-scripting'), sheet('XSS prevention', 'Cross_Site_Scripting_Prevention')),
   117: d('Python', `log.write(f"{now} login {name} failed\\n")`, `log.write(json.dumps(
   {"at": now, "event": "login_failed", "name": name}) + "\\n")`, 'Send a name with %0a in it and read the log: one event must stay one line.', 'Отправь имя с %0a внутри и прочитай журнал: одно событие должно остаться одной строкой.', sheet('Logging', 'Logging')),
+  807: d('Express', `const hour = Number(req.body.time.slice(0, 2));
+if (pass.from <= hour && hour < pass.to) open(req.body.post);`, `const hour = new Date().getHours();   // the clock of the server
+if (pass.from <= hour && hour < pass.to) open(req.body.post);`, 'Go through every field that the page fills in for you: time, price, currency, country, device. Change each and see whether the server has an opinion of its own.', 'Пройди по всем полям, которые страница заполняет за тебя: время, цена, валюта, страна, устройство. Поменяй каждое и посмотри, есть ли у сервера своё мнение.', ps('Business logic', 'logic-flaws'), sheet('Input validation', 'Input_Validation')),
+  326: d('Node.js', `const code = hmac(key, order).slice(-3);   // fits on the screen
+if (code === req.body.code) run(order);`, `const code = hmac(key, order);             // all of it
+if (timingSafeEqual(code, given)) run(order);
+// short codes: few tries, and a new code for every order`, 'Count how many values a code can have and how many tries per minute you get. If the first divided by the second is less than a day, it is no protection.', 'Посчитай, сколько значений бывает у кода и сколько попыток в минуту тебе дают. Если первое разделить на второе и выйдет меньше суток, это не защита.', sheet('Cryptographic storage', 'Cryptographic_Storage'), ps('Brute force', 'authentication/password-based')),
+  441: d('Node.js', `// for receipts
+app.post('/seal', (req, res) => res.send(hmac(KEY, req.body.text)));
+// for orders, in another service
+if (hmac(KEY, order) === req.body.seal) run(order);`, `hmac(KEY_RECEIPTS, JSON.stringify({ use: 'receipt', ...fields }));
+hmac(KEY_ORDERS,   JSON.stringify({ use: 'order', ...fields }));`, 'Look for anything that signs, encrypts or sends what you give it: receipts, invitations, unsubscribe links, file links. Then try its output in every other place that asks for a signature.', 'Ищи всё, что подписывает, шифрует или отправляет твой текст: чеки, приглашения, ссылки для отписки, ссылки на файлы. Потом попробуй результат везде, где просят подпись.', sheet('Key management', 'Key_Management'), JWT),
   841: d('Express', `app.post('/checkout/ship', (req, res) => {
   ship(req.session.cart);          // paid? surely, the page before...
 });`, `const order = await Order.findOne({ _id: req.body.id, owner: req.user.id });

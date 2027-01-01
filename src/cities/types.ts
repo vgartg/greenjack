@@ -102,6 +102,10 @@ export interface Site {
   name: Text;
   map: CityMap;
   look: Look;
+  /** Streets for people on foot, shut by posts in the middle. */
+  walks?: { id: string; street: string }[];
+  /** A street of grass and rails from edge to edge, and the junctions where a tram can turn off it. */
+  rails?: { line: string[]; points: { id: string; at: string; to: string }[] };
 }
 
 export interface City extends Site {

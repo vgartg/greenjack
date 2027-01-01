@@ -27,6 +27,46 @@ describe('devices', () => {
     for (const m of zaton.missions.slice(8)) expect(m.ways!.length).toBe(3);
   });
 
+  test('yasen: posts, cameras and the tram come alone first', () => {
+    const yasen = cities.find((c) => c.id === 'yasen')!;
+    expect(yasen.missions.map((m) => toolsOf(m).join())).toEqual(['post', 'camera', 'tram', 'camera,post', 'post,tram', 'camera,tram', 'camera,post,tram']);
+    // A tram in the way is of use only when somebody is behind.
+    for (const m of yasen.missions) if (m.gear?.tram) expect(m.chase).toBeDefined();
+  });
+
+  test('posts let cars through for a while and come up early on a second press', () => {
+    const g = play(byId('posts'));
+    solutions.posts(g);
+    const post = g.world.gear.posts.find((p) => p.id === 'K1')!;
+    expect(post.left).toBe(LASTS.post);
+    wait(g, 1);
+    expect(g.world.act('post', 'K1')).toBe('done');
+    expect(post.left).toBeLessThan(2);
+    wait(g, 3);
+    expect(post.left).toBe(0);
+  });
+
+  test('a tram turns, stands across the junction and makes room again', () => {
+    const g = play(byId('points'));
+    solutions.points(g);
+    const stages = new Set<string>();
+    wait(g, 60, () => stages.add(g.world.gear.tram!.stage));
+    for (const s of ['rolling', 'stuck', 'leaving', 'ready']) expect(stages, s).toContain(s);
+  });
+
+  test('a camera sees the car, a camera on a recording does not', () => {
+    const g = play(byId('eyes'));
+    g.world.launch();
+    wait(g, 90);
+    expect(g.world.run.state).toBe('seen');
+    const own = play(byId('eyes'));
+    solutions.eyes(own);
+    expect(own.world.gear.cameras[0].left).toBe(LASTS.camera);
+    own.world.launch();
+    wait(own, LASTS.camera - 1);
+    expect(own.world.run.at).not.toBe('C1');
+  });
+
   test('no city has more than three bridges over its water', () => {
     for (const c of cities) {
       const water = new Set<string>();

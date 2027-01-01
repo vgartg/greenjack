@@ -5,13 +5,14 @@ import { polyn } from './polyn';
 import { solonets } from './solonets';
 import type { City, Site } from './types';
 import { veresk } from './veresk';
+import { yasen } from './yasen';
 import { zarnitsa } from './zarnitsa';
 import { zaton } from './zaton';
 import { zlatov } from './zlatov';
 
-export { kremen, polyn, solonets, veresk, watch, zarnitsa, zaton, zlatov };
+export { kremen, polyn, solonets, veresk, watch, yasen, zarnitsa, zaton, zlatov };
 
-export const cities: City[] = [veresk, solonets, kremen, zlatov, zaton, zarnitsa, polyn, watch];
+export const cities: City[] = [veresk, solonets, kremen, zlatov, zaton, zarnitsa, polyn, yasen, watch];
 
 export const missions: Mission[] = cities.flatMap((c) => c.missions);
 

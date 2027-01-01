@@ -48,6 +48,7 @@ import { Strip } from './strip';
 import { timeOf } from './table';
 import { isLight, paintBar, switchTheme } from './theme';
 import { taskView } from './task';
+import { Wall } from './wall';
 
 type Tab = 'task' | 'console' | 'request' | 'fix' | 'logs' | 'patch';
 const TABS: Tab[] = ['task', 'console', 'request', 'fix'];
@@ -72,6 +73,9 @@ const GOT = {
   power: S.gotPower,
   truck: S.gotTruck,
   garage: S.gotGarage,
+  post: S.gotPost,
+  tram: S.gotTram,
+  camera: S.gotCamera,
 } as const;
 
 export class App {
@@ -102,6 +106,10 @@ export class App {
   );
 
   private board: Board;
+  private wall: Wall;
+  /** Map or cameras, only where there are any. */
+  private views = h('div', { class: 'views', role: 'group' });
+  private shownView: 'map' | 'wall' = 'map';
   private strip = new Strip((hit) => this.pick(hit));
   private gear = new GearBar((tool, id) => this.pick({ tool, id, axis: 'NS' }));
   private scroll = h('div', { class: 'scroll' });
@@ -164,6 +172,7 @@ export class App {
 
   constructor(root: HTMLElement) {
     this.board = new Board((hit) => this.pick(hit), t(S.board));
+    this.wall = new Wall(this.board, (id) => this.pick({ tool: 'camera', id, axis: 'NS' }));
     this.scroll.append(this.board.el);
     for (let i = 0; i < CELLS; i++) this.gauge.append(h('i', {}));
     this.main = h(
@@ -172,7 +181,7 @@ export class App {
       h(
         'section',
         { class: 'panel' },
-        h('div', { class: 'frame' }, this.scroll),
+        h('div', { class: 'frame' }, this.views, this.scroll, this.wall.el),
         // The verdict takes the place of the keys, never of the map: the car is still driving up to its door.
         h(
           'div',
@@ -365,6 +374,8 @@ export class App {
     if (mission.case) this.openCase(byHeart);
     this.strip.show(this.game);
     this.gear.show(this.game);
+    this.wall.show(this.game);
+    this.look('map');
     this.follow(true);
     const urls = this.urls();
     this.console.start(this.game, urls);
@@ -647,6 +658,8 @@ export class App {
     this.board.paintBase();
     this.strip.show(this.game);
     this.gear.show(this.game, true);
+    this.wall.show(this.game, true);
+    this.look(this.shownView);
     this.hideVerdict();
     this.shown = '';
     this.renderHead();
@@ -803,6 +816,9 @@ export class App {
     else if (tool === 'light' || tool === 'sign') this.sound.relay();
     else if (tool === 'bridge') this.sound.bridge();
     else if (tool === 'radio') this.sound.access();
+    else if (tool === 'post') this.sound.posts();
+    else if (tool === 'tram') this.sound.tram();
+    else if (tool === 'camera') this.sound.shutter();
     else this.sound.motor();
     if (outcome === 'busy') this.console.print(fill(t(S.notNow), { id }), 'echo');
     else if (outcome === 'done' && this.game.map.nodes.has(id)) this.board.ping(id);
@@ -821,6 +837,7 @@ export class App {
     this.scroll.scrollIntoView({ block: 'nearest' });
     this.refreshTown();
     this.game.launch();
+    this.wall.thaw();
     this.sound.leave();
   }
 
@@ -828,6 +845,23 @@ export class App {
     const { world } = this.game;
     if (this.desk || world.ticks < STALE || !world.calm) return;
     this.game.anew();
+  }
+
+  /** The map or the wall of monitors in the same frame. */
+  private look(at: 'map' | 'wall') {
+    const { used } = this.wall;
+    this.shownView = used ? at : 'map';
+    const wall = this.shownView === 'wall';
+    const inside = this.views.contains(document.activeElement);
+    this.views.hidden = !used;
+    this.views.setAttribute('aria-label', t(S.views));
+    this.views.replaceChildren(
+      ...(['map', 'wall'] as const).map((v) => h('button', { type: 'button', class: `to-${v}`, 'aria-pressed': String(this.shownView === v), onclick: () => this.look(v) }, t(v === 'map' ? S.viewMap : S.viewWall))),
+    );
+    if (inside) this.focusIn(this.views, '[aria-pressed=true]');
+    // The canvas keeps its size, the cameras draw from it.
+    this.scroll.classList.toggle('away', wall);
+    this.wall.el.hidden = !wall;
   }
 
   private setSpeed(n: number) {
@@ -845,6 +879,11 @@ export class App {
       this.say(fill(t(S.caught), { id: run.at.startsWith('M-') ? run.at : this.goal }), t(this.helpless(access) ?? (mission.gear ? S.gearCaught : S.caughtText)), again);
     } else if (run.state === 'late') {
       this.say(t(S.late), fill(t(this.helpless(access) ?? S.lateText), { id: run.at }), again);
+    } else if (run.state === 'seen') {
+      this.wall.freeze(run.at);
+      this.say(fill(t(S.seen), { id: run.at }), t(this.helpless(access) ?? S.seenText), again);
+    } else if (run.state === 'followed') {
+      this.say(t(S.followed), fill(t(this.helpless(access) ?? S.followedText), { n: mission.chase!.unseen! }), again);
     } else if (run.state === 'noticed') {
       this.say(t(S.noticed), t(S.noticedText), again);
     } else if (!access) {
@@ -967,6 +1006,7 @@ export class App {
     }
     if (!world.running) this.refreshTown();
     this.board.draw(dt, now / 1000);
+    this.wall.update(dt * this.speed, now / 1000, this.shownView === 'wall');
     this.strip.update();
     this.gear.update();
     this.board.aim = this.gear.aim;

@@ -1,6 +1,6 @@
 # Greenjack
 
-A browser game for practising web security. You get a live map of an imaginary city, break into its traffic lights, bridges, road boards and police radio, and use them to get one orange car from A to B. Then you pick the code change that would have stopped you.
+A browser game for practising web security. You get a live map of an imaginary city, break into its traffic lights, bridges, trams, cameras and police radio, and use them to get one orange car from A to B. Then you pick the code change that would have stopped you.
 
 Play it: https://greenjack.onrender.com (with accounts) or https://vgartg.github.io/greenjack/ (without).
 
@@ -33,7 +33,10 @@ Hints follow what you have already done in the console or the request form, so t
 | Zaton | 10 | road boards, police radio, drawbridges, a substation, rubbish trucks and a garage to hide in |
 | Zarnitsa | 7 | newer trouble: an AI helper that takes orders from strangers, GraphQL batches, races, web cache deception, a planted package |
 | Polyn | 7 | money and files: tolls with rounding, uploads, CORS, cache poisoning, deserialization |
+| Yasen | 7 | an old town with steel posts, tram points and cameras: a skipped step in a workflow, IDOR, a checksum instead of a signature, a cut-down MAC, a method override, a signing oracle |
 | The other side | 6 | you are the one who was hacked: logs, a patch, and the same night again |
+
+Yasen has its own three devices. Steel posts go down for ten seconds and stop a patrol when they come up behind you. A tram sent round the corner stands across the junction. Cameras know the orange car, so they have to show a recording while it passes, and a Cameras tab next to the map shows what the operators see.
 
 Zaton shows its devices one at a time, then two together, and ends with missions that can be won in several ways. Hints there belong to a way: you pick a direction and open hints for that one only, and the others stay a secret.
 

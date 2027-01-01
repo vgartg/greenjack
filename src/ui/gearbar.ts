@@ -1,5 +1,5 @@
 import { toolsOf, type Tool } from '../city/gear';
-import { LASTS } from '../city/world';
+import { LASTS, TAPE } from '../city/world';
 import type { Game } from '../game';
 import { h } from './dom';
 import { spots } from './devices';
@@ -97,6 +97,20 @@ export class GearBar {
     if (tool === 'bridge') {
       const b = gear.bridges.find((x) => x.id === id)!;
       return b.stage === 'bell' ? [t(S.bell), 1] : b.stage === 'up' ? left(b.left, LASTS.bridge) : ready;
+    }
+    if (tool === 'post') {
+      const p = gear.posts.find((x) => x.id === id)!;
+      return p.left ? [fill(t(S.postDown), { n: Math.ceil(p.left) }), p.left / LASTS.post] : ready;
+    }
+    if (tool === 'camera') {
+      const c = gear.cameras.find((x) => x.id === id)!;
+      if (c.left) return [fill(t(S.taping), { n: Math.ceil(c.left) }), c.left / LASTS.camera];
+      return [t(c.ago < TAPE ? S.onTape : S.onAir), 0];
+    }
+    if (tool === 'tram') {
+      const { stage, left } = gear.tram!;
+      if (stage === 'stuck') return [fill(t(S.tramStuck), { n: Math.ceil(left) }), left / LASTS.tram];
+      return [t(stage === 'ready' ? S.tramReady : stage === 'rolling' ? S.tramRolling : S.tramComing), stage === 'rolling' ? 1 : 0];
     }
     if (tool === 'power') return gear.power!.out ? left(gear.power!.out, LASTS.power) : gear.power!.rest ? rest(gear.power!.rest) : ready;
     return gear.garage!.open ? left(gear.garage!.open, LASTS.garage) : ready;

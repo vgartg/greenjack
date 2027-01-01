@@ -25,7 +25,13 @@ export interface Car {
   pace?: number;
   /** Has to stop here for a while: somebody gets in. */
   halt?: { lane: Lane; s: number };
-  kind?: 'patrol' | 'truck';
+  kind?: 'patrol' | 'truck' | 'tram';
+  /** What it pulls behind it, in tiles. */
+  long?: number;
+  /** The signals wait for it and not the other way round. */
+  free?: boolean;
+  /** Cannot move at all. */
+  held?: boolean;
 }
 
 export class Traffic {
@@ -50,6 +56,8 @@ export class Traffic {
     private population: number,
     /** Gates kept free for the player's car and the patrols. */
     private reserved: string[],
+    /** Lanes the town never uses. */
+    private shut: ReadonlySet<string> = new Set(),
   ) {
     for (let i = 0; i < population; i++) this.scatter();
     this.index();
@@ -105,6 +113,11 @@ export class Traffic {
     return [lane.x0 + lane.dx * s, lane.y0 + lane.dy * s, Math.atan2(lane.dy, lane.dx)];
   }
 
+  /** How far round the corner it is, 0 to 1. */
+  static part(car: Car): number {
+    return car.inTurn && car.next ? car.s / turn(car.lane, car.next).len : 0;
+  }
+
   /** Where everybody has been sent, everybody looks for a place to park. */
   private crawls(car: Car): boolean {
     return !car.plan && !car.inTurn && this.flooded.has(car.lane.key);
@@ -142,6 +155,7 @@ export class Traffic {
       if (car.halt?.lane === car.lane && !car.inTurn) d = Math.min(d, car.halt.s - car.s);
       const barrier = this.barriers.get(car.lane.key);
       if (barrier !== undefined && !car.inTurn && car.s <= barrier + 0.05) d = Math.min(d, Math.max(0, barrier - car.s));
+      if (car.held) d = 0;
       const safe = Math.sqrt(2 * BRAKE * Math.max(0, d));
       car.v = d < 0.02 ? 0 : Math.min(car.v + ACCEL * dt, SPEED * (car.pace ?? 1) * (this.crawls(car) ? 0.18 : 1), safe);
       car.s += Math.min(car.v * dt, Math.max(0, d));
@@ -180,10 +194,10 @@ export class Traffic {
     if (car.inTurn && next) {
       let d = Infinity;
       for (const c of mates) {
-        if (c !== car && c.inTurn && c.next === next && c.s > car.s) d = Math.min(d, c.s - car.s - need);
+        if (c !== car && c.inTurn && c.next === next && c.s > car.s) d = Math.min(d, c.s - car.s - need - (c.long ?? 0));
       }
       const last = this.tail(next);
-      if (last) d = Math.min(d, turn(lane, next).len - car.s + last.s - need);
+      if (last) d = Math.min(d, turn(lane, next).len - car.s + last.s - need - (last.long ?? 0));
       return d;
     }
 
@@ -195,12 +209,12 @@ export class Traffic {
         if (!inBox || c.s < inBox.s) inBox = c;
       } else if (c.s > car.s && (!lead || c.s < lead.s)) lead = c;
     }
-    if (lead) return lead.s - car.s - need;
+    if (lead) return lead.s - car.s - need - (lead.long ?? 0);
     if (!next) return Infinity;
 
     // First in line: the stop line decides.
     const toLine = lane.len - CAR / 2 - car.s;
-    const light = this.dark.has(lane.to)
+    const light = car.free ? 'green' : this.dark.has(lane.to)
       ? this.turns.get(lane.to) === car
         ? 'green'
         : 'red'
@@ -213,10 +227,10 @@ export class Traffic {
     const box = turn(lane, next).len;
     const last = this.tail(next);
     // Do not enter the junction without room on the far side.
-    if (last && last.s < need && last.v < 0.5 && !past) return Math.max(0, toLine);
+    if (last && last.s < need + (last.long ?? 0) && last.v < 0.5 && !past) return Math.max(0, toLine);
     let d = Infinity;
-    if (inBox) d = lane.len - car.s + inBox.s - need;
-    if (last) d = Math.min(d, lane.len - car.s + box + last.s - need);
+    if (inBox) d = lane.len - car.s + inBox.s - need - (inBox.long ?? 0);
+    if (last) d = Math.min(d, lane.len - car.s + box + last.s - need - (last.long ?? 0));
     return d;
   }
 
@@ -240,7 +254,9 @@ export class Traffic {
   /** Straight or right where possible, so opposing flows never cross. */
   private choose(lane: Lane): Lane | null {
     if (this.map.nodes.get(lane.to)!.gate) return null;
-    const all = this.map.lanesFrom.get(lane.to)!.filter((l) => l.to !== lane.from);
+    const any = this.map.lanesFrom.get(lane.to)!.filter((l) => l.to !== lane.from);
+    const open = any.filter((l) => !this.shut.has(l.key));
+    const all = open.length ? open : any;
     const free = all.filter((l) => !this.avoided.has(l.key));
     const out = free.length ? free : all;
     const sent = out.find((l) => this.flooded.has(l.key));
@@ -268,6 +284,7 @@ export class Traffic {
     const gate = this.map.gates[Math.floor(this.rnd() * this.map.gates.length)];
     if (this.reserved.includes(gate.id)) return;
     const lane = this.map.lanesFrom.get(gate.id)![0];
+    if (this.shut.has(lane.key)) return;
     const last = this.tail(lane);
     if (last && last.s < 2) return;
     this.cars.push(this.make(lane, 0));
@@ -276,7 +293,7 @@ export class Traffic {
   private scatter() {
     const all = [...this.map.lanes.values()];
     const lane = all[Math.floor(this.rnd() * all.length)];
-    if (this.reserved.includes(lane.from)) return;
+    if (this.reserved.includes(lane.from) || this.shut.has(lane.key)) return;
     const s = this.rnd() * (lane.len - 1);
     if (this.cars.some((c) => c.lane === lane && Math.abs(c.s - s) < 1.4)) return;
     this.cars.push(this.make(lane, s));
