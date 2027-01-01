@@ -8,8 +8,8 @@ const DT = 1 / 30;
 /** `at` is a place on the route: 2.5 is the middle of the third street. Below zero: seconds before the start. */
 export type Step = [at: number, tool: Exclude<Tool, 'light'>, id: string];
 
-/** Follows a plan made in advance, the same one whatever the traffic does. `lead` above zero uses the lights too. */
-export function follow(game: Game, plan: Step[], lead = 0): Run {
+/** Follows a plan made in advance, the same one whatever the traffic does. `lead` above zero uses the lights too. In an ambush `lure` comes first, by the place of the others on their own way. */
+export function follow(game: Game, plan: Step[], lead = 0, lure: Step[] = []): Run {
   const { world } = game;
   const lanes = game.map.routeLanes(game.route);
   const todo = [...plan].sort((a, b) => a[0] - b[0]);
@@ -19,6 +19,7 @@ export function follow(game: Game, plan: Step[], lead = 0): Run {
     if (i < 0) return;
     if (game.fire(todo[i][1], todo[i][2]) !== 'busy') todo.splice(i, 1);
   };
+  const before = [...lure];
   const early = Math.max(0, ...plan.map(([at]) => -at));
   for (let t = -early; t < 0; t += DT) {
     act(t - 0.001);
@@ -26,6 +27,11 @@ export function follow(game: Game, plan: Step[], lead = 0): Run {
   }
   let place = 0;
   return drive(game, lead, lead > 0, () => {
+    const { prey } = world;
+    const [first] = prey?.cars ?? [];
+    const there = first && world.run.state === 'luring' ? prey!.trail.length - 1 + (first.inTurn ? 1 : first.s / first.lane.len) : -1;
+    const i = before.findIndex(([at]) => at <= there);
+    if (i >= 0 && game.fire(before[i][1], before[i][2]) !== 'busy') before.splice(i, 1);
     const { car } = world;
     if (car) place = lanes.indexOf(car.lane) + (car.inTurn ? 1 : car.s / car.lane.len);
     if (world.run.state === 'driving') act(place);
@@ -45,7 +51,7 @@ export function drive(game: Game, lead: number, block = true, each?: () => void)
     world.step(DT);
     if (step % 8) continue;
     each?.();
-    if (!lead) continue;
+    if (!lead || world.run.state === 'luring') continue;
     const busy = greenAhead(world, lanes, lead, game.aim);
     if (!block) continue;
     // Shut the road in front of every patrol, unless the car needs that light itself.

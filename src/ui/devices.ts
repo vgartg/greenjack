@@ -49,10 +49,11 @@ export function drawGround(g: Ctx, world: World, site: Site, time: number, sail:
   }
 }
 
-const DECK = ROAD_HALF + 0.42;
+/** From the edge of the street to the railing. */
+const RAIL = 0.42;
 
 /** The part of a bridge that opens. */
-const gapOf = ({ x, y, half, axis }: Bridge): Box => (axis === 'EW' ? [x - half, y - DECK, x + half, y + DECK] : [x - DECK, y - half, x + DECK, y + half]);
+const gapOf = ({ x, y, half, wide, axis }: Bridge): Box => (axis === 'EW' ? [x - half, y - wide - RAIL, x + half, y + wide + RAIL] : [x - wide - RAIL, y - half, x + wide + RAIL, y + half]);
 
 /** Above the cars. */
 export function drawDevices(g: Ctx, world: World, time: number, unmarked = false) {
@@ -86,7 +87,7 @@ export function drawDevices(g: Ctx, world: World, time: number, unmarked = false
   if (gear.power) plate(g, gear.power.plot);
   for (const s of gear.signs) drawSign(g, s, gear.flood === s.lane.key, time);
   for (const b of gear.bridges) {
-    const side = b.axis === 'EW' ? [0, -ROAD_HALF - 1.05] : [ROAD_HALF + 1.35, 0];
+    const side = b.axis === 'EW' ? [0, -b.wide - 1.05] : [b.wide + 1.35, 0];
     tag(g, b.x + side[0], b.y + side[1], b.id, b.stage === 'up' ? b.left / LASTS.bridge : 0);
   }
   for (const truck of world.trucks) {
@@ -293,7 +294,8 @@ export function drawAim(g: Ctx, lane: Lane) {
 
 /** Two leaves that rise from the banks and get shorter as seen from above. */
 function drawBridge(g: Ctx, b: Bridge, time: number) {
-  const wide = DECK;
+  const road = b.wide;
+  const wide = road + RAIL;
   g.save();
   g.translate(b.x, b.y);
   if (b.axis === 'NS') g.rotate(Math.PI / 2);
@@ -311,7 +313,7 @@ function drawBridge(g: Ctx, b: Bridge, time: number) {
       face.addColorStop(0, '#4c5052');
       face.addColorStop(1, '#85898a');
       g.fillStyle = face;
-      g.fillRect(-b.half, -ROAD_HALF, long, ROAD_HALF * 2);
+      g.fillRect(-b.half, -road, long, road * 2);
       g.fillStyle = '#eceadd';
       g.fillRect(-b.half, -wide, long, 0.16);
       g.fillRect(-b.half, wide - 0.16, long, 0.16);
@@ -320,7 +322,7 @@ function drawBridge(g: Ctx, b: Bridge, time: number) {
     }
     // The hinge.
     g.fillStyle = '#2c3133';
-    g.fillRect(-b.half - 0.06, -ROAD_HALF, 0.12, ROAD_HALF * 2);
+    g.fillRect(-b.half - 0.06, -road, 0.12, road * 2);
     // Red lamps on posts tell drivers to wait.
     const on = b.stage !== 'down' || b.open > 0;
     for (const [i, y] of [-wide + 0.08, wide - 0.08].entries()) {
@@ -338,7 +340,7 @@ function drawBridge(g: Ctx, b: Bridge, time: number) {
     g.strokeStyle = '#2c3133';
     g.lineWidth = 0.08;
     g.beginPath();
-    for (let i = 0; i <= 8; i++) g.lineTo(i % 2 ? 0.12 : -0.12, -ROAD_HALF + (i / 8) * ROAD_HALF * 2);
+    for (let i = 0; i <= 8; i++) g.lineTo(i % 2 ? 0.12 : -0.12, -road + (i / 8) * road * 2);
     g.stroke();
   }
   g.restore();

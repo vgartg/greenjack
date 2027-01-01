@@ -52,7 +52,7 @@ export function plots(site: Site, mission: Mission): Plots {
   const signs = plates(site);
   const settle = (place: Place, lane: Lane, letter: string): Placed => {
     // Best a plot that hides no sign, but a building matters more than a sign.
-    const plot = findPlot(site, lane, [...taken, ...signs]) ?? findPlot(site, lane, taken);
+    const plot = findPlot(site, lane, [...taken, ...signs], place.kind === 'pier') ?? findPlot(site, lane, taken, place.kind === 'pier');
     if (!plot) throw new Error(`${mission.id}: no room for ${place.name.en} at ${lane.key}`);
     taken.push(plot.box);
     return { place, lane, letter, ...plot };
@@ -110,7 +110,7 @@ export const freeLabels = (site: Site, places: Placed[]) =>
       }),
   );
 
-function findPlot({ map, look }: Site, lane: Lane, taken: Box[]) {
+function findPlot({ map, look }: Site, lane: Lane, taken: Box[], pier = false) {
   const a = map.nodes.get(lane.from)!;
   const b = map.nodes.get(lane.to)!;
   const wet = look.areas.filter((z) => z.kind === 'water' || z.kind === 'mountain');
@@ -132,9 +132,11 @@ function findPlot({ map, look }: Site, lane: Lane, taken: Box[]) {
       const box: Box = [x - w / 2, y - h / 2, x + w / 2, y + h / 2];
       if (box[0] < 0 || box[1] < 0 || box[2] > WIDTH || box[3] > HEIGHT) continue;
       if (taken.some((t) => overlap(t, box))) continue;
-      // All of it on dry land. Ships sail close to the bank.
+      // All of it on dry land, but for a pier. Ships sail close to the bank.
       const parts = [0, 0.25, 0.5, 0.75, 1];
-      if (parts.some((u) => parts.some((v) => wet.some((z) => inside(z.shape, box[0] + w * u, box[1] + h * v))))) continue;
+      if (parts.some((u) => parts.some((v) => wet.some((z) => inside(z.shape, box[0] + w * u, box[1] + h * v)))) !== pier) continue;
+      // The water is behind it and not beside it.
+      if (pier && !wet.some((z) => inside(z.shape, x + nx * DEEP * 0.45, y + ny * DEEP * 0.45))) continue;
       return { s: at - edge(a, lane.axis), box, x, y, fx: -nx, fy: -ny };
     }
   }

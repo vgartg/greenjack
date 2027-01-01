@@ -22,6 +22,8 @@ export const polyn: City = {
   map: new CityMap({
     cols: [5, 12, 22, 30, 39, 46],
     rows: [4, 11, 17, 24, 29],
+    mishaps: true,
+    avenues: { W1: 2, W2: 2, N0: 2, N1: 2, N2: 3, N3: 3, N4: 2, N5: 2 },
     // The bazaar, the pond and the container yard.
     missing: ['M-09:M-10', 'M-14:M-15', 'M-20:M-26'],
   }),

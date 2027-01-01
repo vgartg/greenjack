@@ -2,6 +2,15 @@
 
 Every release has a tag and a section here. The number stands under the name of the game and leads to its release.
 
+## 2.13.0
+
+- Three ambushes: a cash van in Zlatov, a motorcade in Zaton that ends at a pier with a motorboat, and a prison bus in Kremen. Somebody else drives through the town first, and the player spoils their way until they come past the crew.
+- From the third town on, main streets have two to four lanes each way. Small ones keep one.
+- Taxis, buses with stops in bays, ambulances. Cars break down and sometimes collide in every town with wide streets.
+- In about half of the attempts without a chase a police car drives round the town. A light that changes near it is noticed sooner.
+- The passengers of the three new missions have no voices yet, their lines are typed out.
+- What happened to the car is told by the people in it, with a portrait in place of a coloured sign.
+
 ## 2.12.0
 
 - Gromada has avenues with two lanes each way. Cars break down on them and stand with hazard lights on, others squeeze past, and now and then two of them collide.

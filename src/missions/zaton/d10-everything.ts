@@ -124,8 +124,8 @@ export const everything: Mission = {
   from: { kind: 'bank', name: { en: 'Port vault', ru: 'Хранилище' } },
   via: [{ after: 'M-05', place: { kind: 'hotel', name: { en: 'The crew', ru: 'Команда' } } }],
   to: { kind: 'warehouse', name: { en: 'Boathouse', ru: 'Эллинг' } },
-  seed: 2,
-  chase: { patrols: [{ gate: 'W0', after: 2 }, { gate: 'E0', after: 5 }] },
+  seed: 26,
+  chase: { patrols: [{ gate: 'W0', after: 2 }, { gate: 'E0', after: 6 }] },
   gear: {
     radio: true,
     trucks: 2,

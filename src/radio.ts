@@ -7,7 +7,7 @@ import { Traffic, type Car } from './city/traffic';
 import type { Text } from './ui/i18n';
 
 /** Who is talking: the patrols, the control room, people in the street, and Rook in the orange car. */
-export type Channel = 'police' | 'control' | 'town' | 'driver';
+export type Channel = 'police' | 'control' | 'town' | 'driver' | 'crew';
 export interface Line {
   channel: Channel;
   text: Text;
@@ -112,6 +112,12 @@ const SAYS = {
   townGreen: [b('Green again! That is the third one for that orange car.', 'Опять зелёный! Той оранжевой уже третий подряд.'), b('Has anybody else been waiting at red at {id} since breakfast?', 'Кто ещё стоит на красном у {id} с самого завтрака?'), b('The lights at {id} are having a good day.', 'У светофора на {id} сегодня хорошее настроение.')],
 
   driverGo: [b('Moving.', 'Поехали.'), b('Out of the gate. Passenger is strapped in, so am I.', 'Выехал. Пассажир пристёгнут, я тоже.'), b('Clock is running. Which light is first? I see it.', 'Время пошло. Какой там первый? Вижу.')],
+  driverLoaded: [b('Everybody is in. Doors shut. Now it is my turn.', 'Все сели, двери закрыты. Теперь моя очередь.'), b('Loaded. They are still asking each other what happened.', 'Погрузились. Они там ещё спрашивают друг друга, что это было.')],
+  crewReady: [b('I see them at {gate}. We are standing where we agreed.', 'Вижу их у {gate}. Мы стоим, где договорились.'), b('They are in town, {gate}. Bring them round to us.', 'Въехали, {gate}. Веди их к нам.')],
+  crewTurn: [b('They have changed their mind about the road. Good.', 'Передумали насчёт дороги. Хорошо.'), b('New way for them. Is it ours?', 'У них новая дорога. Наша?')],
+  crewTaken: [b('Standing. Engine off, good evening, nobody runs. Five seconds.', 'Стоят. Мотор глушим, добрый вечер, никто не бежит. Пять секунд.'), b('We have them. Very polite people. One moment.', 'Остановили. Очень вежливые люди. Минутку.')],
+  crewMissed: [b('They have gone past. I waved.', 'Проехали мимо. Я помахал.'), b('Nobody came. We have eaten the sandwiches.', 'Никто не приехал. Бутерброды мы съели.')],
+  policeBeat: [b('Patrol 12, just driving round. The light at {id} changed rather early, or is it me?', '12-й, просто катаюсь. Светофор на {id} рановато переключился, или мне кажется?'), b('Patrol 21. {id}. Odd.', '21-й. {id}. Странно.')],
   driverStop: [b('I am standing. Rule three. Back to the start, we do it again.', 'Стою. Правило три. Возвращаюсь, едем заново.'), b('Red. Somebody has looked into the car. Once more from the start.', 'Красный. В машину заглянули. Ещё раз с начала.')],
   driverStopPlain: [b('Standing at red. I am looking straight ahead.', 'Стою на красном. Смотрю прямо.')],
   driverCaught: [b('They have me. They have nothing on me. Again?', 'Взяли. Предъявить нечего. Ещё раз?'), b('Stopped. I was polite, they were polite. We try another way.', 'Остановили. Я был вежлив, они тоже. Попробуем иначе.')],
@@ -162,6 +168,7 @@ export class Radio {
   private seen = new WeakSet<Car>();
   private bumped = -9;
   private broke = -99;
+  private noticed = -99;
 
   constructor(
     private game: Game,
@@ -231,6 +238,8 @@ export class Radio {
       this.watchRun();
       this.watchPatrols(dt);
       this.watchGear();
+      if (mission.ambush) this.watchPrey();
+      this.watchBeat();
       if (!mission.free) this.watchHeat();
     }
     const next = this.clock - this.spoke >= GAP ? this.queue.shift() : undefined;
@@ -264,8 +273,10 @@ export class Radio {
       this.number.clear();
       this.was.count = 0;
       this.was.switched = 0;
-    } else if (run.state === 'driving') {
-      this.say('driverGo');
+    } else if (run.state === 'luring') this.say('crewReady', { gate: mission.ambush!.from });
+    else if (run.state === 'missed') this.say('crewMissed');
+    else if (run.state === 'driving') {
+      this.say(mission.ambush ? 'driverLoaded' : 'driverGo');
       if (chase) this.say('policeCall', { at: this.game.route[1] });
     } else if (run.state === 'arrived') {
       this.queue = [];
@@ -282,6 +293,23 @@ export class Radio {
     } else if (run.state === 'crashed') this.say('driverCrashed');
     else if (run.state === 'late') this.say('driverLate');
     else if (run.state === 'noticed') this.say('controlNoticed');
+  }
+
+  private watchPrey() {
+    const { prey, preyWay } = this.game.world;
+    if (this.turned('prey', prey?.stage) && prey?.stage === 'taken') this.say('crewTaken');
+    if (prey?.stage !== 'coming' || !prey.cars.length) return void (this.was.ours = undefined);
+    // Only a new street counts, the old way gets shorter all the time.
+    if (this.turned('ours', preyWay.includes(prey.lane))) this.say('crewTurn');
+  }
+
+  /** The police car that only drives round has seen a light change. */
+  private watchBeat() {
+    const { world } = this.game;
+    const [note] = world.notes;
+    if (!note || !this.turned('light', note.at) || note.what !== 'light' || !world.beatSees(note.id) || this.clock - this.noticed < 20) return;
+    this.noticed = this.clock;
+    this.say('policeBeat', { id: note.id });
   }
 
   private watchPatrols(dt: number) {

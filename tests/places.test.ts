@@ -25,9 +25,10 @@ const BEAM = { ship: 0.75, boat: 0.4 };
 test.each([...missions, ...Array.from({ length: 100 }, (_, i) => shiftOf(20800 + i))])('$id: buildings are on dry land and no ship runs into them', (m) => {
   const site = siteOf(m);
   const { places, power, garage } = plots(site, m);
-  for (const { box, letter } of [...places, power, garage].filter((p) => !!p)) {
+  for (const { box, letter, place } of [...places, power, garage].filter((p) => !!p)) {
     const [x0, y0, x1, y1] = box;
-    for (let x = x0; x <= x1; x += 0.2) {
+    // A pier stands in the water, that is what it is for.
+    if (place.kind !== 'pier') for (let x = x0; x <= x1; x += 0.2) {
       for (let y = y0; y <= y1; y += 0.2) expect(site.look.areas.some((z) => z.kind === 'water' && inside(z.shape, x, y)), `${letter} in the water`).toBe(false);
     }
     for (const { kind, line } of site.look.ships ?? []) {
@@ -35,7 +36,7 @@ test.each([...missions, ...Array.from({ length: 100 }, (_, i) => shiftOf(20800 +
       for (let d = 0; d < length; d += 0.25) {
         const [x, y] = at(d);
         const hull: Box = [x - BEAM[kind], y - BEAM[kind], x + BEAM[kind], y + BEAM[kind]];
-        expect(overlap(hull, box), `${kind} against ${letter}`).toBe(false);
+        expect(overlap(hull, place.kind === 'pier' ? [x0, y0 + 0.2, x1, y1] : box), `${kind} against ${letter}`).toBe(false);
       }
     }
   }

@@ -16,8 +16,8 @@ function win(name: string, mission = solved.find((s) => s.name === name)!.missio
   solutions[name](game);
   const plan = plans[name];
   for (let i = 0; i < 12; i++) {
-    for (let k = 0; k < (i ? 210 : 900); k++) game.world.step(1 / 30);
-    const run = plan ? follow(game, plan.plan, plan.lead) : drive(game, 7);
+    for (let k = 0; k < (i ? 210 + i * 40 : 900); k++) game.world.step(1 / 30);
+    const run = plan ? follow(game, plan.plan, plan.lead, plan.lure) : drive(game, 7);
     if (run.state === 'arrived') return { game, run };
   }
   throw new Error(`${name}: never arrived`);

@@ -2,8 +2,8 @@ import type { Site } from '../cities/types';
 import { halfOf, HEIGHT, ROAD_HALF, ROW, turn, WIDTH, type Lane, type Node } from '../city/map';
 import { HOLD } from '../city/signal';
 import { driveway, freeLabels, PLATE, plateAt, type Placed } from '../city/places';
-import { CAR, TRAILER, Traffic, type Car } from '../city/traffic';
-import { BOARDING, COUNTDOWN, LEAVING } from '../city/world';
+import { BUS, CAR, TRAILER, Traffic, type Car } from '../city/traffic';
+import { BOARDING, COUNTDOWN, LEAVING, SEES } from '../city/world';
 import type { Game } from '../game';
 import { h } from './dom';
 import { paintAerial, type Ctx } from './aerial';
@@ -13,6 +13,7 @@ import { getLang, t } from './i18n';
 import { drawMemory, type Memory } from './memory';
 import { LABEL_HEIGHT, placeLabels } from './labels';
 import { drawTram } from './oldtown';
+import { ESCORT, type Ambush } from '../city/prey';
 import { Fleet } from './ships';
 
 const C = {
@@ -23,12 +24,14 @@ const C = {
   yellow: '#ffc531',
   green: '#3df08b',
   own: '#6fd8ff',
+  prey: '#f6efd9',
   dark: '#4a5254',
 } as const;
 
 /** Seconds between the door and the street. */
 const DRIVE = 1.4;
 const PAINTS = ['', '#edefe6', '#a9bbc0', '#d8c069', '#6f93ad', '#a9584c'];
+const BUSES = ['#2c8f6b', '#3b78b8', '#c2452f'];
 const FONT = "'Sofia Sans Extra Condensed Variable', 'Arial Narrow', sans-serif";
 
 export class Board {
@@ -252,6 +255,7 @@ export class Board {
     g.setTransform(this.unit, 0, 0, this.unit, 0, 0);
     this.fleet.draw(g, this.calm ? 0 : time);
     this.drawRoute(g, this.calm ? 0 : time);
+    if (world.ambush) this.drawPrey(g, world.ambush, this.calm ? 0 : time);
     // After the route, which does not lead over open water.
     drawGround(g, world, this.site, this.calm ? 0 : time, (gap) => this.fleet?.draw(g, this.calm ? 0 : time, gap));
     if (this.hover && (this.hover.tool === 'way' || this.hover.tool === 'memory' ? !world.running : this.game.obeys(this.hover.tool, this.hover.id))) this.drawHover(g, this.hover);
@@ -260,17 +264,19 @@ export class Board {
     for (const id of [this.mark, this.hint]) if (id) this.drawMark(g, id, this.calm ? 0.5 : (time * 1.1) % 1);
     this.drawSignals(g);
     for (const car of world.traffic.cars) {
-      if (car === world.car || (car.kind && car.kind !== 'taxi')) continue;
+      if (car === world.car || (car.kind && car.kind !== 'taxi' && car.kind !== 'prey')) continue;
       const [x, y, a] = Traffic.pose(car, ago);
       // Thrown off its line by the blow.
       const bent = world.wreck?.cars.indexOf(car) ?? -1;
       const off = car.smashed ? (car.paint % 2 ? 0.28 : -0.24) : bent < 0 ? 0 : bent ? 0.35 : -0.3;
       if (car.body) drawBody(g, car, night, off, ago);
       else drawCar(g, [x, y, a + off], car.kind ? C.route : PAINTS[car.paint], night, !!car.kind);
-      if (car.kind) drawRoofSign(g, x, y);
+      if (car.kind === 'taxi') drawRoofSign(g, x, y);
       if (car.stuck) drawTrouble(g, car, this.calm ? 0 : time);
     }
     const pose = this.heroPose(dt);
+    const last = this.game.places[this.game.places.length - 1];
+    if (last.place.kind === 'pier') drawLaunch(g, last, world.run.state === 'arrived' ? Math.max(0, this.homing - DRIVE - 0.6) : 0);
     if (pose) {
       const pulse = this.calm ? 0.5 : (time * 1.4) % 1;
       g.strokeStyle = `rgba(255, 122, 26, ${0.9 - pulse * 0.8})`;
@@ -285,6 +291,16 @@ export class Board {
         g.arc(pose[0], pose[1], 1, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - world.boarding / BOARDING));
         g.stroke();
       }
+    }
+    if (world.beat && !this.game.mission.free) {
+      // As far as they look up at a light.
+      const [x, y] = Traffic.pose(world.beat, ago);
+      g.strokeStyle = 'rgba(120, 165, 255, .55)';
+      g.lineWidth = 0.1;
+      g.setLineDash([0.5, 0.6]);
+      circle(g, x, y, SEES);
+      g.stroke();
+      g.setLineDash([]);
     }
     drawDevices(g, world, this.calm ? 0 : time, !!this.mission?.gear?.unmarked);
     for (const p of world.patrols) drawPatrol(g, Traffic.pose(p, ago), this.calm ? 0 : time);
@@ -308,7 +324,11 @@ export class Board {
       return leaving ? driveway(plot, 1 - leaving / LEAVING, false) : driveway(plot, Math.min(1, inside / DRIVE), true);
     }
     if (car) return Traffic.pose(car, this.ago);
-    if (run.state === 'countdown') {
+    if (run.state === 'luring') {
+      this.homing = 0;
+      return driveway(places[0], world.prey?.stage === 'taken' ? Math.max(0, 1 - world.prey.wait / DRIVE) : 0, false);
+    }
+    if (run.state === 'countdown' && !world.ambush) {
       this.homing = 0;
       return driveway(places[0], Math.max(0, 1 - Math.min(run.t, COUNTDOWN) / DRIVE), false);
     }
@@ -317,6 +337,61 @@ export class Board {
       return driveway(places[places.length - 1], Math.min(1, this.homing / DRIVE), true);
     }
     return driveway(places[0], 0, false);
+  }
+
+  /** The way of those the crew waits for, where they want to go, and the street where they have to come past. */
+  private drawPrey(g: Ctx, { kind, at, to, goal }: Ambush, time: number) {
+    const { world, map } = this.game;
+    const way = world.preyWay;
+    if (way.length) {
+      const first = world.prey?.cars[0];
+      g.beginPath();
+      if (first) {
+        const [x, y] = Traffic.pose(first, this.ago);
+        g.moveTo(x, y);
+        if (first.inTurn) g.lineTo(way[0].x0, way[0].y0);
+      } else g.moveTo(way[0].x0, way[0].y0);
+      way.forEach((lane, i) => {
+        g.lineTo(lane.x1, lane.y1);
+        const next = way[i + 1];
+        if (!next) return;
+        const t = turn(lane, next);
+        for (let k = 1; k <= 6; k++) {
+          const [x, y] = t.at((t.len * k) / 6);
+          g.lineTo(x, y);
+        }
+      });
+      g.lineCap = 'butt';
+      g.lineJoin = 'round';
+      g.strokeStyle = 'rgba(16, 20, 20, .55)';
+      g.lineWidth = 0.42;
+      g.stroke();
+      g.strokeStyle = C.prey;
+      g.lineWidth = 0.24;
+      g.setLineDash([0.28, 0.42]);
+      g.lineDashOffset = -time * 1.4;
+      g.stroke();
+      g.setLineDash([]);
+    }
+    if (world.run.state === 'driving') return;
+    const main = world.prey?.cars[ESCORT[kind].main];
+    if (main) {
+      const [x, y] = Traffic.pose(main, this.ago);
+      g.strokeStyle = 'rgba(16, 20, 20, .6)';
+      g.lineWidth = 0.34;
+      circle(g, x, y, 0.98);
+      g.stroke();
+      g.strokeStyle = C.prey;
+      g.lineWidth = 0.17;
+      g.stroke();
+    }
+    const gate = map.nodes.get(to)!;
+    // Not under the name of the place where the car goes.
+    const taken = this.game.places.some(({ box }) => Math.abs((box[0] + box[2]) / 2 - gate.x) < 6 && box[3] < gate.y && box[3] > gate.y - 5);
+    drawName(g, t(goal), gate.x, taken ? gate.y + 3.4 : gate.y);
+    const [a, b] = at.split(':');
+    const lane = map.lanes.get(`${a}>${b}`)!;
+    drawAim(g, lane);
   }
 
   private drawMark(g: Ctx, mark: string, pulse: number) {
@@ -449,7 +524,7 @@ export class Board {
       if (this.lit.get(j.id) === state) continue;
       this.lit.set(j.id, state);
       // Whole pixels, or a seam would show.
-      const around = j.ew || j.ns ? AROUND + ROW : AROUND;
+      const around = AROUND + Math.max(j.ew ?? ROAD_HALF, j.ns ?? ROAD_HALF) - ROAD_HALF;
       const side = Math.ceil(around * 2 * this.unit);
       const [x, y] = [j.x, j.y].map((v) => Math.round((v - around) * this.unit));
       g.setTransform(1, 0, 0, 1, 0, 0);
@@ -510,6 +585,64 @@ function circle(g: Ctx, x: number, y: number, r: number) {
   g.arc(x, y, r, 0, Math.PI * 2);
 }
 
+/** A dark plate at the edge of the board: somebody else's way ends here. */
+function drawName(g: Ctx, text: string, x: number, y: number) {
+  const name = text.toUpperCase();
+  g.font = `700 0.95px ${FONT}`;
+  const w = g.measureText(name).width + 0.7;
+  const left = Math.min(WIDTH - w - 0.15, Math.max(0.15, x - w / 2));
+  const top = Math.min(HEIGHT - 1.25, Math.max(0.15, y - 2.3));
+  g.fillStyle = '#1b2224';
+  g.fillRect(left, top, w, 1.1);
+  g.fillStyle = C.prey;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(name, left + w / 2, top + 0.59);
+}
+
+/** The motorboat at the pier, and how it goes off down the river. */
+function drawLaunch(g: Ctx, { x, y, fx, fy }: Placed, t: number) {
+  const far = 1.5 * t * t;
+  const out = Math.min(1, t / 1.6);
+  // Away from the land first, then along it to the nearer edge.
+  const way = x < WIDTH / 2 ? -1 : 1;
+  const px = x - fx * (0.9 + out * 1.1) + (fx ? 0 : way * (0.62 + far));
+  const py = y - fy * (0.9 + out * 1.1) + (fx ? way * (0.62 + far) : 0);
+  if (px < -3 || px > WIDTH + 3 || py < -3 || py > HEIGHT + 3) return;
+  g.save();
+  g.translate(px, py);
+  g.rotate((fx ? Math.PI / 2 : 0) + (way < 0 ? Math.PI : 0));
+  if (t > 0) {
+    g.fillStyle = 'rgba(255, 255, 255, .5)';
+    g.beginPath();
+    g.moveTo(-0.5, -0.16);
+    g.lineTo(-0.5 - Math.min(2.4, 0.5 + t), -0.55);
+    g.lineTo(-0.8, 0);
+    g.lineTo(-0.5 - Math.min(2.4, 0.5 + t), 0.55);
+    g.lineTo(-0.5, 0.16);
+    g.fill();
+  }
+  g.fillStyle = '#f4efe2';
+  g.beginPath();
+  g.moveTo(-0.6, -0.27);
+  g.lineTo(0.2, -0.27);
+  g.quadraticCurveTo(0.65, -0.2, 0.85, 0);
+  g.quadraticCurveTo(0.65, 0.2, 0.2, 0.27);
+  g.lineTo(-0.6, 0.27);
+  g.fill();
+  g.fillStyle = '#8a4f33';
+  g.fillRect(-0.48, -0.17, 0.62, 0.34);
+  g.fillStyle = '#2b3a40';
+  g.fillRect(0.14, -0.2, 0.12, 0.4);
+  g.fillRect(-0.72, -0.08, 0.14, 0.16);
+  if (t > 0) {
+    g.fillStyle = C.route;
+    circle(g, -0.1, 0, 0.1);
+    g.fill();
+  }
+  g.restore();
+}
+
 /** A plate with a letter and a name at the back of the yard. */
 function pin(g: Ctx, { letter, place, box, fy }: Placed, done: boolean) {
   const name = t(place.name).toUpperCase();
@@ -517,7 +650,7 @@ function pin(g: Ctx, { letter, place, box, fy }: Placed, done: boolean) {
   const w = g.measureText(name).width + 1.75;
   const x = Math.min(WIDTH - w - 0.15, Math.max(0.15, (box[0] + box[2]) / 2 - w / 2));
   // Away from the street, or below the building if the board ends there.
-  const above = fy >= 0 ? box[1] - 1.05 : box[3] - 0.05;
+  const above = fy >= 0 ? box[1] - (place.kind === 'pier' ? 2 : 1.05) : box[3] - 0.05;
   const y = Math.min(HEIGHT - 1.25, Math.max(0.15, above));
   g.fillStyle = 'rgba(20, 24, 22, .45)';
   g.fillRect(x + 0.09, y + 0.11, w, 1.1);
@@ -599,7 +732,7 @@ function drawPatrol(g: Ctx, pose: [number, number, number], time: number) {
   g.fill();
 }
 
-/** Vans, motorcycles and lorries of the town. `off` turns what has been hit. */
+/** Everything of the town that is not just a car. `off` turns what has been hit. */
 function drawBody(g: Ctx, car: Car, night: boolean, off = 0, ago = 0) {
   const pose = Traffic.pose(car, ago);
   const [x, y, a] = [pose[0], pose[1], pose[2] + off];
@@ -645,6 +778,33 @@ function drawBody(g: Ctx, car: Car, night: boolean, off = 0, ago = 0) {
     }
     g.restore();
   }
+  if (car.body === 'bus') {
+    const back = car.v * ago;
+    const [nose, tail] = [Traffic.behind(car, back - 0.4), Traffic.behind(car, BUS + 0.4 + back)];
+    const lean = car.lat < 0 || car.lat !== car.row;
+    const middle = lean ? [x - Math.cos(a) * (BUS / 2), y - Math.sin(a) * (BUS / 2), a] : [(nose[0] + tail[0]) / 2, (nose[1] + tail[1]) / 2, Math.atan2(nose[1] - tail[1], nose[0] - tail[0])];
+    const long = CAR + BUS;
+    g.save();
+    g.translate(middle[0], middle[1]);
+    g.rotate(middle[2]);
+    beam(long / 2, 0.18);
+    shade(long, 0.54, 0);
+    box(long, 0.54, 0, BUSES[car.paint % BUSES.length], 0.1);
+    g.fillStyle = 'rgba(255, 255, 255, .82)';
+    g.fillRect(-long / 2 + 0.12, -0.17, long - 0.36, 0.34);
+    // Hatches in the roof, the windscreen, and the number over it.
+    g.fillStyle = 'rgba(30, 40, 42, .3)';
+    for (const at of [-0.5, -0.05, 0.38]) g.fillRect(at - 0.1, -0.09, 0.2, 0.18);
+    g.fillStyle = 'rgba(20, 28, 28, .8)';
+    g.fillRect(long / 2 - 0.16, -0.23, 0.11, 0.46);
+    if (car.rest !== null && car.halt && car.v < 0.1) {
+      // The doors are open.
+      g.fillStyle = '#ffe9a8';
+      for (const at of [-0.42, 0.45]) g.fillRect(at - 0.11, 0.24, 0.22, 0.05);
+    }
+    g.restore();
+    return;
+  }
   g.save();
   g.translate(x, y);
   g.rotate(a);
@@ -658,6 +818,100 @@ function drawBody(g: Ctx, car: Car, night: boolean, off = 0, ago = 0) {
     g.fillStyle = paint === '#edefe6' ? '#c8281c' : paint;
     circle(g, -0.02, 0, 0.115);
     g.fill();
+  } else if (car.body === 'taxi') {
+    beam(0.42, 0.14);
+    shade(CAR, 0.44, 0);
+    box(CAR, 0.44, 0, '#f2c21c', 0.13);
+    g.fillStyle = 'rgba(20, 28, 28, .78)';
+    g.fillRect(0.07, -0.15, 0.15, 0.3);
+    g.fillRect(-0.31, -0.15, 0.09, 0.3);
+    // Checkers along both sides and a lamp on the roof.
+    for (let i = 0; i < 6; i++) {
+      g.fillStyle = i % 2 ? '#fff' : '#161b19';
+      g.fillRect(-0.3 + i * 0.1, -0.22, 0.1, 0.06);
+      g.fillRect(-0.3 + i * 0.1, 0.16, 0.1, 0.06);
+    }
+    g.fillStyle = '#fff';
+    g.fillRect(-0.12, -0.1, 0.1, 0.2);
+  } else if (car.body === 'ambulance') {
+    beam(0.5, 0.16);
+    shade(1, 0.5, 0);
+    box(1, 0.5, 0, '#f4f5ef', 0.07);
+    g.fillStyle = '#d3301c';
+    g.fillRect(-0.46, -0.25, 0.92, 0.05);
+    g.fillRect(-0.46, 0.2, 0.92, 0.05);
+    g.fillRect(-0.33, -0.05, 0.34, 0.1);
+    g.fillRect(-0.21, -0.17, 0.1, 0.34);
+    g.fillStyle = 'rgba(20, 28, 28, .78)';
+    g.fillRect(0.28, -0.2, 0.13, 0.4);
+    g.fillStyle = '#3f7dff';
+    g.fillRect(0.13, -0.2, 0.08, 0.4);
+  } else if (car.body === 'police') {
+    beam(0.42, 0.14);
+    shade(CAR, 0.46, 0);
+    box(CAR, 0.46, 0, '#f4f5ef', 0.12);
+    g.fillStyle = '#2f5fd0';
+    g.fillRect(-0.4, -0.23, 0.8, 0.08);
+    g.fillRect(-0.4, 0.15, 0.8, 0.08);
+    g.fillStyle = 'rgba(20, 28, 28, .78)';
+    g.fillRect(0.08, -0.15, 0.15, 0.3);
+    g.fillRect(-0.32, -0.15, 0.09, 0.3);
+    g.fillStyle = '#2f5fd0';
+    g.fillRect(-0.1, -0.16, 0.1, 0.16);
+    g.fillStyle = '#d3301c';
+    g.fillRect(-0.1, 0, 0.1, 0.16);
+  } else if (car.body === 'cash') {
+    beam(0.52, 0.16);
+    shade(1.06, 0.56, 0);
+    box(1.06, 0.56, 0, '#3f5a4c', 0.06);
+    // Steel plates, a yellow stripe, and small windows.
+    g.strokeStyle = 'rgba(255, 255, 255, .28)';
+    g.lineWidth = 0.03;
+    g.strokeRect(-0.46, -0.2, 0.66, 0.4);
+    g.fillStyle = '#e9c33f';
+    g.fillRect(-0.53, -0.28, 1.06, 0.06);
+    g.fillRect(-0.53, 0.22, 1.06, 0.06);
+    circle(g, -0.13, 0, 0.12);
+    g.fill();
+    g.fillStyle = 'rgba(16, 22, 22, .85)';
+    g.fillRect(0.32, -0.17, 0.09, 0.34);
+  } else if (car.body === 'prison') {
+    beam(0.58, 0.16);
+    shade(1.2, 0.56, 0);
+    box(1.2, 0.56, 0, '#8b969b', 0.06);
+    g.fillStyle = '#33414a';
+    g.fillRect(-0.6, -0.28, 1.2, 0.07);
+    g.fillRect(-0.6, 0.21, 1.2, 0.07);
+    // A hatch in the roof and bars over it.
+    g.fillRect(-0.34, -0.13, 0.36, 0.26);
+    g.fillStyle = '#c3cbce';
+    for (let i = 0; i < 4; i++) g.fillRect(-0.3 + i * 0.09, -0.13, 0.03, 0.26);
+    g.fillStyle = 'rgba(16, 22, 22, .85)';
+    g.fillRect(0.38, -0.21, 0.11, 0.42);
+    g.fillStyle = '#3f7dff';
+    g.fillRect(0.2, -0.17, 0.08, 0.34);
+  } else if (car.body === 'limousine') {
+    beam(0.55, 0.13);
+    shade(1.12, 0.44, 0);
+    box(1.12, 0.44, 0, '#14181b', 0.14);
+    g.fillStyle = 'rgba(160, 190, 205, .55)';
+    g.fillRect(0.16, -0.14, 0.13, 0.28);
+    g.fillRect(-0.42, -0.14, 0.09, 0.28);
+    g.fillStyle = 'rgba(255, 255, 255, .16)';
+    g.fillRect(-0.28, -0.12, 0.4, 0.05);
+    // Two little flags on the wings.
+    g.fillStyle = '#d3301c';
+    g.fillRect(0.4, -0.27, 0.12, 0.07);
+    g.fillRect(0.4, 0.2, 0.12, 0.07);
+  } else if (car.body === 'escort') {
+    beam(0.43, 0.14);
+    shade(CAR, 0.48, 0);
+    box(CAR, 0.48, 0, '#23292d', 0.1);
+    g.fillStyle = 'rgba(160, 190, 205, .5)';
+    g.fillRect(0.06, -0.16, 0.14, 0.32);
+    g.fillRect(-0.33, -0.16, 0.08, 0.32);
+    g.fillStyle = '#3f7dff';
+    g.fillRect(-0.08, -0.16, 0.07, 0.32);
   } else if (car.body === 'van') {
     beam(0.46, 0.16);
     shade(0.94, 0.5, 0);

@@ -1,6 +1,6 @@
 import type { Site } from '../cities/types';
 import type { Text } from '../ui/i18n';
-import type { Lane } from './map';
+import { halfOf, type Lane } from './map';
 import type { Placed } from './places';
 import type { Car } from './traffic';
 import { inside } from './shapes';
@@ -30,6 +30,8 @@ export interface Gear {
   cameras?: { id: string; at?: string; on?: string; sealed?: boolean }[];
   /** The guard against green on all sides can be switched off at any junction. */
   crash?: boolean;
+  /** The lights obey as well, next to the devices. */
+  lights?: boolean;
   /** An orange taxi may be sent to any junction. From behind nobody can tell it from the car. */
   taxi?: boolean;
   /** The car may take another way: the player shuts streets on the map and it goes round them. */
@@ -87,6 +89,8 @@ export interface Bridge {
   x: number;
   y: number;
   half: number;
+  /** Half the width of its street. */
+  wide: number;
   axis: Lane['axis'];
   stage: 'down' | 'bell' | 'up';
   left: number;
@@ -124,7 +128,7 @@ export interface Garage {
 /** What the player can use in a mission. Without gear it is the lights alone. */
 export function toolsOf({ gear, ways }: { gear?: Gear; ways?: { tools: Tool[] }[] }): Tool[] {
   if (!gear) return ['light'];
-  const out: Tool[] = gear.detour || ways?.some((w) => w.tools.includes('light')) ? ['light'] : [];
+  const out: Tool[] = gear.detour || gear.lights || ways?.some((w) => w.tools.includes('light')) ? ['light'] : [];
   if (gear.signs) out.push('sign');
   if (gear.radio) out.push('radio');
   if (gear.bridges) out.push('bridge');
@@ -168,6 +172,7 @@ export function placeBridge(site: Site, { id, street }: { id: string; street: st
     x: (lane.x0 + back.x1) / 2 + lane.dx * middle,
     y: (lane.y0 + back.y1) / 2 + lane.dy * middle,
     half: Math.min(1.7, Math.max(1, (over[over.length - 1] - over[0]) / 2)),
+    wide: halfOf(site.map.nodes.get(a)!, site.map.nodes.get(b)!),
     axis: lane.axis,
     stage: 'down',
     left: 0,

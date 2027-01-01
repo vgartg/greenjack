@@ -62,8 +62,8 @@ export const list: Mission = {
   route: ['W4', 'M-25', 'M-26', 'M-20', 'M-21', 'M-22', 'M-16', 'M-10', 'M-04', 'N3'],
   from: { kind: 'depot', name: { en: 'Bakery', ru: 'Пекарня' } },
   to: { kind: 'office', name: { en: 'Notary', ru: 'Нотариус' } },
-  seed: 1,
-  chase: { patrols: [{ gate: 'S0', after: 3 }, { gate: 'W3', after: 8 }] },
+  seed: 100,
+  chase: { patrols: [{ gate: 'S0', after: 1 }, { gate: 'W3', after: 7 }] },
   gear: { posts: true, cameras: [{ id: 'C1', at: 'M-20' }, { id: 'C2', at: 'M-10' }] },
   lesson: {
     en: 'You have met both bugs before. A rule "once each" holds only if looking and writing are one step. And a filter that compares letters loses to everything that can be spelled in two ways: addresses, paths, names of hosts.',

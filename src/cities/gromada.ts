@@ -9,25 +9,25 @@ import { guard } from '../missions/gromada/g6-guard';
 import { page } from '../missions/gromada/g7-page';
 import type { City } from './types';
 
-const RIVER: Point[] = [[42, -3], [41.6, 4], [42, 10], [41.4, 17], [41.8, 23], [41.3, 29], [41.6, 36]];
+const RIVER: Point[] = [[41, -3], [40.6, 4], [41, 10], [40.5, 17], [40.8, 23], [40.4, 29], [40.6, 36]];
 
 export const gromada: City = {
   id: 'gromada',
   name: { en: 'Gromada', ru: 'Громада' },
   about: {
-    en: 'A city that never goes to bed: towers, lorries, motorcycles. Four roundabouts without lights, one-way streets, and two avenues with two lanes each way, where somebody always breaks down.',
-    ru: 'Город, который не ложится спать: башни, фуры, мотоциклы. Четыре кольца без светофоров, односторонние улицы и два проспекта по две полосы, на которых вечно кто-то ломается.',
+    en: 'A city that never goes to bed: towers, lorries, motorcycles. Four roundabouts without lights, one-way streets, and an avenue with four lanes each way, where somebody always breaks down.',
+    ru: 'Город, который не ложится спать: башни, фуры, мотоциклы. Четыре кольца без светофоров, односторонние улицы и проспект по четыре полосы в каждую сторону, на котором вечно кто-то ломается.',
   },
   after: 'yasen',
   map: new CityMap({
-    cols: [4.5, 11, 17.5, 24, 30.5, 37, 46],
+    cols: [4.5, 11, 17.5, 24, 30.5, 37, 45.1],
     rows: [4, 10, 16.5, 22.4, 27.9],
+    avenues: { W1: 2, W2: 2, W4: 2, N5: 2, N6: 4 },
     // Three bridges, and no more room between the towers on the bank.
     missing: ['M-06:M-07', 'M-13:M-14'],
     rounds: ['M-11', 'M-16', 'M-20', 'M-25'],
     lorries: true,
     oneway: ['N2:M-03', 'M-03:M-10', 'M-10:M-17', 'M-17:M-24', 'M-24:M-31', 'M-31:S2', 'S4:M-33', 'M-33:M-26', 'M-26:M-19', 'M-19:M-12', 'M-12:M-05', 'M-05:N4'],
-    avenues: ['N6', 'W4'],
     mishaps: true,
   }),
   look: {
@@ -47,11 +47,11 @@ export const gromada: City = {
       { box: [32, 25, 40, 33], style: 'sheds' },
     ],
     landmarks: [
-      { kind: 'skyscraper', x: 27, y: 13.7 },
+      { kind: 'skyscraper', x: 27, y: 13.3 },
       { kind: 'bank', x: 14.25, y: 6.8 },
-      { kind: 'theatre', x: 20.75, y: 19.2, paint: '#7c4a86' },
-      { kind: 'ferris', x: 7.75, y: 12.9 },
-      { kind: 'police', x: 33.75, y: 6.6 },
+      { kind: 'theatre', x: 20.75, y: 19.6, paint: '#7c4a86' },
+      { kind: 'ferris', x: 7.75, y: 13.1 },
+      { kind: 'police', x: 33.6, y: 7 },
       { kind: 'station', x: 33.9, y: 19.4 },
     ],
     ships: [

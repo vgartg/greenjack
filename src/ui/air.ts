@@ -3,7 +3,7 @@ import { h, refs } from './dom';
 import { t } from './i18n';
 import { S } from './strings';
 
-const NAMES: Record<Channel, (typeof S)[keyof typeof S]> = { police: S.airPolice, control: S.airControl, town: S.airTown, driver: S.airDriver };
+const NAMES: Record<Channel, (typeof S)[keyof typeof S]> = { police: S.airPolice, control: S.airControl, town: S.airTown, driver: S.airDriver, crew: S.airCrew };
 
 /** The last thing said on the radio, in one line under the map. A click opens what was said before. */
 export class Air {

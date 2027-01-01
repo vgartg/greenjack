@@ -83,8 +83,8 @@ export const threeWays: Mission = {
   route: ['N0', 'M-01', 'M-07', 'M-08', 'M-14', 'M-15', 'M-16', 'M-22', 'M-23', 'M-29', 'S4'],
   from: { kind: 'hotel', name: { en: 'Casino', ru: 'Казино' } },
   to: { kind: 'garage', name: { en: 'Garage', ru: 'Гараж' } },
-  seed: 26,
-  chase: { patrols: [{ gate: 'N5', after: 2 }, { gate: 'W3', after: 5 }] },
+  seed: 55,
+  chase: { patrols: [{ gate: 'N5', after: 1 }, { gate: 'W3', after: 7 }] },
   gear: { bridges: [{ id: 'B1', street: 'M-08:M-14' }, { id: 'B2', street: 'M-10:M-16' }], trucks: 3 },
   lesson: {
     en: 'Each of the three ways went through a service somebody had forgotten. Before you dig deep in one place, spend a minute each on old versions, debug switches and odd headers.',

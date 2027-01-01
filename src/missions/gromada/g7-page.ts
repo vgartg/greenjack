@@ -43,7 +43,7 @@ export const page: Mission = {
   route: ['W3', 'M-22', 'M-23', 'M-16', 'M-17', 'M-18', 'M-19', 'M-20', 'M-21', 'E2'],
   from: { kind: 'villa', name: { en: 'House without lights', ru: 'Дом без света' } },
   to: { kind: 'hideout', name: { en: 'Boiler house', ru: 'Котельная' } },
-  seed: 26,
+  seed: 23,
   chase: { patrols: [{ gate: 'E4', after: 1 }, { gate: 'W4', after: 2 }] },
   gear: { radio: true, bridges: [{ id: 'B1', street: 'M-20:M-21' }] },
   lesson: {

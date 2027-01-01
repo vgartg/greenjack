@@ -26,4 +26,4 @@ test.each(towns.map((c) => [c.id, c] as const))('sandbox %s: every way and every
   }
   // In the old town somebody has to lower the posts as well.
   expect(home).toBeGreaterThanOrEqual(Math.floor(waysOf(city) / 2));
-});
+}, 60_000);

@@ -30,16 +30,22 @@ Hints follow what you have already done in the console or the request form, so t
 |---|---|---|
 | Veresk | 10 | the basics: default passwords, IDOR, SQL injection, JWT, SSRF |
 | Solonets | 10 | backups, headers, cookies, brute force, NoSQL, shell, XSS, prototype pollution |
-| Kremen | 7 | chains: one hole is not enough |
-| Zlatov | 8 | robberies, with patrol cars that hunt you: a check that fails open, a forged payment message, two spellings of one name |
-| Zaton | 10 | road boards, police radio, drawbridges, a substation, rubbish trucks and a garage to hide in |
+| Kremen | 8 | chains: one hole is not enough; a session that outlives signing out |
+| Zlatov | 9 | robberies, with patrol cars that hunt you: a check that fails open, a key in the address, a forged payment message, two spellings of one name |
+| Zaton | 11 | a formula that runs as code; road boards, police radio, drawbridges, a substation, rubbish trucks and a garage to hide in |
 | Zarnitsa | 7 | newer trouble: an AI helper that takes orders from strangers, GraphQL batches, races, web cache deception, a planted package |
 | Polyn | 7 | money and files: tolls with rounding, uploads, CORS, cache poisoning, deserialization |
 | Yasen | 7 | an old town with steel posts, tram points and cameras: a skipped step in a workflow, IDOR, a checksum instead of a signature, a cut-down MAC, a method override, a signing oracle |
 | Gromada | 7 | a big city with roundabouts, one-way streets and lorries: an integer that runs below zero, line breaks in a protocol, a hash taken for a password, an update without a signature, ReDoS, session fixation |
 | The other side | 6 | you are the one who was hacked: logs, a patch, and the same night again |
 
-Roundabouts in Gromada have no lights. Rook gives way to whoever is going round, and that does not count as a stop. Against the arrows of a one-way street nobody drives, the patrols included, which is worth knowing in a chase. Avenues have two lanes each way. Now and then a car breaks down there and stands with its hazard lights on, so the others squeeze past in the second lane, and sometimes two cars collide by accident. Where the lights are out, cars give way to the right.
+Roundabouts in Gromada have no lights. Rook gives way to whoever is going round, and that does not count as a stop. Against the arrows of a one-way street nobody drives, the patrols included, which is worth knowing in a chase. Where the lights are out, cars give way to the right.
+
+From the third town on, main streets have two, three or four lanes each way. There are taxis, buses that pull into their stops, and ambulances. Now and then a car breaks down on a wide street and stands with its hazard lights on, so the others squeeze past in the next lane, and sometimes two cars collide by accident. In about half of the attempts without a chase a police car is driving round the town, and a light that changes near it is noticed sooner.
+
+Three missions begin with an ambush. A cash van, a motorcade or a prison bus comes into town first, and a light dashed line shows the way it is going to take. Boards, bridges, trucks and a word on the radio change that way. When it leads past the crew, they take over, and then the orange car leaves with the usual chase behind it.
+
+![A motorcade on its way, and the crew that waits for it](docs/screenshots/ambush.png)
 
 ![A roundabout in Gromada](docs/screenshots/gromada.png)
 

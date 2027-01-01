@@ -7,9 +7,12 @@ import { storyOf } from '../src/story';
 const LIST = new URL('voices.json', import.meta.url);
 const CLIPS = new URL('../public/voices/', import.meta.url);
 
+/** Still to be recorded. Their lines are typed out until then. */
+const SILENT = ['cashvan', 'motorcade', 'transfer'];
+
 /** Every line with a short hash of its words: when the words change, the clip has to be made anew. */
 const lines = Object.fromEntries(
-  missions.flatMap((m) =>
+  missions.filter((m) => !SILENT.includes(m.id)).flatMap((m) =>
     (['en', 'ru'] as const).flatMap((lang) =>
       (['say', 'home'] as const).map((part) => [`${lang}/${m.id}-${part}`, createHash('sha1').update(storyOf(m)![part][lang]).digest('hex').slice(0, 8)]),
     ),

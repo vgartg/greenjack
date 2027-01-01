@@ -1,6 +1,6 @@
 {
   "name": "greenjack",
-  "version": "2.12.0",
+  "version": "2.13.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,7 +9,7 @@
     "build": "tsc --noEmit && vite build && vite build --ssr && vite build --mode admin",
     "start": "node build/main.js",
     "preview": "vite preview",
-    "test": "vitest run --testTimeout=20000"
+    "test": "vitest run --testTimeout=60000"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

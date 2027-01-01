@@ -54,6 +54,23 @@ conn.search('ou=staff,dc=city',
 });`, 'Make two accounts of your own. Open something as the first, then ask for the same address with the cookie of the second.', 'Заведи два своих аккаунта. Открой что-нибудь первым и попроси тот же адрес с cookie второго.', IDOR, AUTHZ),
   915: d('Rails', `current_user.update(params[:user].permit!)`, `current_user.update(
   params.require(:user).permit(:name, :phone))`, 'Compare the fields the server returns with the fields the form sends. Send the extra ones back and see whether they stick.', 'Сравни поля, которые сервер возвращает, с полями, которые шлёт форма. Отправь лишние обратно и посмотри, прилипли ли они.', ps('Mass assignment', 'api-testing'), sheet('Mass assignment', 'Mass_Assignment')),
+  598: d('Express', `app.get('/report', (req, res) => {
+  if (req.query.key !== KEY) return res.sendStatus(401);`, `app.get('/report', (req, res) => {
+  if (req.get('Authorization') !== `+"`Bearer ${'$'}{KEY}`"+`)
+    return res.sendStatus(401);`, 'Look for key=, token= and session= in the addresses of your own traffic. Then ask where those addresses are kept: logs, statistics, browser history, Referer.', 'Ищи key=, token= и session= в адресах своего трафика. Потом спроси, где эти адреса хранятся: журналы, статистика, история браузера, Referer.', sheet('REST security', 'REST_Security')),
+  95: d('Python', `def total(formula):
+    return eval(formula)`, `def total(formula):
+    return Calculator().parse(formula)
+# a grammar of numbers and signs, nothing else`, 'Where a field takes a number, send 7*7. If 49 comes back, something is run there. Then send a word and read the error.', 'Туда, где ждут число, отправь 7*7. Если вернулось 49, там что-то выполняется. Потом отправь слово и прочитай ошибку.', sheet('Injection prevention', 'Injection_Prevention')),
+  613: d('Django', `def logout(request):
+    response = redirect('/')
+    response.delete_cookie('sessionid')
+    return response`, `def logout(request):
+    request.session.flush()   # gone on the server
+    return redirect('/')`, 'Copy a request, sign out, send it again. Do the same after changing the password. An answer with data means the session is still alive.', 'Скопируй запрос, выйди из аккаунта и отправь его снова. То же самое после смены пароля. Если в ответе есть данные, сессия ещё жива.', sheet('Session management', 'Session_Management')),
+  472: d('PHP', `$price = $_POST['price']; // <input type="hidden">
+charge($user, $price);`, `$price = $shop->price($_POST['item']);
+charge($user, $price);`, 'Read every hidden field and every value the browser only passes back. Change one at a time: price, role, status, approved.', 'Читай все скрытые поля и всё, что браузер просто передаёт обратно. Меняй по одному: цену, роль, статус, одобрение.', sheet('Input validation', 'Input_Validation')),
   89: d('Python', `cur.execute("SELECT * FROM staff"
   " WHERE name = '" + name + "'")`, `cur.execute("SELECT * FROM staff"
   " WHERE name = %s", (name,))`, 'Put a single quote into every field and parameter. An error or another answer means the value has become a part of the query.', 'Ставь одинарную кавычку в каждое поле и параметр. Ошибка или другой ответ значит, что значение стало частью запроса.', ps('SQL injection', 'sql-injection'), sheet('Query parameterization', 'Query_Parameterization')),

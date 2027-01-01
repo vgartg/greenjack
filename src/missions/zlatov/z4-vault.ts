@@ -54,12 +54,12 @@ export const vault: Mission = {
   from: { kind: 'bank', name: { en: 'The Mint', ru: 'Монетный двор' } },
   via: [{ after: 'M-20', place: { kind: 'villa', name: { en: 'Safecracker', ru: 'Медвежатник' } } }, { after: 'M-03', place: { kind: 'hotel', name: { en: 'Accountant', ru: 'Бухгалтер' } } }],
   to: { kind: 'warehouse', name: { en: 'Hangar 5', ru: 'Ангар 5' } },
-  seed: 6,
+  seed: 53,
   chase: {
     patrols: [
-      { gate: 'W3', after: 4 },
-      { gate: 'S5', after: 6 },
-      { gate: 'N2', after: 14 },
+      { gate: 'W3', after: 1 },
+      { gate: 'S5', after: 10 },
+      { gate: 'N2', after: 13 },
     ],
   },
   lesson: {

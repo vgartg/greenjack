@@ -20,6 +20,8 @@ export const yasen: City = {
   map: new CityMap({
     cols: [5, 13, 21, 30, 38, 46],
     rows: [4, 10.5, 16.5, 23, 29],
+    mishaps: true,
+    avenues: { W1: 2, W3: 2, N1: 2, N2: 2, N3: 2, N4: 2, N5: 3 },
     // The town hall square and the park.
     missing: ['M-09:M-10', 'M-19:M-25'],
   }),

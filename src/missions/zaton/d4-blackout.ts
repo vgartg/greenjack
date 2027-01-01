@@ -37,8 +37,8 @@ export const blackout: Mission = {
   route: ['N5', 'M-06', 'M-05', 'M-04', 'M-10', 'M-16', 'M-15', 'M-21', 'M-20', 'M-26', 'S1'],
   from: { kind: 'museum', name: { en: 'Museum', ru: 'Музей' } },
   to: { kind: 'depot', name: { en: 'Removals', ru: 'Грузоперевозки' } },
-  seed: 36,
-  chase: { patrols: [{ gate: 'S1', after: 3 }, { gate: 'E2', after: 5 }, { gate: 'N0', after: 7 }] },
+  seed: 50,
+  chase: { patrols: [{ gate: 'S1', after: 5 }, { gate: 'E2', after: 6 }, { gate: 'N0', after: 6 }] },
   gear: { power: { id: 'P1', street: 'M-11:M-12', feeds: ['M-04', 'M-05', 'M-06', 'M-10', 'M-11', 'M-12'] } },
   lesson: {
     en: 'Everybody checks the upper limit and forgets the lower one. Put a minus in front of every amount you may enter: pieces in a basket, points, refunds, transfers. Zero, fractions and very large numbers are worth a try as well.',

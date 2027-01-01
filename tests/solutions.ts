@@ -326,6 +326,21 @@ export const solutions: Record<string, (game: Game) => void> = {
     run(g, 'curl -d "badge=night&seal=$S&points=Y1" http://hub.yasen.test/points');
     run(g, 'curl -d "badge=night&seal=$S&camera=C1" http://hub.yasen.test/cameras');
   },
+  cashvan: (g) => {
+    g.vars.K = /key=([\w-]+)/.exec(run(g, 'curl http://ways.zlatov.test/stats'))![1];
+    run(g, 'curl -X POST "http://ways.zlatov.test/lights/M-21?phase=NS&key=$K"');
+    run(g, 'curl -X POST "http://ways.zlatov.test/boards/T1?key=$K"');
+  },
+  motorcade: (g) => {
+    run(g, 'curl -d "gap=hello" http://escort.zaton.test/length');
+    run(g, `curl -d 'gap=raise("B3")' http://escort.zaton.test/length`);
+    run(g, `curl -d 'gap=meet("M-30")' http://escort.zaton.test/length`);
+  },
+  transfer: (g) => {
+    g.vars.S = /session=([\w-]+)/.exec(run(g, 'curl http://finds.kremen.test/items/3'))![1];
+    run(g, 'curl -H "Cookie: session=$S" -d "signal=M-26&phase=EW&approved=yes" http://convoy.kremen.test/lights');
+    run(g, 'curl -H "Cookie: session=$S" -d "street=M-02:M-03&approved=yes" http://convoy.kremen.test/trucks');
+  },
   'choices/lamps': (g) => {
     run(g, `curl -X PUT -d '{"phase":"EW"}' http://lights.zaton.test/v1/signals/M-08`);
   },
@@ -353,24 +368,27 @@ export const solutions: Record<string, (game: Game) => void> = {
 };
 
 /** What to do on the road when lights are not all there is. Found by trying, kept because it works from most moments. */
-export const plans: Record<string, { plan: Step[]; lead?: number }> = {
+export const plans: Record<string, { plan: Step[]; lead?: number; lure?: Step[] }> = {
+  cashvan: { lure: [[1.3, 'sign', 'T1']], plan: [], lead: 7 },
+  motorcade: { lure: [[1.6, 'bridge', 'B1'], [4.8, 'radio', 'M-17']], plan: [[3.5, 'bridge', 'B2'], [1.5, 'radio', 'M-12']] },
+  transfer: { lure: [[0.1, 'truck', 'M-20:M-21']], plan: [], lead: 7 },
   spelling: { plan: [[-3, 'sign', 'T1']] },
   queue: { plan: [[1.5, 'taxi', 'M-19']] },
   guard: { plan: [[7.3, 'camera', 'C2']], lead: 7 },
   'first-page': { plan: [[2.5, 'radio', 'M-23'], [8.1, 'bridge', 'B1']] },
   boards: { plan: [[-3, 'sign', 'T1']] },
   dispatch: { plan: [[2, 'radio', 'M-11'], [2.1, 'radio', 'M-19']] },
-  crossing: { plan: [[3.5, 'bridge', 'B1'], [3.75, 'bridge', 'B2'], [5, 'bridge', 'B3']] },
-  blackout: { plan: [[4.75, 'power', 'P1']] },
-  rubbish: { plan: [[-6.5, 'truck', 'M-04:M-10'], [-5, 'truck', 'M-22:M-21']] },
+  crossing: { plan: [[5, 'bridge', 'B1'], [3.25, 'bridge', 'B2'], [5, 'bridge', 'B3']] },
+  blackout: { plan: [[3.5, 'power', 'P1']] },
+  rubbish: { plan: [[-8, 'truck', 'M-04:M-10'], [-4.5, 'truck', 'M-22:M-21']] },
   doors: { plan: [[0.5, 'garage', 'G1']] },
   factory: { plan: [[2.75, 'bridge', 'B3'], [4.5, 'garage', 'G1']] },
-  shift: { plan: [[-4.75, 'truck', 'M-22:M-23'], [1.5, 'radio', 'M-04']] },
+  shift: { plan: [[-4.5, 'truck', 'M-22:M-23'], [2, 'radio', 'M-04']] },
   'choices/lamps': { plan: [], lead: 7 },
-  'choices/river': { plan: [[3.75, 'bridge', 'B1'], [5.25, 'bridge', 'B2']] },
-  'choices/waste': { plan: [[-4.25, 'truck', 'M-13:M-14'], [4, 'truck', 'M-11:M-10']] },
+  'choices/river': { plan: [[4, 'bridge', 'B1'], [5.75, 'bridge', 'B2']] },
+  'choices/waste': { plan: [[-4.5, 'truck', 'M-13:M-14'], [5.25, 'truck', 'M-11:M-10']] },
   'everything/air': { plan: [[2.5, 'radio', 'M-10'], [5.5, 'garage', 'G1']] },
-  'everything/water': { plan: [[0.75, 'truck', 'M-14:M-08'], [4.75, 'bridge', 'B2']] },
+  'everything/water': { plan: [[1, 'truck', 'M-14:M-08'], [4.25, 'bridge', 'B2']] },
   'everything/dark': { plan: [[2.75, 'power', 'P1']], lead: 7 },
   pileup: { plan: [[1.5, 'crash', 'M-10']] },
   double: { plan: [[2.5, 'taxi', 'M-22']] },

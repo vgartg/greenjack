@@ -53,8 +53,8 @@ export const shift: Mission = {
   route: ['W0', 'M-01', 'M-07', 'M-08', 'M-14', 'M-15', 'M-21', 'M-22', 'M-28', 'M-29', 'M-30', 'E4'],
   from: { kind: 'hospital', name: { en: 'Pharmacy', ru: 'Аптека' } },
   to: { kind: 'garage', name: { en: 'Car wash', ru: 'Автомойка' } },
-  seed: 40,
-  chase: { patrols: [{ gate: 'E3', after: 3 }, { gate: 'E2', after: 4 }] },
+  seed: 92,
+  chase: { patrols: [{ gate: 'E3', after: 1 }, { gate: 'E2', after: 4 }] },
   gear: { radio: true, trucks: 2 },
   lesson: {
     en: 'The token told the server how to check the token. Everything in the header is input like any other: kid may end up in a file name, in a query or in an address. In a real test try ../ and a quote in it.',

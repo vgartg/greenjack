@@ -37,11 +37,11 @@ export const alarm: Mission = {
   route: ['W1', 'M-07', 'M-08', 'M-14', 'M-15', 'M-21', 'M-22', 'M-23', 'M-24', 'E3'],
   from: { kind: 'bank', name: { en: 'City Bank', ru: 'Горбанк' } },
   to: { kind: 'garage', name: { en: 'Garage', ru: 'Гараж' } },
-  seed: 13,
+  seed: 55,
   chase: {
     patrols: [
-      { gate: 'W3', after: 4 },
-      { gate: 'S1', after: 7 },
+      { gate: 'W3', after: 2 },
+      { gate: 'S1', after: 9 },
     ],
   },
   lesson: {

@@ -28,19 +28,19 @@ export const skills: Skill[] = [
     id: 'text',
     name: { en: 'Text that gets run', ru: 'Текст вместо команды' },
     about: { en: 'Shells, templates, XML, uploads, pages and logs take data for orders', ru: 'Шелл, шаблоны, XML, загрузки, страницы и журналы принимают данные за приказ' },
-    cwe: [78, 1336, 611, 79, 117, 1321, 434, 502, 93],
+    cwe: [78, 95, 1336, 611, 79, 117, 1321, 434, 502, 93],
   },
   {
     id: 'trust',
     name: { en: 'Taking your word', ru: 'Вера на слово' },
     about: { en: 'Headers, cookies and links are written by the visitor', ru: 'Заголовки, cookie и ссылки пишет сам гость' },
-    cwe: [290, 565, 352, 235, 436, 601, 293, 1025, 1284, 1339, 942, 807, 384],
+    cwe: [290, 565, 352, 235, 436, 601, 293, 1025, 1284, 1339, 942, 807, 384, 472],
   },
   {
     id: 'guess',
     name: { en: 'Passwords and codes', ru: 'Пароли и коды' },
     about: { en: 'What can be guessed or counted through', ru: 'То, что можно угадать или перебрать' },
-    cwe: [307, 1391, 1392, 308, 340, 640, 203, 836],
+    cwe: [307, 1391, 1392, 308, 340, 640, 203, 836, 613],
   },
   {
     id: 'sign',
@@ -52,7 +52,7 @@ export const skills: Skill[] = [
     id: 'leaks',
     name: { en: 'Things left lying about', ru: 'Забытое на виду' },
     about: { en: 'Backups, logs, old versions and talkative errors', ru: 'Копии, журналы, старые версии и болтливые ошибки' },
-    cwe: [530, 532, 209, 215, 256, 522, 1059, 548],
+    cwe: [530, 532, 598, 209, 215, 256, 522, 1059, 548],
   },
   {
     id: 'inside',

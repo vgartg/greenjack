@@ -52,10 +52,10 @@ export const postcard: Mission = {
   from: { kind: 'museum', name: { en: 'Tourist office', ru: 'Турбюро' } },
   via: [{ after: 'M-15', place: { kind: 'market', name: { en: 'Costumes', ru: 'Костюмы' } } }],
   to: { kind: 'garage', name: { en: 'Laundry', ru: 'Прачечная' } },
-  seed: 3,
+  seed: 57,
   chase: {
     patrols: [
-      { gate: 'W2', after: 4 },
+      { gate: 'W2', after: 2 },
       { gate: 'S2', after: 6 },
     ],
   },

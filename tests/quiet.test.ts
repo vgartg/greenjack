@@ -15,7 +15,7 @@ test.each(solved.map((s) => [s.name, s.mission] as const))('%s: a run nobody not
     // Passwords tried by the thousand are noticed too, but not for long.
     for (let i = 0; i < 900 || game.world.heat > 5; i++) game.world.step(1 / 30);
     const plan = plans[name];
-    const run = plan ? follow(game, plan.plan, plan.lead) : drive(game, 5.5);
+    const run = plan ? follow(game, plan.plan, plan.lead, plan.lure) : drive(game, 5.5);
     if (run.state === 'arrived') peaks.push(Math.round(run.peak));
   }
   expect(peaks.filter((p) => p <= line).length, `${line}: ${peaks.join(' ')}`).toBeGreaterThanOrEqual(2);

@@ -1,12 +1,13 @@
 import type { Bridge, Camera, Garage, Post, Power, Sign, Tool, Tram } from './gear';
 import { exitFor, hunt, toward } from './hunt';
+import { ESCORT, PREY_PACE, TAKING, wayOf, type Ambush, type Prey } from './prey';
 import type { Placed } from './places';
 import { crossing, dist, type Axis, type CityMap, type Lane } from './map';
 import { rng, type Rng } from './rng';
 import { Signal } from './signal';
 import { CAR, Traffic, type Car } from './traffic';
 
-export type RunState = 'idle' | 'countdown' | 'driving' | 'arrived' | 'stopped' | 'noticed' | 'caught' | 'late' | 'seen' | 'followed' | 'crashed';
+export type RunState = 'idle' | 'countdown' | 'luring' | 'driving' | 'missed' | 'arrived' | 'stopped' | 'noticed' | 'caught' | 'late' | 'seen' | 'followed' | 'crashed';
 
 export interface Run {
   state: RunState;
@@ -39,9 +40,11 @@ export interface Devices {
   crash: boolean;
   taxi: boolean;
   shut: { walks: string[]; rails: string[] };
+  /** Where buses stop, by street. */
+  stops: ReadonlyMap<string, number>;
 }
 
-export const noDevices = (): Devices => ({ signs: [], bridges: [], power: null, garage: null, radio: false, trucks: 0, flood: null, posts: [], canPost: false, tram: null, cameras: [], crash: false, taxi: false, shut: { walks: [], rails: [] } });
+export const noDevices = (): Devices => ({ signs: [], bridges: [], power: null, garage: null, radio: false, trucks: 0, flood: null, posts: [], canPost: false, tram: null, cameras: [], crash: false, taxi: false, shut: { walks: [], rails: [] }, stops: new Map() });
 
 export interface Truck {
   car: Car;
@@ -125,6 +128,9 @@ const HEAT_DECAY = 1.2;
 const BUSY = 0.5;
 const PATIENCE = 14;
 const HEAT_WAITING = 0.6;
+/** A police car on its beat: how often there is one, how far it sees a light change out of turn, and what that costs. */
+export const SEES = 4.5;
+const BEAT = { chance: 0.5, costs: 1.5, rest: 12 };
 /** In a town where things happen: somebody breaks down about so often and stands for so long, in seconds. */
 const BREAKS = { every: 22, more: 20, lasts: 32 };
 /** Every so many seconds somebody may not look at the road. Mostly everybody does. */
@@ -156,6 +162,12 @@ export class World {
   taxiRest = 0;
   /** What has last made the operators look up, the latest first. */
   notes: { what: Tool | 'refused'; id: string; amount: number; at: number }[] = [];
+  /** A police car that happens to be in the town. */
+  beat: Car | null = null;
+  private beatRest = Infinity;
+  private beatLuck: Rng;
+  /** Whom the crew waits for, in this run. */
+  prey: Prey | null = null;
   /** The car while it stands in the garage. */
   hidden: Car | null = null;
   /** The patrols have given up. */
@@ -185,12 +197,17 @@ export class World {
     population = 70,
     /** Nobody sits in the control room: the sandbox. */
     private readonly empty = false,
+    /** Steps before this town began: another attempt may meet a patrol where the first did not. */
+    past = 0,
+    readonly ambush: Ambush | null = null,
   ) {
     const rnd = rng(seed);
     for (const j of map.junctions) if (!j.round) this.signals.set(j.id, new Signal(6.5 + rnd() * 1.5, rnd() * 20));
-    this.traffic = new Traffic(map, this.signals, rnd, population, [route[0], ...(chase?.patrols.map((p) => p.gate) ?? [])], new Set([...gear.shut.walks, ...gear.shut.rails]));
+    this.traffic = new Traffic(map, this.signals, rnd, population, [route[0], ...(chase?.patrols.map((p) => p.gate) ?? [])], new Set([...gear.shut.walks, ...gear.shut.rails]), gear.stops);
     if (gear.tram) this.bringTram(gear.tram, true);
     if (map.plan.mishaps) this.luck = rng(seed * 31 + 7);
+    this.beatLuck = rng(seed * 17 + past);
+    if (!chase && !empty && this.beatLuck() < BEAT.chance) this.beatRest = 1;
     // The jam is there before the player comes.
     if (gear.flood) for (let i = 0; i < 900; i++) this.step(1 / 30);
     this.ticks = 0;
@@ -202,7 +219,7 @@ export class World {
   }
 
   get running() {
-    return this.run.state === 'countdown' || this.run.state === 'driving';
+    return this.run.state === 'countdown' || this.run.state === 'luring' || this.run.state === 'driving';
   }
 
   /** The node the player's car is heading for. */
@@ -217,8 +234,27 @@ export class World {
     if (!signal) return false;
     this.used.add('light');
     // Under a camera that shows a recording nobody sees the lights change.
-    if (signal.force(axis) && !this.gear.cameras.some((c) => c.at === id && c.left)) this.addHeat(HEAT_CHANGE * (this.chase ? CHASE_HEAT : 1) * (this.wreck?.stage === 'crashed' || this.bumped ? BUSY : 1), 'light', id);
+    if (signal.force(axis) && !this.gear.cameras.some((c) => c.at === id && c.left)) this.addHeat(HEAT_CHANGE * (this.chase ? CHASE_HEAT : 1) * (this.wreck?.stage === 'crashed' || this.bumped ? BUSY : 1) * (this.beatSees(id) ? BEAT.costs : 1), 'light', id);
     return true;
+  }
+
+  /** Does the police car on its beat stand close enough to see this light? */
+  beatSees(id: string): boolean {
+    const n = this.map.nodes.get(id);
+    if (!n || !this.beat) return false;
+    const [x, y] = Traffic.pose(this.beat);
+    return dist(x - n.x, y - n.y) < SEES;
+  }
+
+  private stepBeat(dt: number) {
+    if (this.beat && !this.traffic.cars.includes(this.beat)) {
+      this.beat = null;
+      this.beatRest = BEAT.rest;
+    }
+    if (this.beat || (this.beatRest -= dt) > 0) return;
+    const gates = this.map.gates.filter((g) => g.id !== this.route[0] && !this.gear.shut.walks.includes(this.map.lanesFrom.get(g.id)![0].key) && !this.gear.shut.rails.includes(this.map.lanesFrom.get(g.id)![0].key));
+    this.beat = this.traffic.beat(gates[Math.floor(this.beatLuck() * gates.length)].id);
+    this.beatRest = 1;
   }
 
   /** Everything but the lights. The id is a device, a junction or a street. */
@@ -235,6 +271,7 @@ export class World {
     if (!sign) return 'none';
     if (sign.left > 0) return 'busy';
     sign.left = LASTS.sign;
+    this.traffic.rethink(sign.lane.key);
     return 'done';
   }
 
@@ -660,6 +697,7 @@ export class World {
     if (this.running) return;
     // Whatever still works from before counts for this run.
     this.used.clear();
+    this.prey = null;
     if ([...this.signals.values()].some((s) => s.forced)) this.used.add('light');
     if (this.gear.signs.some((s) => s.left > 0)) this.used.add('sign');
     if (this.gear.bridges.some((b) => b.stage !== 'down')) this.used.add('bridge');
@@ -689,6 +727,9 @@ export class World {
     copy.gear = { ...this.gear, tram: null, posts: posts.map((p) => ({ ...p })), cameras: cameras.map((c) => ({ ...c })), signs: signs.map((s) => ({ ...s })), bridges: bridges.map((b) => ({ ...b })), power: power && { ...power }, garage: garage && { ...garage } };
     copy.luck = this.luck?.fork() ?? null;
     copy.patrols = [];
+    // It drives on in the copy, but nobody looks out of it.
+    copy.beat = null;
+    copy.beatRest = Infinity;
     copy.used = new Set();
     copy.onRunEnd = () => {};
     copy.run = { state: 'countdown', t: wait, at: '', peak: 0 };
@@ -701,6 +742,7 @@ export class World {
     for (const s of this.signals.values()) s.step(dt);
     this.stepGear(dt);
     if (this.luck) this.stepLuck(this.luck, dt);
+    this.stepBeat(dt);
     this.traffic.step(dt);
     this.patrols = this.patrols.filter((p) => this.traffic.cars.includes(p));
     const impatient = this.traffic.cars.filter((c) => c !== this.car && c.wait > PATIENCE && !this.traffic.troubled(c.lane)).length;
@@ -764,13 +806,10 @@ export class World {
       run.t -= dt;
       if (run.t > 0) return;
       run.t = 0;
-      run.state = 'driving';
-      this.car = this.traffic.addPlanned(this.map.routeLanes(this.route), this.places[0]?.s);
-      this.lost = false;
-      this.visited = 0;
-      this.boarding = 0;
-      this.sent = 0;
-      this.nextStop();
+      if (this.ambush) this.lure(this.ambush);
+      else this.leave();
+    } else if (run.state === 'luring' && this.prey) {
+      this.stepPrey(this.prey, dt);
     } else if (run.state === 'driving' && this.car) {
       run.t += dt;
       if (run.t > this.limit) this.end('late');
@@ -785,6 +824,91 @@ export class World {
       else this.sendPatrols(this.chase);
       if (this.car && !this.hidden && this.atStop(this.car)) this.board(dt);
     }
+  }
+
+  /** The orange car drives off. */
+  private leave() {
+    this.run.state = 'driving';
+    this.car = this.traffic.addPlanned(this.map.routeLanes(this.route), this.places[0]?.s);
+    this.lost = false;
+    this.visited = 0;
+    this.boarding = 0;
+    this.sent = 0;
+    this.nextStop();
+  }
+
+  /** They come into the town and the crew waits. */
+  private lure(plan: Ambush) {
+    const [a, b] = plan.at.split(':');
+    this.prey = { plan, lane: this.map.lanes.get(`${a}>${b}`)!, s: Math.max(0.7, this.places[0].s - 2.1), cars: [], left: ESCORT[plan.kind].cars.length, trail: [], stage: 'coming', t: 0, wait: TAKING };
+    this.run.state = 'luring';
+  }
+
+  /** What they know to be shut: barriers, boards, a dustcart across the street. */
+  private get preyShut(): Set<string> {
+    const { traffic, gear } = this;
+    const trucks = this.trucks.filter((t) => t.left).map((t) => t.street.replace(':', '>'));
+    return new Set([...traffic.barriers.keys(), ...traffic.avoided, ...trucks, ...gear.shut.rails, ...gear.shut.walks]);
+  }
+
+  /** Where they want to go: a report on the radio can send them elsewhere for a while. */
+  private get preyGoal(): string {
+    return this.decoy?.id ?? this.ambush!.to;
+  }
+
+  /** The way they will take if nothing else happens, for the map. */
+  get preyWay(): Lane[] {
+    const { prey, ambush } = this;
+    if (!ambush || (prey && prey.stage !== 'coming') || this.run.state === 'driving') return [];
+    const first = prey?.cars[0];
+    if (!first) return wayOf(this.map, this.map.lanesFrom.get(ambush.from)![0], this.preyGoal, this.preyShut);
+    return wayOf(this.map, first.inTurn && first.next ? first.next : first.lane, this.preyGoal, this.preyShut);
+  }
+
+  private stepPrey(prey: Prey, dt: number) {
+    const { traffic } = this;
+    const { cars, main } = ESCORT[prey.plan.kind];
+    prey.t += dt;
+    const last = prey.cars[prey.cars.length - 1];
+    if (prey.left && (!last || last.lane.from !== prey.plan.from || last.inTurn || last.s > 1.7)) {
+      const n = prey.cars.length;
+      const car: Car = traffic.addPatrol(prey.plan.from, PREY_PACE + (n ? 0.1 : 0), (at) => this.preyTurn(at, n), 'prey');
+      car.body = cars[n];
+      prey.cars.push(car);
+      prey.left--;
+    }
+    const [first] = prey.cars;
+    if (prey.trail[prey.trail.length - 1] !== first.lane) prey.trail.push(first.lane);
+    const target = prey.cars[main];
+    if (prey.stage === 'taken') {
+      prey.wait -= dt;
+      if (prey.wait > 0) return;
+      prey.stage = 'gone';
+      this.leave();
+      return;
+    }
+    if (!target) return;
+    if (!traffic.cars.includes(target)) return this.end('missed');
+    if (target.lane !== prey.lane || target.inTurn) return;
+    // Somebody stands across the street.
+    if (!target.halt) target.halt = { lane: prey.lane, s: prey.s };
+    if (target.halt.s - target.s > 0.05) return;
+    prey.stage = 'taken';
+    // Then they drive on, lighter than before.
+    target.stuck = TAKING + 2;
+  }
+
+  /** The first one chooses, the others follow. */
+  private preyTurn(at: Lane, n: number): Lane | null {
+    const prey = this.prey!;
+    const first = prey.cars[0];
+    if (n && first) {
+      const i = prey.trail.lastIndexOf(at);
+      if (i >= 0 && i < prey.trail.length - 1) return prey.trail[i + 1];
+      if (first.lane === at && first.next) return first.next;
+    }
+    if (this.map.nodes.get(at.to)!.gate) return null;
+    return toward(this.map, at, this.preyGoal, this.preyShut);
   }
 
   private atGarage(car: Car): boolean {
@@ -894,6 +1018,7 @@ export class World {
     for (const p of this.patrols) this.traffic.remove(p);
     this.patrols = [];
     if (this.wreck) this.wreck.called = [];
+    for (const c of this.prey?.cars ?? []) this.traffic.remove(c);
     this.freeTaxi();
     this.hidden = null;
     if (this.gear.garage) this.gear.garage.open = 0;

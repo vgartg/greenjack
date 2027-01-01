@@ -41,8 +41,8 @@ export const double: Mission = {
   route: ['E2', 'M-18', 'M-17', 'M-16', 'M-15', 'M-21', 'M-20', 'M-26', 'S1'],
   from: { kind: 'hotel', name: { en: 'Grand Hotel', ru: 'Гранд-отель' } },
   to: { kind: 'depot', name: { en: 'River station', ru: 'Речной вокзал' } },
-  seed: 20,
-  chase: { patrols: [{ gate: 'W4', after: 4 }, { gate: 'W0', after: 4 }] },
+  seed: 42,
+  chase: { patrols: [{ gate: 'W4', after: 2 }, { gate: 'W0', after: 3 }] },
   gear: { taxi: true },
   lesson: {
     en: 'The bank never came into it. An address that other services write to can be written to by anybody, so every such message needs a signature with a shared secret, and the order has to be looked up before it is believed. The same message worked twice, too.',

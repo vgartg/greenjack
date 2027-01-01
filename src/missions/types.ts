@@ -1,6 +1,7 @@
 import type { Axis } from '../city/map';
 import type { Site } from '../cities/types';
 import type { Gear, Tool } from '../city/gear';
+import type { Ambush } from '../city/prey';
 import type { Chase, Outcome } from '../city/world';
 import type { Req, Res } from '../net/http';
 import type { Text } from '../ui/i18n';
@@ -58,7 +59,9 @@ export type PlaceKind =
   | 'scrapyard'
   | 'hotel'
   | 'substation'
-  | 'hideout';
+  | 'hideout'
+  | 'yard'
+  | 'pier';
 
 export interface Place {
   kind: PlaceKind;
@@ -101,6 +104,8 @@ export interface Mission {
   seed: number;
   /** The car is followed. It may stop, but it must not be caught. */
   chase?: Chase;
+  /** Somebody has to be stopped first. Then the car leaves. */
+  ambush?: Ambush;
   /** Seconds the car may take. It may stop on the way. */
   limit?: number;
   gear?: Gear;

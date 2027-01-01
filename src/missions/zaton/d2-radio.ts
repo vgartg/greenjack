@@ -37,8 +37,8 @@ export const radio: Mission = {
   route: ['N0', 'M-01', 'M-02', 'M-08', 'M-14', 'M-20', 'M-21', 'M-27', 'M-28', 'S3'],
   from: { kind: 'market', name: { en: 'Jeweller', ru: 'Ювелирный' } },
   to: { kind: 'garage', name: { en: 'Tyre shop', ru: 'Шиномонтаж' } },
-  seed: 33,
-  chase: { patrols: [{ gate: 'S1', after: 2 }, { gate: 'S5', after: 5 }] },
+  seed: 112,
+  chase: { patrols: [{ gate: 'S1', after: 3 }, { gate: 'S5', after: 7 }] },
   gear: { radio: true },
   lesson: {
     en: 'The standard does not say what two parameters with one name mean. Some programs take the first, some the last, some join them. Where one program checks and another acts, send the parameter twice and watch who takes which.',

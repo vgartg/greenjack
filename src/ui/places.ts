@@ -209,6 +209,42 @@ const DRAW: Record<PlaceKind, (g: Ctx, block: Block) => void> = {
     g.fillStyle = '#3b4540';
     for (let i = 0; i < 3; i++) g.fillRect(-0.55, 0.36 + i * 0.08, 1.1, 0.03);
   },
+  yard(g, block) {
+    g.fillStyle = '#a39d8c';
+    g.fillRect(-1.2, -1.25, 2.4, 2.15);
+    block(-1.2, -1.25, 2.4, 0.5, 3, '#9c7a66');
+    block(-1.2, -0.75, 0.45, 1.2, 3, '#8d6d5b');
+    // A tarpaulin over something with four wheels, and barrels.
+    block(0.1, -0.5, 0.9, 0.62, 1, '#5e7466');
+    g.fillStyle = 'rgba(255, 255, 255, .14)';
+    g.fillRect(0.1, -0.28, 0.9, 0.06);
+    for (const [x, y] of [[-0.5, -0.5], [-0.28, -0.42], [-0.46, -0.24]]) {
+      g.fillStyle = '#8a4a35';
+      disc(g, x, y, 0.1);
+      g.fillStyle = '#b06a4e';
+      disc(g, x - 0.02, y - 0.02, 0.05);
+    }
+  },
+  pier(g, block) {
+    g.fillStyle = '#6fa3ad';
+    g.fillRect(-1.25, -1.3, 2.5, 1.55);
+    g.strokeStyle = 'rgba(255, 255, 255, .35)';
+    g.lineWidth = 0.04;
+    g.beginPath();
+    for (const [x, y] of [[-1.05, -1.05], [0.75, -0.9], [-1, -0.2], [0.8, -0.15]]) {
+      g.moveTo(x, y);
+      g.quadraticCurveTo(x + 0.1, y - 0.08, x + 0.2, y);
+      g.quadraticCurveTo(x + 0.3, y + 0.08, x + 0.4, y);
+    }
+    g.stroke();
+    // Planks out into the water, a shed at the landward end.
+    block(-0.24, -1.25, 0.48, 1.55, 0.6, '#a98560');
+    g.fillStyle = 'rgba(60, 40, 25, .35)';
+    for (let y = -1.15; y < 0.28; y += 0.17) g.fillRect(-0.24, y, 0.48, 0.03);
+    block(-1.15, 0.3, 0.7, 0.5, 1.5, '#7b8f92');
+    g.fillStyle = '#e8e2d0';
+    for (const y of [-1.1, -0.5]) for (const x of [-0.28, 0.28]) disc(g, x, y, 0.06);
+  },
 };
 
 type Block = (x: number, y: number, w: number, h: number, tall: number, colour: string) => void;

@@ -6,6 +6,7 @@ import { timetable } from '../missions/kremen/k3-timetable';
 import { reset } from '../missions/kremen/k4-reset';
 import { diagnostics } from '../missions/kremen/k5-diagnostics';
 import { keystream } from '../missions/kremen/k6-keystream';
+import { transfer } from '../missions/kremen/k8-transfer';
 import { mainBoard } from '../missions/kremen/k7-main-board';
 import type { City } from './types';
 
@@ -21,6 +22,8 @@ export const kremen: City = {
     lorries: true,
     cols: [6, 14, 21, 30, 37, 45],
     rows: [4, 9, 15, 21, 28],
+    mishaps: true,
+    avenues: { W3: 2, W4: 2, N0: 2, N1: 2, N2: 3, N3: 2, N4: 2, N5: 2 },
     gone: ['M-09', 'M-15'],
     missing: ['M-08:M-10', 'M-14:M-16', 'M-03:M-21', 'M-19:M-25', 'M-23:M-29'],
   }),
@@ -42,10 +45,10 @@ export const kremen: City = {
       { box: [38, 22, 51, 33], style: 'houses' },
     ],
     landmarks: [
-      { kind: 'shaft', x: 8.8, y: 6.5 },
-      { kind: 'chimney', x: 43.4, y: 11.2 },
-      { kind: 'tanks', x: 39.7, y: 12.8 },
-      { kind: 'station', x: 25.5, y: 22.9 },
+      { kind: 'shaft', x: 9.6, y: 6.5 },
+      { kind: 'chimney', x: 42.4, y: 11 },
+      { kind: 'tanks', x: 40.3, y: 13 },
+      { kind: 'station', x: 25.5, y: 23.6 },
       { kind: 'church', x: 33.5, y: 12.2 },
     ],
     labels: [
@@ -57,5 +60,5 @@ export const kremen: City = {
     ],
     seed: 77,
   },
-  missions: [detour, directory, timetable, reset, diagnostics, keystream, mainBoard],
+  missions: [detour, directory, timetable, reset, diagnostics, transfer, keystream, mainBoard],
 };

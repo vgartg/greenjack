@@ -4,6 +4,7 @@ import { blackout } from '../missions/zaton/d4-blackout';
 import { boards } from '../missions/zaton/d1-boards';
 import { crossing } from '../missions/zaton/d3-crossing';
 import { doors } from '../missions/zaton/d6-doors';
+import { motorcade } from '../missions/zaton/d11-motorcade';
 import { everything } from '../missions/zaton/d10-everything';
 import { factory } from '../missions/zaton/d7-factory';
 import { radio } from '../missions/zaton/d2-radio';
@@ -25,6 +26,8 @@ export const zaton: City = {
   map: new CityMap({
     cols: [5, 13, 20, 29, 37, 46],
     rows: [4, 10, 19, 24, 29],
+    mishaps: true,
+    avenues: { W1: 2, N0: 2, N1: 2, N2: 2, N3: 2, N4: 3, N5: 2 },
     // Three drawbridges over the river.
     missing: ['M-07:M-13', 'M-09:M-15', 'M-11:M-17'],
   }),
@@ -63,5 +66,5 @@ export const zaton: City = {
     ],
     seed: 23,
   },
-  missions: [boards, radio, crossing, blackout, rubbish, doors, factory, shift, threeWays, everything],
+  missions: [boards, radio, crossing, blackout, rubbish, doors, factory, motorcade, shift, threeWays, everything],
 };

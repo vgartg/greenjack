@@ -41,8 +41,8 @@ export const rubbish: Mission = {
   route: ['W3', 'M-19', 'M-20', 'M-14', 'M-15', 'M-16', 'M-17', 'M-23', 'M-24', 'M-30', 'S5'],
   from: { kind: 'bank', name: { en: 'Savings bank', ru: 'Сберкасса' } },
   to: { kind: 'scrapyard', name: { en: 'Scrapyard', ru: 'Автосвалка' } },
-  seed: 11,
-  chase: { patrols: [{ gate: 'N4', after: 2 }, { gate: 'N3', after: 4 }] },
+  seed: 65,
+  chase: { patrols: [{ gate: 'N4', after: 5 }, { gate: 'N3', after: 5 }] },
   gear: { trucks: 3 },
   lesson: {
     en: 'The app shows residents one query, and the schema listed everything else. With GraphQL start from the schema and read the mutations. If it is closed, misspell a name: many servers suggest the right one.',

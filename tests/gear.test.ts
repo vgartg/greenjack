@@ -19,12 +19,12 @@ const wait = (g: Game, seconds: number, each?: () => void) => {
 
 describe('devices', () => {
   test('are introduced one at a time, then together, then with a choice', () => {
-    const zaton = cities.find((c) => c.id === 'zaton')!;
-    const kinds = zaton.missions.map((m) => toolsOf(m).length);
+    const zaton = cities.find((c) => c.id === 'zaton')!.missions.filter((m) => !m.ambush);
+    const kinds = zaton.map((m) => toolsOf(m).length);
     expect(kinds.slice(0, 6)).toEqual([1, 1, 1, 1, 1, 1]);
-    expect(new Set(zaton.missions.slice(0, 6).flatMap(toolsOf)).size).toBe(6);
+    expect(new Set(zaton.slice(0, 6).flatMap(toolsOf)).size).toBe(6);
     expect(kinds.slice(6, 8)).toEqual([2, 2]);
-    for (const m of zaton.missions.slice(8)) expect(m.ways!.length).toBe(3);
+    for (const m of zaton.slice(8)) expect(m.ways!.length).toBe(3);
   });
 
   test('yasen: posts, cameras and the tram come alone first', () => {
@@ -181,10 +181,9 @@ describe('devices', () => {
   test('green to all: two cars meet, the junction shuts, and the two nearest patrols go there', () => {
     const g = play(byId('convoy'));
     const { world } = g;
-    wait(g, 20);
+    wait(g, 26);
     world.launch();
-    wait(g, 11);
-    expect(world.patrols.length).toBe(3);
+    wait(g, 5);
     expect(world.act('crash', 'M-99')).toBe('none');
     expect(world.act('crash', 'M-10')).toBe('done');
     const signal = world.signals.get('M-10')!;
@@ -192,13 +191,16 @@ describe('devices', () => {
     expect(world.act('crash', 'M-09')).toBe('busy');
     let called = 0;
     let stood = 0;
-    wait(g, 12, () => {
+    let after = 0;
+    wait(g, 14, () => {
+      after = Math.max(after, world.patrols.length);
       if (world.wreck?.stage !== 'crashed') return;
       called = Math.max(called, world.wreck.called.length);
       stood += DT;
       for (const c of world.wreck.cars) expect(c.v).toBe(0);
     });
     expect(stood).toBeGreaterThan(1);
+    expect(after).toBe(3);
     expect(called).toBe(2);
     wait(g, LASTS.crash);
     expect(world.wreck).toBeNull();

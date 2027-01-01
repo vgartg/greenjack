@@ -2,6 +2,7 @@ import type { Site } from './cities/types';
 import type { Axis, CityMap } from './city/map';
 import { findLane, placeBridge, placeCamera, placePost, placeSign, placeTram, shutLanes, toolsOf, type Tool } from './city/gear';
 import { plots, type Placed } from './city/places';
+import { stopsOf } from './city/stops';
 import { fits, streetOf, wayRound } from './city/way';
 import { World, type Devices, type Run } from './city/world';
 import { Trace } from './trace';
@@ -121,8 +122,9 @@ export class Game {
       crash: !!gear.crash,
       taxi: !!gear.taxi,
       shut: shutLanes(site),
+      stops: new Map(stopsOf(site, [...places, power, garage].filter((p) => !!p)).map((s) => [s.lane.key, s.s])),
     };
-    const world = new World(site.map, this.route, mission.seed, mission.chase ?? null, places, devices, mission.limit, mission.traffic, !!mission.free);
+    const world = new World(site.map, this.route, mission.seed, mission.chase ?? null, places, devices, mission.limit, mission.traffic, !!mission.free, this.past, mission.ambush ?? null);
     world.onRunEnd = (run) => this.events.runEnd?.(run);
     return world;
   }

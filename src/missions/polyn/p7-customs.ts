@@ -50,7 +50,7 @@ export const customs: Mission = {
   from: { kind: 'warehouse', name: { en: 'Customs yard', ru: 'Двор таможни' } },
   via: [{ after: 'M-08', place: { kind: 'market', name: { en: 'Spice row', ru: 'Ряд специй' } } }],
   to: { kind: 'hideout', name: { en: 'Steppe road', ru: 'Степная дорога' } },
-  seed: 3,
+  seed: 4,
   chase: {
     patrols: [
       { gate: 'W1', after: 2 },

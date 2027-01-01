@@ -24,6 +24,7 @@ import { Radio } from '../radio';
 import { freeHash, freeMission, setupOf, townIn, type Setup } from '../sandbox';
 import { load, store } from '../storage';
 import { chapterOf, chapters, storyOf } from '../story';
+import { cast, type Cast } from '../story/cast';
 import { EDITOR, isDoc, levelHash, PAPER, paperHash, SHELF, slugIn } from './addresses';
 import { Air } from './air';
 import { copyFrom } from './answer';
@@ -33,6 +34,7 @@ import { coachLine, coachView, FIRST, nextClick, type Stage } from './coach';
 import { Console } from './console';
 import type { Hit } from './devices';
 import { h, refs, type Uses } from './dom';
+import { face } from './face';
 import { fixView } from './fix';
 import { footView } from './foot';
 import { levelBanner, levelVotes } from './guest';
@@ -449,7 +451,10 @@ export class App {
         this.board.ping(id);
         this.hideVerdict();
       },
-      runEnd: (run) => this.finish(run),
+      runEnd: (run) => {
+        this.finish(run);
+        this.told((run.state === 'arrived' && this.game.earned && storyOf(mission)?.who) || 'rook');
+      },
       tried: () => !mission.case && this.step('try'),
       replay: (what, answer) => this.console.print(`${what}: ${answer}`, 'echo'),
       refused: (host) => this.radio.refused(host),
@@ -606,7 +611,6 @@ export class App {
         night.quiet ? lampList(this.mission, this.progress.get(this.mission.id)) : undefined,
         night.quiet ? this.paperKey(this.mission) : undefined,
       );
-      this.verdict.classList.toggle('good', night.quiet);
       if (night.quiet) this.sound.home();
       else this.sound.fail();
     };
@@ -957,7 +961,6 @@ export class App {
     if (tool === 'memory') {
       const m = missions.find((x) => x.id === id)!;
       this.say(fill(t(S.left), { title: t(m.title) }), t(storyOf(m)!.talk), this.paperKey(m));
-      this.verdict.classList.add('plain');
       return;
     }
     if (this.desk) return this.say(t(S.watchOnly), t(S.watchOnlyText));
@@ -994,7 +997,8 @@ export class App {
     }
     if (!game.avoid(a, b)) {
       this.sound.no();
-      return this.say(t(S.wayNone), t(S.wayNoneText));
+      this.say(t(S.wayNone), t(S.wayNoneText));
+      return this.told('rook');
     }
     this.sound.relay();
     this.radio.rerouted();
@@ -1060,6 +1064,8 @@ export class App {
       this.say(fill(t(S.stopped), { id: run.at }), t(access ? S.stoppedText : S.stoppedLocked), again);
     } else if (run.state === 'caught') {
       this.say(fill(t(S.caught), { id: run.at.startsWith('M-') ? run.at : this.goal }), t(this.helpless(access) ?? (mission.gear ? S.gearCaught : S.caughtText)), again);
+    } else if (run.state === 'missed') {
+      this.say(t(S.missed), t(this.helpless(access) ?? S.missedText), again);
     } else if (run.state === 'late') {
       this.say(t(S.late), fill(t(this.helpless(access) ?? S.lateText), { id: run.at }), again);
     } else if (run.state === 'seen') {
@@ -1106,7 +1112,6 @@ export class App {
         ? h('button', { type: 'button', class: 'key', onclick: () => (this.hideVerdict(), this.show('fix')) }, t(S.toFix))
         : h('button', { type: 'button', class: 'key', onclick: () => this.next() }, t(S.next));
       this.say(t(mission.chase ? S.escaped : mission.limit ? S.inTime : S.arrived), fill(t(mission.chase || mission.limit ? S.escapedText : S.arrivedText), { t: Math.round(run.t), p: peak }) + ways + ` ${peak <= line ? t(S.unheard) : fill(t(S.heard), { q: line })}`, go, lampList(mission, this.progress.get(mission.id)), this.paperKey(mission));
-      this.verdict.classList.add('good');
       if (mission.day) this.endShift(mark.hints);
     }
   }
@@ -1169,7 +1174,6 @@ export class App {
   }
 
   private say(title: string, text: string, action?: HTMLElement, lamps?: HTMLElement, more?: HTMLElement) {
-    this.verdict.classList.remove('good', 'plain');
     this.verdict.replaceChildren(
       h('div', {}, h('b', {}, title), h('p', {}, ...refs(text)), lamps ?? null),
       ...(more ? [more] : []),
@@ -1180,8 +1184,13 @@ export class App {
     this.verdict.scrollIntoView({ block: 'nearest' });
   }
 
+  /** Somebody from the car says it. */
+  private told(who: Cast) {
+    this.verdict.prepend(face(cast[who].look));
+  }
+
   private hideVerdict() {
-    this.verdict.classList.remove('open', 'good');
+    this.verdict.classList.remove('open');
     this.verdict.replaceChildren();
   }
 
@@ -1269,7 +1278,6 @@ export class App {
     const { world, mission } = this.game;
     const list = world.notes.slice(0, 4).map((n) => this.noted(n)).join(', ');
     this.say(t(S.watchers), fill(t(S.watchersText), { light: mission.chase ? 4.5 : 9, line: quietLine(mission) }) + (list ? ` ${fill(t(S.watchersLast), { list })}` : ''));
-    this.verdict.classList.add('plain');
   }
 
   private idle(access: boolean): string {
@@ -1280,6 +1288,17 @@ export class App {
     const { aim } = this.gear;
     if (!owns(aim)) return t(S.openGear);
     return t({ light: S.aimLight, radio: S.aimRadio, truck: S.aimTruck, crash: S.aimCrash, taxi: S.aimTaxi }[aim]);
+  }
+
+  /** Where those the crew waits for are going. */
+  private onTheHook(): string {
+    const { world } = this.game;
+    const prey = world.prey!;
+    if (prey.stage === 'taken') return fill(t(S.taking), { n: Math.ceil(prey.wait) });
+    const way = world.preyWay;
+    const first = prey.cars[0];
+    const on = way.includes(prey.lane) || prey.cars.some((c) => c.lane === prey.lane);
+    return fill(t(on ? S.luringOn : S.luringOff), { who: t(prey.plan.name), id: first ? (first.inTurn && first.next ? first.next.to : first.lane.to) : prey.plan.from });
   }
 
   private onTheWay(id: string): string {
@@ -1297,9 +1316,12 @@ export class App {
     this.renderTimer();
     const { world, access } = this.game;
     const { run, car, heat } = world;
+    const { ambush } = this.mission;
     const text =
       run.state === 'countdown'
-        ? fill(t(run.t > COUNTDOWN ? S.waitGap : S.countdown), { n: Math.ceil(run.t) })
+        ? fill(t(ambush ? S.countdownAmbush : run.t > COUNTDOWN ? S.waitGap : S.countdown), { n: Math.ceil(run.t), who: ambush ? t(ambush.name) : '' })
+        : run.state === 'luring'
+          ? this.onTheHook()
         : run.state === 'driving' && car
           ? this.onTheWay(world.ahead.startsWith('M-') ? world.ahead : this.goal)
           : this.idle(access);
@@ -1312,7 +1334,7 @@ export class App {
     this.status.textContent = text;
     this.status.classList.toggle('hot', world.patrols.length > 0 && world.danger < 7);
     const { desk } = this;
-    this.launch.textContent = t(!desk ? S.launch : world.running ? S.nightSkip : desk.question ? S.nightWas : S.night);
+    this.launch.textContent = t(!desk ? (ambush ? S.launchAmbush : S.launch) : world.running ? S.nightSkip : desk.question ? S.nightWas : S.night);
     this.launch.disabled = world.running && !desk;
     this.gauge.parentElement!.hidden = !!desk || !!this.setup;
     const line = quietLine(this.mission);

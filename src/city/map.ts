@@ -56,8 +56,8 @@ export interface Plan {
   lorries?: boolean;
   /** Streets with one direction, from the first junction to the second: `M-08:M-09`. */
   oneway?: string[];
-  /** Avenues from edge to edge with two lanes each way: the first of their gates, `W4` or `N6`. */
-  avenues?: string[];
+  /** Streets from edge to edge with more than one lane each way: the first of their gates and how many, `W4: 2`. */
+  avenues?: Record<string, number>;
   /** Cars break down and bump into each other here. */
   mishaps?: boolean;
 }
@@ -68,14 +68,13 @@ export const HEIGHT = 33;
 export const ROAD_HALF = 0.8;
 export const BOX = 1;
 const LANE = 0.4;
-/** From one row of an avenue to the next, and half of such a street. */
-export const ROW = 0.8;
-export const WIDE_HALF = ROAD_HALF + ROW;
+/** From one row of an avenue to the next. */
+export const ROW = 0.6;
 /** A roundabout needs more room: where the streets end, and how far from the middle the cars go. */
 export const RIM = 2.1;
 export const RING = 1.3;
 /** Where a street along this axis ends at a junction: wider streets across need more room. */
-export const edge = (n: Node, axis: Axis) => (n.gate ? 0 : n.round ? RIM : (axis === 'EW' ? n.ns : n.ew) ? BOX + ROW : BOX);
+export const edge = (n: Node, axis: Axis) => (n.gate ? 0 : n.round ? RIM : BOX + ((axis === 'EW' ? n.ns : n.ew) ?? ROAD_HALF) - ROAD_HALF);
 /** Half the width of a street. */
 export const halfOf = (a: Node, b: Node) => (a.y === b.y ? a.ew : a.ns) ?? ROAD_HALF;
 
@@ -95,13 +94,15 @@ export class CityMap {
     this.missing = new Set(plan.missing);
     this.oneway = new Set(plan.oneway);
     const rounds = new Set(plan.rounds);
-    const wide = new Set(plan.avenues);
+    const half = (gate: string) => {
+      const lanes = plan.avenues?.[gate] ?? 1;
+      return lanes > 1 ? ROAD_HALF + ROW * (lanes - 1) : undefined;
+    };
     const id = (r: number, c: number) => 'M-' + String(r * cols.length + c + 1).padStart(2, '0');
     const add = (name: string, x: number, y: number, gate: boolean) => {
       if (gone.has(name)) return;
-      const ns = wide.has(`N${cols.indexOf(x)}`);
-      const ew = wide.has(`W${rows.indexOf(y)}`);
-      this.nodes.set(name, { id: name, x, y, gate, ...(rounds.has(name) && { round: true }), ...(ns && { ns: WIDE_HALF }), ...(ew && { ew: WIDE_HALF }) });
+      const [ns, ew] = [half(`N${cols.indexOf(x)}`), half(`W${rows.indexOf(y)}`)];
+      this.nodes.set(name, { id: name, x, y, gate, ...(rounds.has(name) && { round: true }), ...(ns && { ns }), ...(ew && { ew }) });
       this.lanesFrom.set(name, []);
     };
     rows.forEach((y, r) => cols.forEach((x, c) => add(id(r, c), x, y, false)));
@@ -142,8 +143,9 @@ export class CityMap {
     const cutA = edge(a, axis);
     const cutB = edge(b, axis);
     // Traffic keeps to the right. With nobody coming it has both halves of the street.
-    const wide = halfOf(a, b) > ROAD_HALF;
-    const side = wide ? LANE + ROW : LANE;
+    const many = Math.round((halfOf(a, b) - ROAD_HALF) / ROW) + 1;
+    const alone = many < 2 && this.isOneway(a.id, b.id);
+    const side = alone ? ROW / 2 : LANE + ROW * (many - 1);
     const ox = -dy * side;
     const oy = dx * side;
     const x0 = a.x + dx * cutA + ox;
@@ -165,7 +167,7 @@ export class CityMap {
       x: b.x,
       y: b.y,
       round: !!b.round,
-      rows: wide || this.isOneway(a.id, b.id) ? 2 : 1,
+      rows: alone ? 2 : many,
     };
     this.lanes.set(lane.key, lane);
     this.lanesFrom.get(a.id)!.push(lane);

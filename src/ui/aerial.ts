@@ -2,6 +2,7 @@ import { FOOTPRINT, type Hsl, type Landmark, type Look, type Site, type Style } 
 import type { Placed } from '../city/places';
 import { edge, halfOf, HEIGHT, RING, ROAD_HALF, ROW, WIDTH, type CityMap, type Node } from '../city/map';
 import { rng, type Rng } from '../city/rng';
+import { DEEP, LONG, stopsOf, type Stop } from '../city/stops';
 import { inside, type Point } from '../city/shapes';
 import { drawLandmark, landmarkLights } from './landmarks';
 import { drawPlace } from './places';
@@ -38,10 +39,13 @@ export function paintAerial(g: Ctx, site: Site, places: Placed[] = []) {
   }
   const taken = new Taken(map, look);
   for (const { box: b } of places) taken.reserve(...b);
+  const stops = stopsOf(site, places);
+  for (const { box: b } of stops) taken.reserve(...b);
   const houses = build(taken, look, rnd);
   paintLots(g, houses, look);
   for (const l of look.landmarks) if (l.kind === 'runway' || l.kind === 'salt') drawLandmark(g, l);
   paintStreets(g, map, look, new Set([...walkStreets(site), ...railStreets(site)]));
+  for (const stop of stops) paintStop(g, stop);
   paintWalks(g, site);
   paintRails(g, site);
   paintShadows(g, houses);
@@ -214,7 +218,10 @@ function paintStreets(g: Ctx, { streets, lanes, junctions, nodes }: CityMap, loo
     g.fillStyle = colour;
     for (const [a, b] of streets) {
       const half = halfOf(a, b) + more;
-      g.fillRect(a.x - half + off, a.y - half + off, b.x - a.x + half * 2, b.y - a.y + half * 2);
+      // At its ends a street goes as far as the one across is wide.
+      const [p, q] = [a, b].map((n) => ((a.y === b.y ? n.ns : n.ew) ?? ROAD_HALF) + more);
+      if (a.y === b.y) g.fillRect(a.x - p + off, a.y - half + off, b.x - a.x + p + q, half * 2);
+      else g.fillRect(a.x - half + off, a.y - p + off, half * 2, b.y - a.y + p + q);
     }
   };
   // Bridges throw a shadow on the water.
@@ -249,7 +256,7 @@ function paintStreets(g: Ctx, { streets, lanes, junctions, nodes }: CityMap, loo
   g.fillStyle = 'rgba(255, 255, 255, .035)';
   for (const l of lanes.values()) {
     const back = (l.axis === 'EW' ? -l.dx : l.dy) * ROW;
-    for (const o of l.rows > 1 ? [-0.16, 0.16, back - 0.16, back + 0.16] : [-0.16, 0.16]) {
+    for (const o of Array.from({ length: l.rows }, (_, i) => [back * i - 0.16, back * i + 0.16]).flat()) {
       if (l.axis === 'EW') g.fillRect(Math.min(l.x0, l.x1), l.y0 + o - 0.05, l.len, 0.1);
       else g.fillRect(l.x0 + o - 0.05, Math.min(l.y0, l.y1), 0.1, l.len);
     }
@@ -275,13 +282,14 @@ function paintStreets(g: Ctx, { streets, lanes, junctions, nodes }: CityMap, loo
   g.setLineDash([0.34, 0.62]);
   g.lineWidth = 0.05;
   for (const l of lanes.values()) {
-    if (l.rows < 2) continue;
-    const [x, y] = [(l.dy * ROW) / 2, (-l.dx * ROW) / 2];
     const [a, b] = [l.from, l.to].map((n) => (nodes.get(n)!.gate ? 0 : 0.75));
-    g.beginPath();
-    g.moveTo(l.x0 + x + l.dx * a, l.y0 + y + l.dy * a);
-    g.lineTo(l.x1 + x - l.dx * b, l.y1 + y - l.dy * b);
-    g.stroke();
+    for (let row = 1; row < l.rows; row++) {
+      const [x, y] = [l.dy * ROW * (row - 0.5), -l.dx * ROW * (row - 0.5)];
+      g.beginPath();
+      g.moveTo(l.x0 + x + l.dx * a, l.y0 + y + l.dy * a);
+      g.lineTo(l.x1 + x - l.dx * b, l.y1 + y - l.dy * b);
+      g.stroke();
+    }
   }
   g.setLineDash([]);
   // Zebra crossings behind the stop line.
@@ -328,6 +336,40 @@ function paintStreets(g: Ctx, { streets, lanes, junctions, nodes }: CityMap, loo
   });
 }
 
+
+/** A bay beside the street, a zigzag on it, and a glass shelter on the pavement. */
+function paintStop(g: Ctx, { lane, x, y }: Stop) {
+  g.save();
+  g.translate(x, y);
+  // The street is above, the pavement below.
+  g.rotate(Math.atan2(lane.dy, lane.dx));
+  const top = -0.45;
+  const half = LONG / 2;
+  g.fillStyle = '#4c5052';
+  g.beginPath();
+  g.moveTo(-half - 0.35, top - 0.02);
+  g.lineTo(-half + 0.1, top + DEEP);
+  g.lineTo(half - 0.1, top + DEEP);
+  g.lineTo(half + 0.35, top - 0.02);
+  g.fill();
+  g.strokeStyle = '#f0c93a';
+  g.lineWidth = 0.05;
+  g.setLineDash([0.16, 0.12]);
+  g.strokeRect(-half + 0.15, top + 0.03, LONG - 0.3, DEEP - 0.1);
+  g.setLineDash([]);
+  g.fillStyle = 'rgba(0, 0, 0, .28)';
+  g.fillRect(-0.72 + 0.08, top + DEEP + 0.14, 1.3, 0.32);
+  g.fillStyle = '#9fc3c8';
+  g.fillRect(-0.72, top + DEEP + 0.06, 1.3, 0.3);
+  g.fillStyle = '#37474b';
+  g.fillRect(-0.72, top + DEEP + 0.3, 1.3, 0.06);
+  // The board with the letter of the stop.
+  g.fillStyle = '#1e6fb8';
+  g.fillRect(0.78, top + DEEP + 0.04, 0.26, 0.26);
+  g.fillStyle = '#fff';
+  g.fillRect(0.84, top + DEEP + 0.1, 0.14, 0.14);
+  g.restore();
+}
 
 /** Grass in the middle of a roundabout, with a kerb, flowers and a mast. */
 function paintIsland(g: Ctx, { x, y }: Node, look: Look) {

@@ -5,6 +5,7 @@ import { postcard } from '../missions/zlatov/z3-postcard';
 import { receipt } from '../missions/zlatov/z2-receipt';
 import { vault } from '../missions/zlatov/z4-vault';
 import { asterisk } from '../missions/zlatov/z5-asterisk';
+import { cashvan } from '../missions/zlatov/z9-cashvan';
 import { convoy } from '../missions/zlatov/z8-convoy';
 import { double } from '../missions/zlatov/z7-double';
 import { pileup } from '../missions/zlatov/z6-pileup';
@@ -23,6 +24,8 @@ export const zlatov: City = {
   map: new CityMap({
     cols: [6, 15, 22, 27, 38, 45],
     rows: [4, 10, 17, 24, 29],
+    mishaps: true,
+    avenues: { W1: 2, W2: 2, N0: 3, N1: 2, N5: 2 },
     // Three bridges over the canal and no more.
     missing: ['M-19:M-25', 'M-21:M-27', 'M-04:M-05', 'M-28:M-29'],
   }),
@@ -44,8 +47,8 @@ export const zlatov: City = {
     landmarks: [
       { kind: 'bank', x: 10.5, y: 6.8 },
       { kind: 'theatre', x: 10.5, y: 12.9, paint: '#a5583f' },
-      { kind: 'police', x: 41.5, y: 12.4 },
-      { kind: 'station', x: 41.5, y: 20 },
+      { kind: 'police', x: 41.5, y: 12.8 },
+      { kind: 'station', x: 41.2, y: 20 },
       { kind: 'fountain', x: 24.5, y: 7 },
       { kind: 'ferris', x: 10.5, y: 20.4 },
     ],
@@ -62,5 +65,5 @@ export const zlatov: City = {
     ],
     seed: 9,
   },
-  missions: [alarm, asterisk, pileup, receipt, double, postcard, convoy, vault],
+  missions: [alarm, asterisk, pileup, receipt, double, postcard, cashvan, convoy, vault],
 };

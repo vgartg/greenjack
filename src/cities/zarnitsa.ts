@@ -22,6 +22,8 @@ export const zarnitsa: City = {
   map: new CityMap({
     cols: [6, 14, 21, 30, 38, 45],
     rows: [4, 10, 17, 23, 29],
+    mishaps: true,
+    avenues: { W1: 2, W2: 2, N0: 3, N1: 2, N2: 2, N3: 2, N5: 3 },
     // The lake, and two quiet corners.
     missing: ['M-15:M-16', 'M-02:M-08', 'M-23:M-29'],
   }),
@@ -50,9 +52,9 @@ export const zarnitsa: City = {
     ],
     ships: [],
     labels: [
-      { x: 10, y: 13.6, text: { en: 'BOTANIC GARDEN', ru: 'БОТАНИЧЕСКИЙ САД' } },
+      { x: 10.4, y: 13.6, text: { en: 'GARDENS', ru: 'БОТСАД' } },
       { x: 25.5, y: 7.2, text: { en: 'INSTITUTES', ru: 'ИНСТИТУТЫ' } },
-      { x: 17.5, y: 26, text: { en: 'ACADEMY', ru: 'АКАДЕМГОРОДОК' } },
+      { x: 17.5, y: 26, text: { en: 'ACADEMY', ru: 'АКАДЕМИЯ' } },
       { x: 41.5, y: 20, text: { en: 'TECHNOPARK', ru: 'ТЕХНОПАРК' } },
     ],
     seed: 41,

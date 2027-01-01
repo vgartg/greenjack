@@ -40,8 +40,8 @@ export const crossing: Mission = {
   route: ['N2', 'M-03', 'M-09', 'M-10', 'M-16', 'M-22', 'M-21', 'M-20', 'M-19', 'W3'],
   from: { kind: 'bank', name: { en: 'River Bank', ru: 'Речбанк' } },
   to: { kind: 'villa', name: { en: 'Summer house', ru: 'Дача' } },
-  seed: 27,
-  chase: { patrols: [{ gate: 'N0', after: 3 }, { gate: 'S4', after: 4 }] },
+  seed: 103,
+  chase: { patrols: [{ gate: 'N0', after: 2 }, { gate: 'S4', after: 4 }] },
   gear: { bridges: [{ id: 'B1', street: 'M-08:M-14' }, { id: 'B2', street: 'M-10:M-16' }, { id: 'B3', street: 'M-12:M-18' }] },
   lesson: {
     en: 'The numbers go up one by one, so anybody can guess the next. When you get an order number, an invite or a reset link, take two in a row and compare them.',
