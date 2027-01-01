@@ -160,6 +160,10 @@ ResponseEntity<?> alarm(...)`, 'Repeat a refused request with POST, PUT, PATCH a
 log.info("request %s headers %s", url,
   {k: "***" if k.lower() in SECRET else v
    for k, v in headers.items()})`, 'In your own logs search for Bearer, password=, token= and eyJ. Do the same with what the browser sends to error trackers.', 'В своих журналах поищи Bearer, password=, token= и eyJ. То же сделай с тем, что браузер шлёт в сбор ошибок.', sheet('Logging', 'Logging')),
+  444: d('Node.js', `// front server: counts by Content-Length
+upstream.write(req.raw);      // both lengths go on`, `const body = await readAll(req);
+upstream.write(build(req.method, req.url, clean(req.headers), body));
+// one Content-Length, no Transfer-Encoding`, 'Send a request with both Content-Length and Transfer-Encoding to a test copy. If the next, harmless request gets a strange answer, the servers disagree about where a request ends.', 'Отправь на тестовую копию запрос, где есть и Content-Length, и Transfer-Encoding. Если следующий, безобидный запрос получит странный ответ, серверы по-разному понимают, где кончается запрос.', ps('Request smuggling', 'request-smuggling')),
   294: d('Python', `if verify(msg, sig): open_gate(msg["id"])`, `if not verify(msg, sig): raise Refused
 if abs(now() - msg["at"]) > 30: raise Refused
 if not seen.add(msg["nonce"]): raise Refused

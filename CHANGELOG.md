@@ -2,6 +2,14 @@
 
 Every release has a tag and a section here. The number stands under the name of the game and leads to its release.
 
+## 2.19.0
+
+- The other side has twenty cases instead of six, in four levels: easy, medium, hard and two with a star. New holes there: an unsigned pass, path traversal, a replayed order, mass assignment, file upload, a poisoned password letter, command injection, the key of a dismissed employee, stored XSS, web cache deception, a race between two servers, SSRF, request smuggling and prototype pollution.
+- The attacker no longer comes back every night. A patch is tried by whoever fits the story: the thief, hired testers, a copycat, people after a reward, or a test bench. Each has a car of another colour.
+- From the medium level on you choose the log yourself. In the hard cases nobody explains why a patch has failed, and with a star the report only counts the attacks that got through.
+- The variants of a patch are shuffled, so the place in the list no longer gives the right one away.
+- The new cases have no voices yet. They follow in the next version.
+
 ## 2.18.0
 
 - Mission of the week: two holes one after the other and a patrol, new every Monday. There is a list of everybody who got through, and hints are there for those who want them.

@@ -15,7 +15,8 @@ describe('every mission', () => {
     expect(() => siteOf(m).map.routeLanes(m.route)).not.toThrow();
     for (const { hints } of m.ways ?? [m]) {
       expect(hints.length).toBeGreaterThanOrEqual(3);
-      expect(hints.length).toBeLessThanOrEqual(5);
+      // A case has one hint for every question and one for the patch.
+      expect(hints.length).toBeLessThanOrEqual(m.case ? m.case.questions.length + 1 : 5);
     }
     if (m.ways) expect(m.hints).toHaveLength(0);
     if (cityOf(m).id === 'kremen') expect(m.chain!.length).toBeGreaterThanOrEqual(2);

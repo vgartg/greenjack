@@ -93,6 +93,7 @@ export const sprayed: Mission = {
   },
   create: () => ({ hosts: {} }),
   case: {
+    level: 1,
     logs: [
       { id: 'auth', name: { en: 'Logins', ru: 'Входы' } },
       { id: 'signals', name: { en: 'Signals', ru: 'Светофоры' } },
@@ -171,6 +172,13 @@ export const sprayed: Mission = {
   res.cookie('sid', open(user)).end()
 })`,
     ],
+    check: {
+      kind: 'copy',
+      text: {
+        en: 'The story was in the paper, with the word “harbour”. By noon somebody had written a script and posted it on a forum. Another car will try it tonight.',
+        ru: 'История попала в газету вместе со словом «гавань». К обеду кто-то написал скрипт и выложил на форум. Этой ночью его опробует уже другая машина.',
+      },
+    },
     waves: [
       { name: { en: 'The same again', ru: 'То же самое ещё раз' }, run: (s) => spray(s, 20, 11) },
       { name: { en: 'One try an hour', ru: 'По одной попытке в час' }, run: (s) => spray(s, 3600, 120) },

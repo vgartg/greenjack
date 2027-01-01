@@ -1,4 +1,5 @@
 import type { Account } from '../account';
+import { LEVELS } from '../cases/levels';
 import { cities, cityBefore, cityOf, gradeOf, grades, isOpen, toOpen, watch } from '../cities';
 import type { City } from '../cities/types';
 import { daily } from '../daily';
@@ -187,7 +188,7 @@ export class Region {
         { class: 'about' },
         h('h3', {}, t(city.name)),
         h('p', {}, t(city.about)),
-        made ? null : h('p', { class: 'knows' }, h('b', {}, fill(t(S.gradeOf), { n: gradeOf(city) + 1, all: grades.length })), ` ${t(grades[gradeOf(city)].knows)}`),
+        made || city === watch ? null : h('p', { class: 'knows' }, h('b', {}, fill(t(S.gradeOf), { n: gradeOf(city) + 1, all: grades.length })), ` ${t(grades[gradeOf(city)].knows)}`),
         open && !made ? h('p', { class: 'intro' }, t(chapterOf(city.missions[0])!.intro)) : null,
         open || !before ? null : h('p', { class: 'gate' }, fill(t(S.shut), { city: t(before.name), n: done, all: toOpen(before) })),
         made && this.todayKey(city.missions.at(-1)!),
@@ -197,10 +198,11 @@ export class Region {
       city.id !== 'weekly' && h(
         'ol',
         {},
-        ...city.missions.map((m, i) => {
+        ...city.missions.flatMap((m, i) => {
           const on = lampsOf(progress, m);
           const weakness = m.weakness && on[0] ? t(m.weakness.name) : '';
-          return h(
+          const level = m.case && m.case.level !== city.missions[i - 1]?.case?.level ? LEVELS[m.case.level] : null;
+          const item = h(
             'li',
             {},
             h(
@@ -220,6 +222,7 @@ export class Region {
               h('span', { class: 'spoken' }, lampWords(on, m)),
             ),
           );
+          return level ? [h('li', { class: 'level' }, h('b', {}, t(level.name)), h('span', {}, t(level.how))), item] : [item];
         }),
       ),
     );

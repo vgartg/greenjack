@@ -1,3 +1,4 @@
+import { LEVELS } from '../cases/levels';
 import type { Game } from '../game';
 import { opened, type Mark, type WayMark } from '../marks';
 import { cities, cityOf } from '../cities';
@@ -66,7 +67,8 @@ export function taskView(game: Game, mark: Mark, byHeart: { seen: Record<string,
     ),
     h('p', { class: 'goal' }, fill(t(mission.case ? S.caseGoal : mission.ambush ? S.goalAmbush : mission.chase ? S.goalChase : mission.limit ? S.goalLimit : S.goal), { a: letters[0], z: letters[letters.length - 1], n: mission.limit ?? 0, ...(mission.ambush && { who: t({ en: mission.ambush.name.en.toLowerCase(), ru: mission.ambush.name.ru }), at: mission.ambush.at.replace(':', t({ en: ' and ', ru: ' и ' })) }) }), ...(mission.gear?.cameras ? [' ', t(S.goalUnseen)] : []), ...(mission.chase?.unseen ? [' ', fill(t(S.goalAlone), { z: letters[letters.length - 1], n: mission.chase.unseen })] : [])),
     !!mission.case && h('h3', {}, t(S.caseHow)),
-    !!mission.case && h('ol', {}, ...[S.caseHow1, S.caseHow2, S.caseHow3].map((x) => h('li', {}, t(x)))),
+    !!mission.case && h('ol', {}, ...[S.caseHow1, S.caseHow2, S.caseHow3].map((x) => h('li', {}, fill(t(x), { n: mission.case!.questions.length })))),
+    !!mission.case && h('p', { class: 'note' }, h('b', {}, `${t(LEVELS[mission.case.level].name)}.`), ` ${t(LEVELS[mission.case.level].how)}`),
     !mission.case && mark.solved && h('p', { class: 'best' }, fill(t(S.best), { p: mark.quiet })),
     h('h3', {}, t(S.known)),
     h('ul', {}, ...mission.known.map((k) => h('li', {}, ...rich(t(k), act.use)))),

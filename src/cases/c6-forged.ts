@@ -75,6 +75,7 @@ export const forged: Mission = {
   },
   create: () => ({ hosts: {} }),
   case: {
+    level: 2,
     logs: [
       { id: 'app', name: { en: 'Journal', ru: 'Журнал' } },
       { id: 'access', name: { en: 'Web server', ru: 'Веб-сервер' } },
@@ -162,6 +163,13 @@ app.post('/old/phase', (req, res) => {`,
   res.end()
 })`,
     ],
+    check: {
+      kind: 'bench',
+      text: {
+        en: 'Whoever framed Lind has read the paper and gone quiet. The patch is tried on a copy: the same false lines, the same old door, and the lights of the bench.',
+        ru: 'Тот, кто подставил Линд, прочитал газету и затих. Заплатку проверят на копии: те же ложные строки, та же старая дверь и светофоры стенда.',
+      },
+    },
     waves: [
       { name: { en: 'Through the old door from another address', ru: 'Через старую дверь с другого адреса' }, run: raid('192.0.2.31') },
       { name: { en: 'A short false line in the journal', ru: 'Короткая ложная строка в журнале' }, run: forge('x\n02:15:01 #9 M-07 NS by t.lind') },

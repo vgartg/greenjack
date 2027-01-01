@@ -3391,6 +3391,10 @@ progress::-moz-progress-bar {
 }
 
 @media (max-width: 520px) {
+  .streams {
+    flex-wrap: wrap;
+  }
+
   .streams button {
     flex: 1 1 auto;
     padding-inline: 6px;
@@ -3590,6 +3594,7 @@ progress::-moz-progress-bar {
 
 .streams {
   display: flex;
+  flex-wrap: wrap;
   gap: 2px;
   padding: 12px 20px 0;
 }
@@ -4014,6 +4019,47 @@ mark {
 
 .night .bad b {
   background: #b3261a;
+}
+
+/* Who is going to try the patch */
+.patch .check {
+  margin-top: 20px;
+}
+
+.patch .check h3,
+.patch .check p {
+  margin: 0 0 8px;
+}
+
+.night .tried {
+  margin: 0;
+  padding: 7px 0;
+  border-top: 1px solid var(--hair);
+}
+
+.night .tried.bad {
+  color: var(--bad);
+}
+
+/* Another level of the other side, in the header */
+.pick.range {
+  width: 56px;
+  font-size: 15px;
+}
+
+.pick.range:not(:has(.lamps)) {
+  padding-top: 0;
+}
+
+.city li.level {
+  grid-column: 1 / -1;
+  margin-top: 14px;
+  line-height: 1.4;
+}
+
+.city li.level b {
+  display: block;
+  font: 600 18px/1.3 var(--head);
 }
 
 /* Shift of the day: a leaf of the calendar in the header, a wide card in the list */
@@ -5829,6 +5875,69 @@ button.node:hover {
 @media (min-width: 761px) and (max-width: 1100px) {
   .pick {
     width: 28px;
+  }
+}
+
+/* The other side: twenty missions next to a long name. */
+@media (min-width: 761px) and (max-width: 1420px) {
+  nav:has(.range) {
+    gap: 3px;
+  }
+
+  nav:has(.range) .pick {
+    width: 26px;
+    font-size: 18px;
+  }
+
+  nav .pick.range {
+    width: 36px;
+    font-size: 13px;
+  }
+
+  header:has(.range) .town b {
+    font-size: 17px;
+  }
+}
+
+@media (min-width: 761px) and (max-width: 1290px) {
+  header:has(.range) {
+    gap: 9px;
+    padding-inline: 14px;
+  }
+
+  header:has(.range) .town {
+    padding-inline: 9px;
+  }
+
+  nav:has(.range) .pick {
+    width: 24px;
+  }
+
+  nav .pick.range {
+    width: 33px;
+  }
+}
+
+@media (min-width: 761px) and (max-width: 1060px) {
+  header:has(.range) {
+    gap: 6px;
+    padding-inline: 10px;
+  }
+
+  header:has(.range) .town span:not(.spoken) {
+    display: none;
+  }
+
+  header:has(.range) .town b {
+    font-size: 15px;
+  }
+
+  nav:has(.range) .pick {
+    width: 23px;
+  }
+
+  nav .pick.range {
+    width: 31px;
   }
 }
 

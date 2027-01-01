@@ -43,6 +43,11 @@ export class Desk {
     Object.assign(this, { log: kept.log, filter: kept.filter, patch: { ...this.patch, ...kept.patch }, nights: kept.nights, found });
   }
 
+  /** Nobody says which log to read. */
+  get hard() {
+    return this.mission.case!.level > 1;
+  }
+
   get question(): Question | null {
     return this.mission.case!.questions[this.found.length] ?? null;
   }
@@ -50,8 +55,8 @@ export class Desk {
   /** Points at a line. True if that answers the question. */
   answer(row: Row): boolean {
     const q = this.question;
-    if (!q || row.log !== q.log) return false;
-    const right = q.right.includes(row.tag);
+    if (!q || (row.log !== q.log && !this.hard)) return false;
+    const right = row.log === q.log && q.right.includes(row.tag);
     this.missed = right ? null : row;
     if (right) this.found.push(row);
     return right;
@@ -60,7 +65,7 @@ export class Desk {
   /** Why the last line was wrong. */
   get excuse() {
     const { missed, question } = this;
-    return missed && question ? (question.wrong[missed.tag] ?? question.wrong['*']) : null;
+    return missed && question && missed.log === question.log ? (question.wrong[missed.tag] ?? question.wrong['*']) : null;
   }
 
   choose(spot: string, variant: number) {

@@ -13,6 +13,10 @@ import { holesOf, missionsOf, skills } from '../src/skills';
 
 const kinds = [...new Set([...missions.flatMap(holesOf), ...holes.map((h) => h.weakness.cwe)])];
 
+test('no two missions share an address', () => {
+  expect(new Set(missions.map((m) => m.id)).size).toBe(missions.length);
+});
+
 test('every kind of hole belongs to one group and has a debrief', () => {
   for (const cwe of kinds) {
     expect(skills.filter((s) => s.cwe.includes(cwe)).map((s) => s.id), `CWE-${cwe}`).toHaveLength(1);

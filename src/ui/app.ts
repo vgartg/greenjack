@@ -55,6 +55,9 @@ import { Logs } from './logs';
 import { memories } from './memory';
 import { isPlayer, ME } from './names';
 import { toCity } from './page';
+import { CHECKS } from '../cases/check';
+import { LEVELS } from '../cases/levels';
+import type { Level } from '../cases/types';
 import { patchView } from './patch';
 import { countLamps, lampsOf, lampWords, numberOf, Region, townOf } from './region';
 import { RatingView } from './rating';
@@ -570,6 +573,7 @@ export class App {
     this.board.show(this.game, siteOf(mission));
     this.tune();
     this.replay = null;
+    this.board.paint = '';
     if (mission.case) this.openCase(byHeart, kept?.desk);
     this.strip.show(this.game);
     this.gear.show(this.game);
@@ -715,6 +719,7 @@ export class App {
     this.hideVerdict();
     this.follow(true);
     this.scroll.scrollIntoView({ block: 'nearest' });
+    this.board.paint = (traced && CHECKS[this.mission.case!.check.kind].paint) || '';
     this.replay = new Replay(this.game, night.raid);
     if (this.tab === 'patch') this.show('patch');
     this.game.world.onRunEnd = (run) => {
@@ -724,18 +729,21 @@ export class App {
       // A night without a patch proves nothing and costs nothing.
       if (Object.values(desk.patch).some(Boolean)) this.judge(night.quiet);
       if (this.tab !== 'logs') this.show(this.tab);
-      const title = night.quiet ? S.nightQuiet : night.raid ? S.nightIn : night.waves.some((w) => w.through) ? S.nightHole : S.nightGuest;
+      const words = CHECKS[this.mission.case!.check.kind];
+      const title = night.quiet ? words.held : night.raid ? words.through : night.waves.some((w) => w.through) ? words.hole : words.shutOut;
       const wave = night.waves.find((w) => w.through);
       const guest = night.guests.find((g) => !g.ok);
       const text = night.quiet
         ? fill(t(S.nightQuietText), { id: run.at || this.mission.route[1], n: night.waves.length })
         : wave
-          ? fill(t(S.nightInText), { name: t(wave.name) })
+          ? this.mission.case!.level > 3
+            ? fill(t(S.nightCount), { n: night.waves.filter((w) => w.through).length, all: night.waves.length })
+            : fill(t(S.nightInText), { name: t(wave.name) })
           : `${t(guest!.name)}: ${t(guest!.broken)}.`;
       this.say(
         t(title),
         text,
-        night.quiet ? this.key(S.nextCase, () => this.next()) : this.key(S.seeWhy, () => this.show('patch')),
+        night.quiet ? this.key(S.nextCase, () => this.next()) : this.key(this.mission.case!.level > 2 ? S.toPatch : S.seeWhy, () => this.show('patch')),
         night.quiet ? lampList(this.mission, this.progress.get(this.mission.id)) : undefined,
         night.quiet ? this.paperKey(this.mission) : undefined,
       );
@@ -768,6 +776,16 @@ export class App {
     return this.mission.known.flatMap((k) => k.en.match(/http:\/\/[^}\s"']+/g) ?? []);
   }
 
+  /** Leads to another level of the other side. Stands where its first mission would be. */
+  private levelKey(level: Level, i: number) {
+    const all = this.city.missions;
+    const list = all.filter((m) => m.case!.level === level);
+    if (all[i] !== list[0]) return null;
+    const [a, z] = [numberOf(this.city, i), numberOf(this.city, i + list.length - 1)];
+    const label = fill(t(S.levelRange), { name: t(LEVELS[level].name), a, z });
+    return h('button', { type: 'button', class: 'pick range', title: label, 'aria-label': label, onclick: () => this.open(list.find((m) => !this.progress.get(m.id).fixed) ?? list[0]) }, `${a}–${z}`);
+  }
+
   /** Everything in the header that belongs to the city on the board. */
   private cityKeys() {
     return [
@@ -784,6 +802,8 @@ export class App {
         'nav',
         { 'aria-label': t(S.mission) },
         ...(this.setup ? [] : this.city.missions).map((m, i) => {
+          // Twenty keys do not fit: of the other levels there is one key each.
+          if (m.case && m.case.level !== this.mission.case?.level) return this.levelKey(m.case.level, i);
           const on = lampsOf(this.progress, m);
           const n = numberOf(this.city, i);
           const label = `${t(S.mission)} ${n}: ${t(m.title)}, ${lampWords(on, m)}`;
@@ -1558,7 +1578,7 @@ export class App {
   }
 
   private onTheWay(id: string): string {
-    if (this.desk) return fill(t(S.watching), { id });
+    if (this.desk) return fill(t(this.desk.question ? S.watching : CHECKS[this.mission.case!.check.kind].way), { id });
     const { patrols, danger, boarding, visited, hidden, run } = this.game.world;
     const stop = this.game.places[visited + 1];
     if (boarding && !(danger < 7)) return fill(t(S.boarding), { id: stop.letter, name: t(stop.place.name) });
@@ -1590,7 +1610,7 @@ export class App {
     this.status.textContent = text;
     this.status.classList.toggle('hot', world.patrols.length > 0 && world.danger < 7);
     const { desk } = this;
-    this.launch.textContent = t(!desk ? (ambush ? S.launchAmbush : S.launch) : world.running ? S.nightSkip : desk.question ? S.nightWas : S.night);
+    this.launch.textContent = t(!desk ? (ambush ? S.launchAmbush : S.launch) : world.running ? S.nightSkip : desk.question ? S.nightWas : CHECKS[this.mission.case!.check.kind].go);
     this.launch.disabled = world.running && !desk;
     this.gauge.parentElement!.hidden = !!desk || !!this.setup;
     const line = quietLine(this.mission);

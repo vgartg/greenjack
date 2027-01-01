@@ -94,6 +94,7 @@ export const twins: Mission = {
   },
   create: () => ({ hosts: {} }),
   case: {
+    level: 2,
     logs: [
       { id: 'access', name: { en: 'Web server', ru: 'Веб-сервер' } },
       { id: 'out', name: { en: 'Outgoing', ru: 'Наружу' } },
@@ -182,6 +183,13 @@ app.get('/messages', (req, res) => {`,
       },
       '})',
     ],
+    check: {
+      kind: 'bounty',
+      text: {
+        en: 'Zaton promises a month of free ferries to whoever becomes Mira’s double once more. The notice has been up since the morning, and there are takers.',
+        ru: 'Затон обещает месяц бесплатных паромов тому, кто ещё раз станет двойником Миры. Объявление висит с утра, желающие есть.',
+      },
+    },
     waves: [
       { name: { en: 'The same message', ru: 'То же сообщение' }, run: steal(image) },
       { name: { en: 'With a script tag', ru: 'С тегом script' }, run: steal(script) },

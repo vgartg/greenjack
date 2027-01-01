@@ -95,7 +95,7 @@ export class Logs {
     this.top.replaceChildren(
       h('p', { class: 'asked-n' }, fill(t(S.questionOf), { n: desk.found.length + 1, all: questions.length })),
       h('p', { class: 'asked-q' }, t(q.ask)),
-      h('p', { class: 'note' }, fill(t(S.pointAt), { log: t(log.name) })),
+      h('p', { class: 'note' }, desk.hard ? t(S.pointAny) : fill(t(S.pointAt), { log: t(log.name) })),
       ...(told ? [told] : []),
     );
   }
@@ -118,7 +118,7 @@ export class Logs {
           {
             type: 'button',
             'aria-pressed': String(id === desk.log),
-            class: desk.question?.log === id ? 'asked-here' : undefined,
+            class: !desk.hard && desk.question?.log === id ? 'asked-here' : undefined,
             onclick: () => {
               desk.log = id;
               desk.open = null;
@@ -197,9 +197,9 @@ export class Logs {
       { class: 'unfolded' },
       row.more && h('pre', {}, ...refs(row.more)),
       q && !desk.found.includes(row)
-        ? row.log === q.log
+        ? row.log === q.log || (desk.hard && desk.missed !== row)
           ? h('button', { type: 'button', class: 'key', disabled: !!excuse, onclick: () => this.answer(row) }, t(S.thisOne))
-          : h('p', { class: 'note' }, fill(t(S.otherLog), { log: t(desk.mission.case!.logs.find((l) => l.id === q.log)!.name) }))
+          : h('p', { class: desk.hard ? 'excuse' : 'note', role: desk.hard ? 'alert' : undefined }, desk.hard ? t(S.wrongLog) : fill(t(S.otherLog), { log: t(desk.mission.case!.logs.find((l) => l.id === q.log)!.name) }))
         : null,
       excuse && h('p', { class: 'excuse', role: 'alert' }, ...refs(t(excuse))),
     );

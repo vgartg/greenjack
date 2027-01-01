@@ -98,6 +98,7 @@ export const surname: Mission = {
   },
   create: () => ({ hosts: {} }),
   case: {
+    level: 1,
     logs: [
       { id: 'access', name: { en: 'Web server', ru: 'Веб-сервер' } },
       { id: 'db', name: { en: 'Database', ru: 'База' } },
@@ -186,6 +187,13 @@ export const surname: Mission = {
       `  res.json(rows)
 })`,
     ],
+    check: {
+      kind: 'bench',
+      text: {
+        en: 'He has the passwords and will not open the phone book a second time. So the recorded requests are run against a copy of the server, with a few more that others would think of.',
+        ru: 'Пароли он уже унёс и в телефонную книгу больше не полезет. Поэтому записанные запросы прогонят на копии сервера и добавят к ним те, что придумали бы другие.',
+      },
+    },
     waves: [
       { name: { en: 'The same query', ru: 'Тот же запрос' }, run: (s) => leak(s, "x' UNION SELECT login, pass FROM staff --") },
       { name: { en: 'The same with a comment for a space', ru: 'То же, но с комментарием вместо пробела' }, run: (s) => leak(s, "x' UNION/**/SELECT login, pass FROM staff --") },

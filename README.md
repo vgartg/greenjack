@@ -43,7 +43,7 @@ Hints follow what you have already done in the console or the request form, so t
 | Polyn | 7 | money and files: tolls with rounding, uploads, CORS, cache poisoning, deserialization |
 | Yasen | 7 | an old town with steel posts, tram points and cameras: a skipped step in a workflow, IDOR, a checksum instead of a signature, a cut-down MAC, a method override, a signing oracle |
 | Gromada | 7 | a big city with roundabouts, one-way streets and lorries: an integer that runs below zero, line breaks in a protocol, a hash taken for a password, an update without a signature, ReDoS, session fixation |
-| The other side | 6 | you are the one who was hacked: logs, a patch, and the same night again |
+| The other side | 20 | you are the one who was hacked: logs, a patch, and somebody who tries to get past it |
 
 Roundabouts in Gromada have no lights. Rook gives way to whoever is going round, and that does not count as a stop. Against the arrows of a one-way street nobody drives, the patrols included, which is worth knowing in a chase. Where the lights are out, cars give way to the right.
 
@@ -87,7 +87,9 @@ Any town, open or not, without a goal. Every light and device obeys at once. You
 
 ## The other side
 
-Here the car has already got through at night, and you have the logs: web server, sign-ins, signals, cameras. Filter them, answer three questions by pointing at the line that proves it, then choose the patch and let the night repeat. The same requests run against your patched code. If the patch is too weak the car gets through again, and if it is too strict the people on duty are locked out, which is just as bad. Only the first patched night counts for the lamp.
+Here the car has already got through at night, and you have the logs: web server, sign-ins, signals, cameras. Filter them, answer the questions by pointing at the line that proves it, then choose the patch and have it tried. Who tries it depends on the case: the thief who wants more, hired testers, a copycat with a script from a forum, a reward for whoever gets in, or a test bench where the recorded requests are played back. The requests run against your patched code. If the patch is too weak the car gets through again, and if it is too strict the people on duty are locked out, which is just as bad. Only the first patch you have tried counts for the lamp.
+
+The twenty cases have four levels. In the seven easy ones there is one hole, and the game says which log to read. In the seven medium ones you choose the log yourself. The four hard ones, stored XSS, a shared cache, a race between two servers and SSRF with a name that changes its address, need several changes at once, and nobody explains why a patch has failed. The last two have a star: request smuggling between two servers and a polluted prototype. There the report only counts the attacks that got through.
 
 ![Reading the logs](docs/screenshots/logs.png)
 

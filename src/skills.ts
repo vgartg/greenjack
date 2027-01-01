@@ -34,7 +34,7 @@ export const skills: Skill[] = [
     id: 'trust',
     name: { en: 'Taking your word', ru: 'Вера на слово' },
     about: { en: 'Headers, cookies and links are written by the visitor', ru: 'Заголовки, cookie и ссылки пишет сам гость' },
-    cwe: [290, 565, 352, 235, 436, 601, 293, 1025, 1284, 1339, 942, 807, 384, 472],
+    cwe: [290, 565, 352, 235, 436, 601, 293, 1025, 1284, 1339, 942, 807, 384, 472, 444],
   },
   {
     id: 'guess',

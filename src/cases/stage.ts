@@ -26,6 +26,8 @@ export class Stage {
   readonly rnd: Rng;
   /** Where a switched light goes. Nothing moves until somebody listens. */
   onLight: (id: string, axis: Axis) => void = () => {};
+  /** What has been read in this instant, while several requests arrive at once. */
+  crowd: Record<string, boolean> | null = null;
   private lights = 0;
   private tag = '';
   private plans: { at: number; act: () => void }[] = [];
@@ -78,6 +80,16 @@ export class Stage {
     const req = { ...makeReq(method, url, headers, body), ip: who.ip, ua: who.ua };
     const host = Object.hasOwn(this.hosts, req.host) ? this.hosts[req.host] : null;
     return host ? this.as(tag, () => host(req, this.ctx)) : { status: 0, headers: {}, body: '' };
+  }
+
+  /** Requests sent here arrive in the same instant: each sees what was there before all of them. */
+  together(act: () => void) {
+    this.crowd = {};
+    try {
+      act();
+    } finally {
+      this.crowd = null;
+    }
   }
 
   /** Something that happens at a given time. */

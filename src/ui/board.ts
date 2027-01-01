@@ -51,6 +51,8 @@ export class Board {
   mark = '';
   /** The junction a newcomer has to click now. */
   hint = '';
+  /** Of the car, if it is not the orange one. */
+  paint = '';
   private memories: Memory[] = [];
   private lamps!: Record<Shown, HTMLCanvasElement>;
   private fleet: Fleet | null = null;
@@ -296,11 +298,13 @@ export class Board {
     if (last.place.kind === 'pier') drawLaunch(g, last, world.run.state === 'arrived' ? Math.max(0, this.homing - DRIVE - 0.6) : 0);
     if (pose) {
       const pulse = this.calm ? 0.5 : (time * 1.4) % 1;
-      g.strokeStyle = `rgba(255, 122, 26, ${0.9 - pulse * 0.8})`;
+      g.globalAlpha = 0.9 - pulse * 0.8;
+      g.strokeStyle = this.paint || '#ff7a1a';
       g.lineWidth = 0.14;
       circle(g, pose[0], pose[1], 0.7 + pulse * 0.9);
       g.stroke();
-      drawCar(g, pose, C.route, night, true);
+      g.globalAlpha = 1;
+      drawCar(g, pose, this.paint || C.route, night, true);
       if (world.boarding) {
         g.strokeStyle = '#fff';
         g.lineWidth = 0.2;

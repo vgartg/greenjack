@@ -70,6 +70,7 @@ export const loud: Mission = {
   },
   create: () => ({ hosts: {} }),
   case: {
+    level: 1,
     logs: [
       { id: 'signals', name: { en: 'Signals', ru: 'Светофоры' } },
       { id: 'access', name: { en: 'Web server', ru: 'Веб-сервер' } },
@@ -146,6 +147,13 @@ export const loud: Mission = {
   res.json({ signal: id })
 })`,
     ],
+    check: {
+      kind: 'back',
+      text: {
+        en: 'The thief got what he wanted and will want it again. His key still fits, so he is expected back tonight, and this time you are waiting.',
+        ru: 'Взломщик получил своё и захочет ещё: ключ у него по-прежнему подходит. Этой ночью он вернётся, только теперь его ждут.',
+      },
+    },
     waves: [
       { name: { en: 'The same key, the same address', ru: 'Тот же ключ, тот же адрес' }, run: attack(thief, 'roadworks-31') },
       { name: { en: 'The same key from another address', ru: 'Тот же ключ с другого адреса' }, run: attack({ ...thief, ip: '192.0.2.9' }, 'roadworks-31') },

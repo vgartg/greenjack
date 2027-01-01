@@ -2,6 +2,7 @@ import type { Axis } from '../city/map';
 import type { Req, Res } from '../net/http';
 import type { Ctx } from '../missions/types';
 import type { Text } from '../ui/i18n';
+import type { Check } from './check';
 import type { Stage } from './stage';
 
 /** One line of a log. */
@@ -67,12 +68,21 @@ export interface Guest {
   broken: Text;
 }
 
+/**
+ * 1 is easy. From 2 on the game does not say which log to read, from 3 on it says why a patch is bad only after the hole
+ * is closed, and at 4 the report of the night does not name the attacks that got through.
+ */
+export type Level = 1 | 2 | 3 | 4;
+
 export interface Case {
+  level: Level;
   logs: LogInfo[];
   questions: Question[];
   file: string;
   /** Code as it is, with spots in between. */
   code: (string | Spot)[];
+  /** Who tries the patch. */
+  check: Check;
   waves: Wave[];
   guests: Guest[];
   /** The servers, which write the logs themselves. */

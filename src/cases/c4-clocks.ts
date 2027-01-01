@@ -82,6 +82,7 @@ export const clocks: Mission = {
   },
   create: () => ({ hosts: {} }),
   case: {
+    level: 1,
     logs: [
       { id: 'ctrl', name: { en: 'Controller', ru: 'Контроллер' } },
       { id: 'cams', name: { en: 'Cameras', ru: 'Камеры' } },
@@ -163,6 +164,13 @@ export const clocks: Mission = {
       `  res.send(await page.blob())
 })`,
     ],
+    check: {
+      kind: 'drill',
+      text: {
+        en: 'Zlatov has hired two testers for one night. They have a white car, a signed paper and permission to break in by any address they like.',
+        ru: 'Златов нанял на одну ночь двух проверяющих. У них белая машина, бумага с подписью и право ломиться через любой адрес.',
+      },
+    },
     waves: [
       {
         name: { en: 'Through a short link', ru: 'Через короткую ссылку' },
