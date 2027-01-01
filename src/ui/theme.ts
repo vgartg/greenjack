@@ -5,7 +5,7 @@ export const isLight = () => document.documentElement.dataset.theme === 'light';
 
 /** The bar of a phone's browser takes the colour of the page. */
 export function paintBar() {
-  document.querySelector<HTMLMetaElement>('meta[name=theme-color]')!.content = getComputedStyle(document.documentElement).getPropertyValue('--page').trim();
+  document.querySelector<HTMLMetaElement>('meta[name=theme-color]')!.content = getComputedStyle(document.documentElement).getPropertyValue('--desk').trim();
 }
 
 export function switchTheme() {

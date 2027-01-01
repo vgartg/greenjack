@@ -8,7 +8,7 @@ import { sea, type Ctx } from './aerial';
 import { t } from './i18n';
 import { S } from './strings';
 
-const FONT = "'PT Sans Narrow', 'Arial Narrow', sans-serif";
+const FONT = "'Sofia Sans Extra Condensed Variable', 'Arial Narrow', sans-serif";
 const AMBER = '#ffc531';
 const DARK = '#161b19';
 
@@ -172,7 +172,7 @@ function drawBridge(g: Ctx, b: Bridge, time: number) {
 function drawSign(g: Ctx, s: Sign, flooded: boolean, time: number) {
   const closed = s.left > 0;
   const text = t(closed ? S.boardClosed : flooded ? S.boardFlood : S.boardIdle).toUpperCase();
-  g.font = `700 0.85px ${FONT}`;
+  g.font = `800 0.95px ${FONT}`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   const w = Math.max(3.2, g.measureText(text).width + 1.9);
@@ -244,7 +244,7 @@ function plate(g: Ctx, p: Placed) {
 }
 
 function tag(g: Ctx, x: number, y: number, text: string, left: number) {
-  g.font = `700 0.85px ${FONT}`;
+  g.font = `800 0.95px ${FONT}`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   const w = g.measureText(text).width + 0.6;

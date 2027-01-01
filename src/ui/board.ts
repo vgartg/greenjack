@@ -15,7 +15,7 @@ import { Fleet } from './ships';
 
 const C = {
   ink: '#39423d',
-  plate: '#fbfcfc',
+  plate: '#e9ebdf',
   route: '#ff7a1a',
   red: '#ff4a36',
   yellow: '#ffc531',
@@ -27,7 +27,7 @@ const C = {
 /** Seconds between the door and the street. */
 const DRIVE = 1.4;
 const PAINTS = ['', '#edefe6', '#a9bbc0', '#d8c069', '#6f93ad', '#a9584c'];
-const FONT = "'PT Sans Narrow', 'Arial Narrow', sans-serif";
+const FONT = "'Sofia Sans Extra Condensed Variable', 'Arial Narrow', sans-serif";
 
 export class Board {
   readonly el: HTMLCanvasElement;
@@ -373,7 +373,7 @@ export class Board {
     g.fillStyle = own ? C.own : route ? C.route : C.plate;
     g.fillRect(j.x - 1.15 - PLATE, j.y - 1.95, PLATE, 0.85);
     g.fillStyle = route || own ? '#1d1206' : C.ink;
-    g.font = `700 0.77px ${FONT}`;
+    g.font = `700 0.86px ${FONT}`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillText(j.id, j.x - 1.15 - PLATE / 2, j.y - 1.5);
@@ -388,7 +388,7 @@ function circle(g: Ctx, x: number, y: number, r: number) {
 /** A plate with a letter and a name at the back of the yard. */
 function pin(g: Ctx, { letter, place, box, fy }: Placed, done: boolean) {
   const name = t(place.name).toUpperCase();
-  g.font = `700 0.85px ${FONT}`;
+  g.font = `700 0.95px ${FONT}`;
   const w = g.measureText(name).width + 1.75;
   const x = Math.min(WIDTH - w - 0.15, Math.max(0.15, (box[0] + box[2]) / 2 - w / 2));
   // Away from the street, or below the building if the board ends there.
@@ -403,10 +403,10 @@ function pin(g: Ctx, { letter, place, box, fy }: Placed, done: boolean) {
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.fillStyle = done ? '#fff' : '#1d1206';
-  g.font = `700 0.95px ${FONT}`;
+  g.font = `800 1.05px ${FONT}`;
   g.fillText(letter, x + 0.55, y + 0.6);
   g.fillStyle = C.ink;
-  g.font = `700 0.85px ${FONT}`;
+  g.font = `700 0.95px ${FONT}`;
   g.fillText(name, x + 1.1 + (w - 1.1) / 2, y + 0.59);
 }
 
@@ -465,12 +465,12 @@ function drawCar(g: Ctx, [x, y, a]: [number, number, number], paint: string, nig
 function paintLabels(g: Ctx, labels: Site['look']['labels'], site: Site) {
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.font = `700 0.95px ${FONT}`;
+  g.font = `700 1.05px ${FONT}`;
   const names = labels.map(({ x, y, text }) => ({ x, y, text: text[getLang()] }));
   for (const { text, x, y, w, scale } of placeLabels(names, site, (s) => g.measureText(s).width)) {
     const h = LABEL_HEIGHT * scale;
     const top = y - h / 2;
-    g.font = `700 ${0.95 * scale}px ${FONT}`;
+    g.font = `700 ${1.05 * scale}px ${FONT}`;
     g.fillStyle = 'rgba(30, 38, 34, .45)';
     g.fillRect(x - w / 2 + 0.07, top + 0.09, w, h);
     g.fillStyle = C.plate;
