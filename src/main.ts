@@ -1,6 +1,7 @@
-import '@fontsource-variable/sofia-sans';
-import '@fontsource-variable/sofia-sans-extra-condensed';
-import '@fontsource-variable/martian-mono';
+import '@fontsource/pt-sans/400.css';
+import '@fontsource/pt-sans/700.css';
+import '@fontsource/pt-sans-narrow/700.css';
+import '@fontsource/pt-mono/400.css';
 import './style.css';
 import { App } from './ui/app';
 
