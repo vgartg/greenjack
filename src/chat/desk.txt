@@ -1,0 +1,222 @@
+#policeCall
+Base to all: orange, old, clean. I know what you are thinking. Yes. | База всем: оранжевая, старая, чистая. Знаю, о чём вы подумали. Да.
+Base: the orange car is out by {at}. Whoever catches it gets the good parking place. | База: оранжевая вышла у {at}. Кто поймает, тому хорошее место на стоянке.
+Base to all: last seen at {at}. It was obeying every rule, so look for that. | База всем: видели у {at}. Ехала по всем правилам, так что ищите такую.
+Base: orange car at {at}. Finish your sandwiches and go. | База: оранжевая у {at}. Доедаем бутерброды и едем.
+Base to all: {at}, the one in the suit. Please bring him in without a scratch, the chief wants to see the tie. | База всем: {at}, тот, в костюме. Везите аккуратно, начальник хочет посмотреть на галстук.
+#policeIn07
+{car}, at {gate}. I had only just sat down. | {car}, у {gate}. Только сел.
+{car}, going in through {gate}. My knee says: bad idea. | {car}, захожу через {gate}. Колено против.
+{car}, {gate}. If I am not back by seven, feed the fish. | {car}, {gate}. Если к семи не вернусь, покормите рыбок.
+#policeIn12
+{car}: {gate}! On my way! Did I switch the siren on? I did! | {car}: {gate}! Выехал! Я сирену включил? Включил!
+{car}: entering at {gate}! Mirror, seat belt, go! | {car}: въезжаю у {gate}! Зеркало, ремень, поехал!
+#policeIn21
+{car}. In. {gate}. | {car}. Въехал. {gate}.
+{car}. {gate}. On it. | {car}. {gate}. Работаю.
+#policeSee07
+{car}: there it is, by {id}. I have known that bumper longer than my son-in-law. | {car}: вон она, у {id}. Этот бампер я знаю дольше, чем зятя.
+{car}: I am behind it. It lets a pensioner cross at {id}. I have to wait for both. | {car}: я за ней. Пропускает пенсионера у {id}. Жду обоих.
+{car}: in front of me, towards {id}. It has been washed since last time. | {car}: передо мной, к {id}. С прошлого раза её помыли.
+#policeSee12
+{car}: orange! Orange! {id}! Sorry, I am shouting. | {car}: оранжевая! Оранжевая! {id}! Простите, я кричу.
+{car}: I can read the number plate! No, mud. I cannot! {id}! | {car}: вижу номер! А, нет, грязь. Не вижу! {id}!
+{car}: he looked in the mirror! He saw me! He nodded! {id}! | {car}: он посмотрел в зеркало! Он меня увидел! Кивнул! {id}!
+#policeSee21
+{car}. Visual. {id}. | {car}. Вижу цель. {id}.
+{car}. Behind it. {id}. | {car}. Сзади. {id}.
+{car}. {id}. Close. | {car}. {id}. Близко.
+#policeRed07
+{car}: {id}, red. I have taken the flask out. | {car}: {id}, красный. Достал термос.
+{car}: another red. {id}. Somebody does not love us. | {car}: опять красный. {id}. Кто-то нас не любит.
+{car}: at {id} the light changed in front of my nose. In front of my nose, I say. | {car}: на {id} переключили прямо перед носом. Прямо перед носом, говорю.
+#policeRed12
+{car}: red! I am standing! The siren is on and I am standing! {id}! | {car}: красный! Стою! С сиреной стою! {id}!
+{car}: {id} turned red just for me! Is that allowed? | {car}: {id} покраснел прямо для меня! Так можно?
+{car}: still red at {id}. I have closed my eyes, I have opened them. Red. | {car}: всё красный на {id}. Закрыл глаза, открыл. Красный.
+#policeRed21
+{car}. Standing. {id}. | {car}. Стою. {id}.
+{car}. {id}. Red again. | {car}. {id}. Снова красный.
+#policeGone
+{car}: gone. There was a yard, and behind the yard another one. | {car}: пропала. Был двор, а за двором ещё двор.
+{car}: I have lost it. I have found a good bakery, though. | {car}: потерял. Зато нашёл хорошую булочную.
+{car}: no longer in sight. I am going to ask that lady. … The lady says she has seen nothing. | {car}: больше не вижу. Спрошу вон у той дамы. … Дама ничего не видела.
+{car}: it went left. Or it went right a while ago. | {car}: ушла налево. Или раньше ушла направо.
+{car}: one orange thing ahead. It is a skip. Carry on. | {car}: впереди что-то оранжевое. Контейнер. Продолжаю.
+#policeDecoy
+Base to all: caller has seen it at {id}. Calm voice, I believe the voice. | База всем: звонят, видели на {id}. Голос спокойный, голосу верю.
+Base: new sighting, {id}. Turn round, all of you, and carefully. | База: новое сообщение, {id}. Разворачиваемся все, аккуратно.
+Base to all: to {id}, please. It says here “certainly”. | База всем: на {id}, пожалуйста. Тут написано «точно».
+Base: {id}, the orange one. Who took this down? There is no signature. | База: {id}, оранжевая. Кто это принял? Подписи нет.
+#policeFooled
+{car}: at {id}. An orange scooter. I have checked it, it is a scooter. | {car}: на {id}. Оранжевый самокат. Проверил, точно самокат.
+{car}: {id} is empty. Somebody is laughing at us, I can nearly hear it. | {car}: на {id} пусто. Над нами кто-то смеётся, прямо слышу.
+{car}: nothing at {id}. Base, who rang you? >> Base: You did. | {car}: на {id} ничего. База, кто вам звонил? >> База: Вы.
+{car}: {id}, I have looked behind the kiosk too. No. | {car}: {id}, и за ларьком посмотрел. Нет.
+#policeBridge
+{car}: {id} is standing on end in front of me. I have got out, I am smoking. | {car}: {id} передо мной встал дыбом. Вышел, курю.
+{car}: could somebody let {id} down? There is a police car here! | {car}: можно {id} опустить? Тут полиция вообще-то!
+{car}: on the other side of {id} I can see it. It is getting smaller. | {car}: вижу её на том берегу за {id}. Уменьшается.
+{car}: bridge {id} up. Nobody in the cabin. I have knocked. | {car}: мост {id} поднят. В будке никого. Я стучал.
+#policeTram
+{car}: tram. Sideways. I have run out of words. | {car}: трамвай. Боком. Слов нет.
+{car}: they are offering me a ticket through the window. | {car}: мне через окно предлагают билет.
+#policeTruck
+{car}: a dustcart. Right across. They say the order comes from us. | {car}: мусоровоз. Поперёк. Говорят, заказ от нас.
+{car}: I have shown them my badge. They have shown me their order. It is longer. | {car}: показал им удостоверение. Они мне наряд. Он длиннее.
+#policeDark
+{car}: everything has gone out. Base, can you hear me? Base, are you dark too? | {car}: всё погасло. База, слышите? База, у вас тоже темно?
+{car}: no lights, no lamps. Found a kerb. With the wheel. | {car}: ни светофоров, ни фонарей. Нашёл бордюр. Колесом.
+#policePosts
+{car}: steel posts out of the ground. I braked. My coffee did not. | {car}: из земли столбики. Я затормозил. Кофе нет.
+{car}: posts. They let him through and not me. What has he got that I have not? | {car}: столбики. Его пропустили, меня нет. Чем он лучше?
+{car}: posts are up. I am reversing, everybody move back a little, please. | {car}: столбики поднялись. Сдаю назад, подвиньтесь все, пожалуйста.
+#policeHid
+{car}: it turned into this lane and now there is no lane. Well, a wall. | {car}: свернула в этот переулок, а переулка нет. Ну, стена.
+{car}: I am standing here with the engine off and listening. I can hear somebody’s television. | {car}: стою, мотор заглушил, слушаю. Слышу чей-то телевизор.
+Base: nobody leaves. Look behind every door. >> {car}: There are two hundred doors. | База: никто не уезжает. Смотрим за каждой дверью. >> {car}: Тут двести дверей.
+#policeWon
+{car}: that is it. He asked whether I had eaten. | {car}: всё, взял. Спросил, ел ли я.
+{car}: he has stopped. He switched off the engine, the lights, and the wipers. Orderly man. | {car}: остановился. Выключил мотор, фары, дворники. Аккуратный.
+{car}: got him. I thought it would be louder. | {car}: есть. Думал, будет громче.
+#policeLost
+Base: that is enough for today. Who is writing the report? … Nobody? | База: на сегодня хватит. Кто пишет рапорт? … Никто?
+{car}: we have combed everything. Found: one goat and a wallet, not his. | {car}: всё прочесали. Найдены коза и кошелёк, не его.
+Base to all: back home. And no word to the newspaper. | База всем: домой. И газете ни слова.
+Base: lost? >> {car}: Overtaken by events. | База: потеряли? >> {car}: Он раньше уехал.
+#policeCrash
+{car}: on my way to {id}, there is a collision. The orange one will have to wait. | {car}: еду на {id}, там столкновение. Оранжевая подождёт.
+{car}: {id}: two drivers, one story, and it does not fit. Staying here. | {car}: {id}, два водителя, одна история, и не сходится. Остаюсь тут.
+#policeTaxi
+{car}: documents, please. … A taxi licence. Nine years without an accident. Oh dear. | {car}: документы, пожалуйста. … Лицензия такси. Девять лет без аварий. Ой.
+{car}: wrong orange car. He wants a tip for waiting. | {car}: не та оранжевая. Просит на чай за ожидание.
+#policeBeat
+Patrol 30, going round. Something blinked at {id}. I am writing it down. | 30-й, катаюсь. На {id} что-то моргнуло. Записываю.
+Patrol 12: did {id} always change that fast? I only ask because I am standing here. | 12-й: а {id} всегда так быстро переключался? Я просто рядом стою.
+Patrol 07. Quiet. Except for {id}, {id} is fidgeting. | 07-й. Тихо. Только {id} какой-то нервный.
+Patrol 21. {id}. Odd. | 21-й. {id}. Странно.
+Patrol 30: {id} went green for nobody. I have waved at nobody. | 30-й: {id} включил зелёный, а ехать некому. Отметил.
+#controlDoor
+{host}: wrong key. Whoever it is, they type fast. | {host}: ключ не тот. Кто бы это ни был, печатает быстро.
+Another one at {host}. Shall we put up a bell? | На {host} опять кто-то. Может, звонок повесим?
+{host} says no. Good boy. | {host} не пустил. Молодец.
+Refused at {host}. I have put a cross in the book. | Отказ на {host}. Ставлю крестик в тетрадь.
+Who is at {host} at this hour? >> Somebody who does not know the password. | Кто это на {host} в такое время? >> Тот, кто не знает пароля.
+{host} again. If that is you, Slavik, it is the one with the capital letter. | Опять {host}. Славик, если это ты, там с большой буквы.
+#controlUp
+{id} is not on the plan. I have the plan in front of me. I am even holding it the right way up. | {id} не по плану. План передо мной. Я его даже правильно держу.
+Look at {id}. >> What is it? >> Now nothing. Now again. | Глянь на {id}. >> А что там? >> Уже ничего. О, опять.
+Who is sitting at the keys? Nobody? Then who is pressing them? | Кто за пультом? Никто? А кто нажимает?
+Something is going on at {id}. I am fetching my glasses. | На {id} что-то происходит. Иду за очками.
+#controlHot
+Put the tea away. All of it. This is serious. | Чай убрали. Весь. Это уже не шутки.
+Who had access today? Write down everybody. Yes, the cleaner as well. | У кого сегодня был доступ? Пишем всех. И уборщицу.
+Nobody leaves the room until I understand this. I understand nothing. | Никто не выходит, пока я не пойму. Пока не понимаю.
+I can see the lights changing and my hands are here. Look: here are my hands. | Светофоры переключаются, а руки у меня вот. Смотрите: вот мои руки.
+#controlCalm
+False alarm. I think. Warm up the tea. | Ложная тревога. Вроде. Подогрейте чай.
+Quiet for a while now. I am putting the phone down. | Давно тихо. Кладу трубку.
+All by the timetable again. I even miss it a bit. | Всё опять по расписанию. Даже непривычно.
+#controlSeen
+{id}, camera! In the middle of the picture! Call everybody! | {id}, камера! Прямо посередине кадра! Звони всем!
+We have it, {id}, very sharp. You can even see the air freshener. | Есть, {id}, чётко вышло. Даже ёлочку видно.
+#controlTape
+{id}: nothing. A pigeon walks by from the left. I have seen that pigeon before. | {id}: ничего. Слева проходит голубь. Где-то я этого голубя видел.
+At {id} they have had sun for an hour. It is raining here. Strange. | На {id} час солнце. А у нас дождь. Странно.
+#controlNoticed
+That is it, I am taking everything by hand. Go and find out who it was. | Всё, беру управление на себя. Найдите мне, кто это был.
+Switch it off! All of it! By hand, Pasha, by hand! | Отключай! Всё! Руками, Паша, руками!
+#controlBump
+Collision near {id}. That was not us. I have looked twice. | Столкновение возле {id}. Это не мы. Я дважды проверила.
+Near {id} they have met. Sending the tow truck, it is having breakfast. | Возле {id} встретились. Шлю эвакуатор, он завтракает.
+#controlBroken
+Somebody is standing near {id}. Give them a longer green, they have to get round. | Возле {id} кто-то встал. Дайте там зелёный подлиннее, пусть объезжают.
+#controlClash
+{id}, four times green. Switch something off, anything! | {id}, четыре зелёных. Выключи что-нибудь, что угодно!
+Why is it all green at {id}? >> It is a holiday? >> It is not a holiday! | Почему на {id} всё зелёное? >> Праздник? >> Не праздник!
+#controlLook
+Something is wrong at {id}. Give me a second, I am putting it on the big screen. | С {id} что-то не то. Секунду, вывожу на большой экран.
+Put {id} on the big screen, I want to look at it myself. | Выведи {id} на большой экран, сам посмотрю.
+Let us watch {id} for a bit. If it jumps, we will see it. | Последим-ка за {id}. Если дёрнется, увидим.
+{id} next. Who has the binoculars? | Теперь {id}. Бинокль у кого?
+I do not like the look of {id}. Everybody look at {id}. | Не нравится мне {id}. Все смотрим на {id}.
+Check {id}. And move over, I cannot see past your head. | Проверь {id}. И подвинься, мне из-за тебя не видно.
+Next on the list is {id}. I am opening it now. | Следующий по списку {id}. Сейчас открою.
+Ring somebody near {id}, let them look out of the window. I will look too. | Позвони кому-нибудь у {id}, пусть в окно глянут. Я тоже посмотрю.
+Lev, look at {id}. >> Which one is that? >> The one that blinks. >> They all blink. | Лёва, глянь {id}. >> Это который? >> Который мигает. >> Они все мигают.
+If I were them, I would touch {id} next. So that is where we look. | На их месте я бы тронул {id}. Вот туда и смотрим.
+#controlLooked
+Nothing. I have been staring at it, and it has been staring at me. | Ничего. Я на него смотрю, он на меня.
+It is behaving. Next one. | Ведёт себя прилично. Дальше.
+My eyes are watering. Take over for a minute. | Глаза слезятся. Подмени на минуту.
+All right, that one is clean. I think. | Ладно, этот чистый. Вроде.
+#controlTrace
+This does not come from our building. Find out where the line goes. | Это не из нашего здания. Узнай, куда идёт линия.
+Somebody is sitting on our line. Follow it, slowly, from house to house. | Кто-то сидит на нашей линии. Идём по ней потихоньку, от дома к дому.
+I have an address. No, it is a laundry. Behind the laundry there is another one. | Есть адрес. Нет, это прачечная. За прачечной ещё один.
+Start the trace. And do not breathe on the cable. | Запускай поиск. И не дыши на кабель.
+We are going to find out where they sit. Get me the map of the cellars. | Сейчас узнаем, где они сидят. Дай план подвалов.
+Keep them on the line, I nearly have it. | Держи линию, я почти нашёл.
+#controlLost
+Gone. The line ends in an aquarium shop. | Ушли. Линия кончается в магазине аквариумов.
+I had it! I had it nearly! Now it is coming from somewhere else. | Был же! Почти был! Теперь идёт совсем из другого места.
+It has broken off. Begin again from the laundry. | Оборвалось. Начинай опять от прачечной.
+They have moved over. Clever. I am not writing that down. | Перескочили. Ловко. Этого я не записываю.
+We have called at the address. An old lady opened and gave us pancakes. | Пришли по адресу. Открыла бабушка, дала блинов.
+#controlFound
+There! That house, that window! Cut the line! | Вот! Этот дом, это окно! Рви линию!
+I have the address. Write it down, quickly, before it runs away. | Есть адрес. Пиши скорей, пока не убежал.
+#controlKeys
+Enough. We change the keys. Twelve seconds, and nobody gets in. | Хватит. Меняем ключи. Двенадцать секунд, и никто не войдёт.
+New keys for everybody! Who has the envelope? | Всем новые ключи! У кого конверт?
+I am changing the password. Do not look. Nobody look! | Меняю пароль. Не смотрите. Никто не смотрит!
+We change the locks, now, and then we will see who stands at the door. | Меняем замки, прямо сейчас. Посмотрим, кто останется за дверью.
+#controlKept
+It has gone down. Leave the old keys, I have only just learned them. | Успокоилось. Оставляем старые ключи, я их только выучила.
+Stop, do not change anything. It is quiet. Put the envelope back. | Стоп, ничего не меняем. Тихо. Убери конверт.
+#controlChanged
+Done. New keys. Now they can pull at the handle as long as they like. | Готово. Новые ключи. Теперь пусть дёргают ручку сколько хотят.
+Keys changed. Did anybody look at how they got in? >> Later, later. | Ключи сменили. А как они вошли, кто-нибудь смотрел? >> Потом, потом.
+That will do it. New lock. The window? What window? | Ну вот. Новый замок. Какое окно? Какое ещё окно?
+#controlBack
+How? We have only just changed them! | Как? Мы же только что сменили!
+They are in again. With the new keys. I am going to sit down. | Они опять внутри. С новыми ключами. Я присяду.
+#driverGo
+Off we go. Mirrors, belt, nobody behind. | Тронулись. Зеркала, ремень, сзади никого.
+I am rolling. Talk to me if something changes. | Качусь. Если что поменяется, говори.
+On the road. The passenger has asked for the radio. This is the radio. | В пути. Пассажир просит включить радио. Так вот же оно.
+We have left. I can see the first one already. | Выехали. Первый светофор уже вижу.
+Going. The passenger has closed their eyes. Fine with me. | Еду. Пассажир закрыл глаза. Мне так даже проще.
+#driverStop
+Standing. Somebody in the bus has recognised me. Let us start over. | Стою. Из автобуса меня узнали. Давай сначала.
+Red, and I am in the front row. Turning back. | Красный, и я в первом ряду. Возвращаюсь.
+I had to brake. It happens. Once more from the gate. | Пришлось тормозить. Бывает. Ещё раз от ворот.
+#driverCaught
+They have asked who is helping me. I said, the weather. | Спросили, кто мне помогает. Сказал, погода.
+That is that. I am giving them the keys, the second set is at Vera’s. | Вот и всё. Отдаю ключи, вторые у Веры.
+#driverCrash
+Loud. Thank you, that buys us half a minute. | Громко. Спасибо, полминуты у нас есть.
+#driverTaxi
+Two of us now. I hope he has a sense of humour. | Теперь нас двое. Надеюсь, он с юмором.
+#driverLook
+They are looking at {id}. If you can, leave that one alone for now. | Они смотрят на {id}. Если можешь, пока его не трогай.
+{id} is on their screen. Either before they look or after. | {id} у них на экране. Или до того, как посмотрят, или после.
+#driverTrace
+They are following your line. Change over while the road ahead is green. | Они идут по твоей линии. Переключайся, пока впереди зелёный.
+It is you they want now. I can wait three seconds, go. | Теперь им нужен ты, а не я. Три секунды потерплю, давай.
+You have company on the line. Get out of there. | У тебя на линии гости. Уходи оттуда.
+#driverKeys
+New keys. The hole is still where it was. Knock the same way again. | Ключи новые. Дыра на месте. Постучись так же ещё раз.
+They have changed the lock and left the window open. Same as before, please. | Замок сменили, а окно открыто. Давай как в прошлый раз.
+#crewReady
+At {gate}, I see them. Everybody put your gloves on. | У {gate}, вижу их. Надеваем перчатки.
+They are coming in at {gate}. We are sitting quietly and looking like a bench. | Заезжают у {gate}. Сидим тихо, изображаем скамейку.
+#crewTurn
+They have turned. I like where this is going. | Повернули. Мне нравится, куда это идёт.
+Another street. Are they coming to us or not? | Другая улица. Они к нам или не к нам?
+#crewTaken
+Good evening. Please step out, mind the step. | Добрый вечер. Выходим, осторожно, ступенька.
+They are standing. He has given up the keys himself, he says it is his last week. | Стоят. Ключи сам отдал, говорит, последняя неделя на работе.
+#crewMissed
+That was them, over there, in the other street. Well. We are packing up. | Вон они были, на соседней улице. Ну что. Собираемся.
+They drove past. Kesha is upset, he had a speech ready. | Проехали мимо. Кеша расстроился, он речь приготовил.

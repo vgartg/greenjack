@@ -125,6 +125,7 @@ export class Game {
       stops: new Map(stopsOf(site, [...places, power, garage].filter((p) => !!p)).map((s) => [s.lane.key, s.s])),
     };
     const world = new World(site.map, this.route, mission.seed, mission.chase ?? null, places, devices, mission.limit, mission.traffic, !!mission.free, this.past, mission.ambush ?? null);
+    world.nerve = mission.case || mission.free ? 0 : site.id === 'veresk' ? 1 : 2;
     world.onRunEnd = (run) => this.events.runEnd?.(run);
     return world;
   }
@@ -249,10 +250,12 @@ export class Game {
   aim = (id: string, axis: Axis): boolean => this.fire('light', id, axis) !== 'locked';
 
   /** The same for any device. The axis only matters to lights. */
-  fire(tool: Tool, id: string, axis: Axis = 'NS'): 'locked' | 'busy' | 'done' {
+  fire(tool: Tool, id: string, axis: Axis = 'NS'): 'locked' | 'busy' | 'done' | 'cut' | 'changed' {
     if (this.mission.free) return this.direct(tool, id, axis);
     const tpl = this.templates[tool] ?? (this.obeys(tool, id) ? this.mine : null);
     if (!tpl) return 'locked';
+    const { cut, locked } = this.world.watchers;
+    if (cut || locked) return cut ? 'cut' : 'changed';
     this.trace.add([this.now, 'use', tool, id, axis]);
     if (tpl.kind === 'bus') {
       const bus = this.backend.bus!;
@@ -264,6 +267,20 @@ export class Game {
       this.events.replay?.(tool === 'light' ? `${req.method} ${id} ${axis}` : `${req.method} ${id}`, String(res?.status ?? 'no answer'));
     }
     return this.takeForced() ? 'done' : 'busy';
+  }
+
+  /** Over to another relay, so that those who follow the line lose it. */
+  relay(): boolean {
+    if (!this.world.watchers.relay()) return false;
+    this.trace.add([this.now, 'relay']);
+    return true;
+  }
+
+  /** The keys are new, the hole is not: the request that opened the door opens it once more. */
+  again(): boolean {
+    if (!this.world.watchers.again()) return false;
+    this.trace.add([this.now, 'again']);
+    return true;
   }
 
   /** In the sandbox a click needs no request. */
@@ -292,6 +309,8 @@ export class Game {
   }
 
   private gain(template: Template, { tool, id }: { tool: Tool; id: string }) {
+    // Typed by hand it works all the same.
+    this.world.watchers.again();
     if (tool === 'light' && this.isOwn(id)) {
       const first = !this.mine && !this.owns('light');
       this.mine = template;

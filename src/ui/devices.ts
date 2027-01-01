@@ -4,10 +4,11 @@ import { ROAD_HALF, WIDTH, type Axis, type CityMap, type Lane } from '../city/ma
 import type { Box, Placed } from '../city/places';
 import { CAR, Traffic } from '../city/traffic';
 import { CLASH, LASTS, type World, type Wreck } from '../city/world';
+import { LOOK } from '../city/watchers';
 import { sea, type Ctx } from './aerial';
 import { t } from './i18n';
 import { drawPoints, drawPosts, drawTram, drawWalkers, stuckFor } from './oldtown';
-import { S } from './strings';
+import { S, fill } from './strings';
 
 const FONT = "'Sofia Sans Extra Condensed Variable', 'Arial Narrow', sans-serif";
 const AMBER = '#ffc531';
@@ -102,6 +103,7 @@ export function drawDevices(g: Ctx, world: World, time: number, unmarked = false
     if (open > 0) ring(g, plot.x, plot.y, 1.75, open / LASTS.garage, '#3df08b');
     plate(g, plot);
   }
+  if (world.watchers.look) drawLook(g, world, time);
   if (world.wreck) drawWreck(g, world.wreck, world.map, time);
   if (world.taxi) {
     const [x, y] = Traffic.pose(world.taxi.car);
@@ -215,6 +217,24 @@ function cameraPlate(g: Ctx, x: number, y: number, c: Camera, blind: boolean) {
   g.fillText(c.id, x + 0.25, y + 0.05);
   g.fillStyle = '#fff';
   g.fillText(words, x + id + 0.3, y + 0.05);
+}
+
+/** The junction that is on the big screen of the operators, or soon will be. */
+function drawLook(g: Ctx, { watchers, map }: World, time: number) {
+  const { id, soon, left } = watchers.look!;
+  const n = map.nodes.get(id)!;
+  const on = soon <= 0;
+  g.lineWidth = on ? 0.2 : 0.14;
+  g.strokeStyle = on ? AMBER : 'rgba(255, 197, 49, .75)';
+  // Somebody turns the glass until it is sharp.
+  const r = on ? 2.1 : 2.1 + Math.max(0, soon / LOOK.soon) * 1.1;
+  if (!on) g.setLineDash([0.45, 0.4]);
+  g.lineDashOffset = -time * 0.8;
+  circle(g, n.x, n.y, r);
+  g.stroke();
+  g.setLineDash([]);
+  g.lineDashOffset = 0;
+  tag(g, n.x, n.y - 2.75, (on ? t(S.markLook) : fill(t(S.markSoon), { n: Math.ceil(soon) })).toUpperCase(), on ? left / LOOK.lasts : 0);
 }
 
 /** Everybody has green, and then what comes of it. */

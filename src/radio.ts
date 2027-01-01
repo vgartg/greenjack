@@ -1,3 +1,4 @@
+import type { Pack } from './chat';
 import { cast } from './story/cast';
 import type { Chapter, Story } from './story/types';
 import type { Game } from './game';
@@ -103,14 +104,6 @@ const SAYS = {
   controlTape: [b('{id} is a quiet corner today. The same woman with the same bag. And again.', 'На {id} сегодня тихо. Опять та же женщина с той же сумкой. И опять.')],
   controlNoticed: [b('That is enough. All lights back to automatic. Who was it?', 'Хватит. Все светофоры на автомат. Кто это был?')],
 
-  townBridge: [b('They have opened bridge {id}. I am late for work and I am enjoying it.', 'Мост {id} развели. Опаздываю на работу и не жалею.'), b('Bridge {id} is up and no ship far and wide. The children are happy.', 'Мост {id} подняли, а корабля нигде нет. Дети довольны.')],
-  townDark: [b('Is it dark at your place too, or only at ours?', 'У вас тоже света нет или только у нас?'), b('The lights have gone. Neighbours, who has candles?', 'Свет погас. Соседи, у кого свечи?')],
-  townTruck: [b('The rubbish truck has come! Not our day, but I am carrying everything down.', 'Мусоровоз приехал! День не наш, но я выношу всё.')],
-  townTram: [b('The tram has stopped across the junction. We are all getting to know each other.', 'Трамвай встал поперёк перекрёстка. Сидим, знакомимся.')],
-  townSign: [b('It says “closed” on the board. I am turning. Everybody is turning.', 'На табло «проезд закрыт». Поворачиваю. Все поворачивают.')],
-  townPosts: [b('The posts have gone down by themselves. Uncle, are you leaning on the button?', 'Столбики сами опустились. Дядь, вы на кнопку облокотились?')],
-  townGreen: [b('Green again! That is the third one for that orange car.', 'Опять зелёный! Той оранжевой уже третий подряд.'), b('Has anybody else been waiting at red at {id} since breakfast?', 'Кто ещё стоит на красном у {id} с самого завтрака?'), b('The lights at {id} are having a good day.', 'У светофора на {id} сегодня хорошее настроение.')],
-
   driverGo: [b('Moving.', 'Поехали.'), b('Out of the gate. Passenger is strapped in, so am I.', 'Выехал. Пассажир пристёгнут, я тоже.'), b('Clock is running. Which light is first? I see it.', 'Время пошло. Какой там первый? Вижу.')],
   driverLoaded: [b('Everybody is in. Doors shut. Now it is my turn.', 'Все сели, двери закрыты. Теперь моя очередь.'), b('Loaded. They are still asking each other what happened.', 'Погрузились. Они там ещё спрашивают друг друга, что это было.')],
   crewReady: [b('I see them at {gate}. We are standing where we agreed.', 'Вижу их у {gate}. Мы стоим, где договорились.'), b('They are in town, {gate}. Bring them round to us.', 'Въехали, {gate}. Веди их к нам.')],
@@ -130,30 +123,41 @@ const SAYS = {
   driverTaxi: [b('There is my double. He keeps his car cleaner than I do.', 'Вот и мой двойник. Машина у него чище.')],
   policeCrash: [b('{car}: accident at {id}, two cars, both had green. Both! I am going there.', '{car}: авария на {id}, две машины, и обе на зелёный. Обе! Еду туда.'), b('Base: accident at {id}. Nearest cars, leave the orange one and go.', 'База: авария на {id}. Ближайшие, бросайте оранжевую и туда.')],
   policeTaxi: [b('{car}: got him! Orange car, one driver, one meter … it is a taxi.', '{car}: взял! Оранжевая машина, водитель, счётчик … это такси.'), b('{car}: his papers are in order. He offers me a discount.', '{car}: документы в порядке. Предлагает мне скидку.')],
-  townCrash: [b('There is a crash at {id}. They are both right, listen to them!', 'На {id} стукнулись. Оба правы, вы только послушайте!'), b('Accident at {id}. There are warm rolls all over the road.', 'Авария на {id}. По всей дороге тёплые булочки.')],
-  townBroken: [
-    b('My car has died near {id}. Hazard lights on, sorry, everybody, go round.', 'Заглох возле {id}. Стою на аварийке, простите, объезжайте.'),
-    b('Van with its bonnet up near {id}, right lane. The rest is squeezing past.', 'Возле {id} фургон с поднятым капотом, правый ряд. Остальные протискиваются слева.'),
-    b('Anybody got a jack? Near {id}, I am the one waving.', 'Домкрат у кого-нибудь есть? Возле {id}, я тот, кто машет.'),
-  ],
-  townBump: [
-    b('Two cars have touched near {id}. They are out already, comparing bumpers.', 'Возле {id} притёрлись двое. Уже вышли, сравнивают бамперы.'),
-    b('Accident near {id}, one lane is shut. I would take another street.', 'Авария возле {id}, один ряд закрыт. Я бы ехал другой улицей.'),
-  ],
   controlBump: [b('Accident near {id}, nobody to blame but the drivers. Tow truck is on its way.', 'Авария возле {id}, светофор ни при чём. Эвакуатор выехал.')],
   controlClash: [b('{id} shows green on all sides. That cannot be. Look again.', 'На {id} зелёный со всех сторон. Так не бывает. Посмотри ещё раз.')],
 } as const satisfies Record<string, readonly Text[]>;
 
-type Topic = keyof typeof SAYS;
+type Topic = string;
 
 /** Seconds between two lines, and between two that nobody has asked for. */
 const GAP = 2.6;
-const CHAT = 24;
+const CHAT = 15;
+/** Seconds one letter takes to read, and how long the longest line may keep the others waiting. */
+const LETTER = 0.035;
+const LONGEST = 4.6;
+
+/** Enough of a line to know it again: a browser has to keep a thousand of them. */
+function short(line: string): string {
+  let n = 7;
+  for (let i = 0; i < line.length; i++) n = (Math.imul(n, 31) + line.charCodeAt(i)) | 0;
+  return (n >>> 0).toString(36);
+}
+
+/** Somebody who says who they are is shown by that name. */
+function spoken(channel: Channel, { en, ru }: Text): Line {
+  const [a, b] = [NAMED.exec(en), NAMED.exec(ru)];
+  if (!a || !b || channel === 'police') return { channel, text: { en, ru } };
+  return { channel, name: { en: a[1], ru: b[1] }, text: { en: en.slice(a[0].length), ru: ru.slice(b[0].length) } };
+}
+const NAMED = /^(\p{Lu}[\p{L}’.-]*(?: [\p{L}’.«»-]+){0,2}): /u;
 
 export class Radio {
   /** Everything heard in this mission, the latest last. */
   readonly log: Line[] = [];
-  private queue: (Line & { since: number })[] = [];
+  private queue: { talk: Line[]; since: number }[] = [];
+  /** What is left of a talk between two people. */
+  private talk: Line[] = [];
+  private gap = GAP;
   private used = new Map<string, number[]>();
   private clock = 0;
   private spoke = -GAP;
@@ -169,6 +173,11 @@ export class Radio {
   private bumped = -9;
   private broke = -99;
   private noticed = -99;
+  /** When somebody in the street last said something about the orange car or about a red light. */
+  private gossiped = 0;
+  private waited = 0;
+  private home = 0;
+  private idle = 0;
 
   constructor(
     private game: Game,
@@ -178,11 +187,19 @@ export class Radio {
     past: Text[],
     private onLine: (line: Line) => void,
     private random: () => number = Math.random,
+    /** Everything the street and the control room can say. It comes a little later than the map. */
+    private pack: Pack | null = null,
+    /** Lines that have been heard already, in this mission or another. */
+    private old: Set<string> = new Set(),
   ) {
     const talk = [...past.slice(-6), ...(chapter?.idle ?? [])];
     // What the player has done comes up more often than the washing.
     this.chats = this.shuffle(talk).map((text) => ({ channel: 'town', text }));
     this.chatted = 6 - CHAT;
+  }
+
+  bring(pack: Pack) {
+    this.pack = pack;
   }
 
   private shuffle<T>(list: T[]): T[] {
@@ -196,24 +213,41 @@ export class Radio {
 
   /** One of the lines on a topic, none twice before all have been heard. */
   private say(topic: Topic, words: Record<string, string> = {}) {
-    const list: readonly Text[] = SAYS[topic];
+    const base: readonly Text[] = (SAYS as Record<string, readonly Text[]>)[topic] ?? [];
+    const more = this.pack?.[topic] ?? [];
     const own = topic === 'policeIn' || topic === 'policeSee' || topic === 'policeRed';
-    const voice = own ? [[0, 1], [2, 4], [3, 5]][CARS.indexOf(words.car)] ?? [3, 5] : list.map((_, i) => i);
+    const car = Math.max(0, CARS.indexOf(words.car) < 3 ? CARS.indexOf(words.car) : 2);
+    const list: readonly (readonly Text[])[] = own
+      ? [...[[0, 1], [2, 4], [3, 5]][car].map((i) => [base[i]]), ...(this.pack?.[topic + CARS[car]] ?? [])]
+      : [...base.map((x) => [x]), ...more];
+    if (!list.length) return;
     const key = own ? topic + words.car : topic;
     let left = this.used.get(key) ?? [];
     // The patrols have said it all: from here on they only drive. A new run starts a new talk.
-    if (own && this.used.has(key) && !left.length) return;
-    if (!left.length) left = this.shuffle(voice);
-    const line = list[left.pop()!];
+    // And the street does not tell the same story twice in one evening.
+    if ((own || topic.startsWith('town')) && this.used.has(key) && !left.length) return;
+    left = left.filter((i) => i < list.length);
+    if (!left.length) left = this.fresh(list);
+    const talk = list[left.pop()!];
     this.used.set(key, left);
+    this.old.add(short(talk[0].en));
     const fill = (s: string) => s.replace(/\{(\w+)\}/g, (_, k) => words[k] ?? '');
-    const channel = /^[a-z]+/.exec(topic)![0] as Channel;
-    this.push({ channel, text: { en: fill(line.en), ru: fill(line.ru) } });
+    const channel = (/^(police|control|driver|crew)/.exec(topic)?.[0] ?? 'town') as Channel;
+    this.push(...talk.map(({ en, ru }) => spoken(channel, { en: fill(en), ru: fill(ru) })));
   }
 
-  private push(line: Line) {
+  /** In no order, but what has not been heard yet comes first, and so at the end of the list. */
+  private fresh(list: readonly (readonly Text[])[]): number[] {
+    const known = (i: number) => Number(this.old.has(short(list[i][0].en)));
+    const order = this.shuffle(list.map((_, i) => i)).sort((a, b) => known(b) - known(a));
+    // All of it is old: it may begin from the start.
+    if (order.every(known)) for (const x of list) this.old.delete(short(x[0].en));
+    return order;
+  }
+
+  private push(...talk: Line[]) {
     // Old news is no news.
-    this.queue = [...this.queue.filter((l) => this.clock - l.since < 6), { ...line, since: this.clock }].slice(-3);
+    this.queue = [...this.queue.filter((l) => this.clock - l.since < 8), { talk, since: this.clock }].slice(-3);
   }
 
   refused(host: string) {
@@ -240,20 +274,39 @@ export class Radio {
       this.watchGear();
       if (mission.ambush) this.watchPrey();
       this.watchBeat();
-      if (!mission.free) this.watchHeat();
+      this.watchStreet();
+      if (!mission.free) {
+        this.watchHeat();
+        this.watchWatchers();
+      }
     }
-    const next = this.clock - this.spoke >= GAP ? this.queue.shift() : undefined;
+    if (this.clock - this.spoke < this.gap) return;
+    if (!this.talk.length) this.talk = this.queue.shift()?.talk ?? [];
+    const next = this.talk.shift();
     if (next) return this.air(next);
-    if (!world.running && this.clock - this.spoke > 9 && this.clock - this.chatted > CHAT && this.chats.length) {
-      this.chatted = this.clock;
+    if (world.running || this.clock - this.spoke < 7 || this.clock - this.chatted < CHAT) return;
+    this.chatted = this.clock;
+    // What the player has done, then what people say on any day, in turn.
+    if (this.chats.length && this.idle++ % 3 === 0) {
       const line = this.chats.shift()!;
-      this.chats.push(line);
+      // Once is enough, as long as there is something else to say.
+      if (!this.pack) this.chats.push(line);
       this.air(line);
-    }
+    } else this.say(this.small());
+  }
+
+  /** What they talk about when nothing happens: mostly their own town. */
+  private small(): Topic {
+    const { site, mission } = this.game;
+    const { light } = site.look;
+    const all: Topic[] = [mission.case ? 'watch' : site.id, mission.case ? 'watch' : site.id, 'any', 'any', light, 'townBus', 'townTaxi'];
+    const topic = all[Math.floor(this.random() * all.length)];
+    return this.pack?.[topic]?.some(([x]) => !this.old.has(short(x.en))) ? topic : 'any';
   }
 
   private air({ channel, text, name }: Line) {
     this.spoke = this.clock;
+    this.gap = Math.max(GAP, Math.min(LONGEST, text.ru.length * LETTER));
     const line: Line = { channel, text, ...(name && { name }) };
     this.log.push(line);
     if (this.log.length > 60) this.log.shift();
@@ -267,6 +320,8 @@ export class Radio {
     const chase = !!world.chase;
     if (run.state === 'countdown') {
       this.queue = [];
+      this.talk = [];
+      this.gossiped = this.clock;
       for (const key of [...this.used.keys()]) if (/^police(In|See|Red)/.test(key)) this.used.delete(key);
       this.near.clear();
       this.red.clear();
@@ -282,25 +337,37 @@ export class Radio {
       this.queue = [];
       if (this.story) this.push({ channel: 'driver', text: this.story.home, name: cast[this.story.who].name });
       if (chase) this.say('policeLost', { car: CARS[0] });
-    } else if (run.state === 'stopped') this.say(mission.free ? 'driverStopPlain' : 'driverStop');
+      this.home = this.clock + 9;
+    } else if (run.state === 'stopped') {
+      this.say(mission.free ? 'driverStopPlain' : 'driverStop');
+      if (run.at.startsWith('M-')) this.say('townStop', { id: run.at });
+    }
     else if (run.state === 'caught') {
       this.queue = [];
       this.say('policeWon', { car: CARS[0] });
       this.say('driverCaught');
+      this.say('townCaught');
     } else if (run.state === 'seen') {
       this.say('controlSeen', { id: run.at });
       this.say('driverSeen');
     } else if (run.state === 'crashed') this.say('driverCrashed');
     else if (run.state === 'late') this.say('driverLate');
     else if (run.state === 'noticed') this.say('controlNoticed');
+    else if (run.state === 'traced') this.say('controlFound');
   }
 
   private watchPrey() {
     const { prey, preyWay } = this.game.world;
-    if (this.turned('prey', prey?.stage) && prey?.stage === 'taken') this.say('crewTaken');
+    if (this.turned('prey', prey?.stage) && prey?.stage === 'taken') {
+      this.say('crewTaken');
+      this.say('townAmbush', { id: prey.lane.to });
+    }
     if (prey?.stage !== 'coming' || !prey.cars.length) return void (this.was.ours = undefined);
     // Only a new street counts, the old way gets shorter all the time.
-    if (this.turned('ours', preyWay.includes(prey.lane))) this.say('crewTurn');
+    if (this.turned('ours', preyWay.includes(prey.lane))) {
+      this.say('crewTurn');
+      this.say('townEscort');
+    }
   }
 
   /** The police car that only drives round has seen a light change. */
@@ -310,6 +377,51 @@ export class Radio {
     if (!note || !this.turned('light', note.at) || note.what !== 'light' || !world.beatSees(note.id) || this.clock - this.noticed < 20) return;
     this.noticed = this.clock;
     this.say('policeBeat', { id: note.id });
+  }
+
+  /** People at their windows, at crossings and in the queue. */
+  private watchStreet() {
+    const { world, mission } = this.game;
+    const { run, car, traffic, signals } = world;
+    if (this.home && this.clock > this.home) {
+      this.home = 0;
+      if (run.state === 'arrived') this.say('townHome');
+    }
+    if (run.state === 'driving' && car && this.clock - this.gossiped > 13 && !this.queue.length) {
+      this.gossiped = this.clock;
+      const near = world.ahead.startsWith('M-') ? world.ahead : this.game.route[1];
+      this.say(world.danger < 14 ? 'townChase' : 'townOrange', { id: near });
+    }
+    // A patrol on its round is something to look at, once.
+    if (this.turned('beat', !!world.beat) && world.beat && !mission.free) this.say('townBeat', { id: world.beat.lane.to });
+    if (this.clock - this.waited < 30 || this.queue.length) return;
+    const late = traffic.cars.find((c) => c !== car && !c.inTurn && signals.has(c.lane.to) && (c.body === 'ambulance' ? c.wait > 4 : c.wait > 15));
+    if (!late) return;
+    this.waited = this.clock + (late.body === 'ambulance' ? 60 : 0);
+    this.say(late.body === 'ambulance' ? 'townAmbulance' : 'townQueue', { id: late.lane.to });
+  }
+
+  /** What they are up to in the control room, as it can be heard on their own line. */
+  private watchWatchers() {
+    const { watchers, heat, running } = this.game.world;
+    const { look, trace, changing, locked } = watchers;
+    if (this.turned('look', look?.id ?? '') && running) {
+      if (look) {
+        this.say('controlLook', { id: look.id });
+        if (this.random() < 0.3) this.say('driverLook', { id: look.id });
+        else if (this.random() < 0.3) this.say('townLook', { id: look.id });
+      } else if (this.random() < 0.5) this.say('controlLooked');
+    }
+    if (this.turned('trace', trace !== null) && running) {
+      this.say(trace !== null ? 'controlTrace' : 'controlLost');
+      this.say(trace !== null ? 'driverTrace' : 'townLost');
+    } else if (trace !== null && this.turned('half', trace < 15) && trace < 15) this.say('townTrace');
+    if (this.turned('changing', changing !== null) && running) {
+      if (changing !== null) this.say('controlKeys');
+      else this.say(locked ? 'controlChanged' : 'controlKept');
+    }
+    if (this.turned('locked', locked) && running) this.say(locked ? 'driverKeys' : 'controlBack');
+    if (this.turned('alarm', heat >= 80) && heat >= 80) this.say('townAlarm');
   }
 
   private watchPatrols(dt: number) {
@@ -378,6 +490,7 @@ export class Radio {
       } else if (this.clock - this.broke > 40) {
         this.broke = this.clock;
         this.say('townBroken', { id });
+        this.say('controlBroken', { id });
       }
     }
     const { wreck, taxi } = world;

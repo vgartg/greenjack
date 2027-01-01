@@ -285,6 +285,25 @@ export class Sound {
     this.tone(105, { ...v, at: v.at + 0.2 }, 0.34, 0.003, 0.22, 'sine', 52);
   }
 
+  /** The horn in the control room, two rooms away. */
+  alarm() {
+    const v = this.voice('alarm', 2);
+    if (!v) return;
+    for (const at of [0, 0.62]) {
+      this.tone(415, { ...v, at: v.at + at }, 0.05, 0.04, 0.46, 'triangle', 408);
+      this.tone(277, { ...v, at: v.at + at }, 0.05, 0.04, 0.46, 'triangle', 272);
+    }
+  }
+
+  /** Over to another relay: the line goes dead, clicks, and hums again. */
+  over() {
+    const v = this.voice('over', 0.5);
+    if (!v) return;
+    this.tone(440, v, 0.08, 0.002, 0.1, 'sine', 120);
+    for (let i = 0; i < 5; i++) this.hiss(2600, 3, { ...v, at: v.at + 0.3 + i * 0.16 + (i % 2) * 0.05 }, 0.6, 0.001, 0.02);
+    this.tone(440, { ...v, at: v.at + 1.3 }, 0.07, 0.05, 0.3);
+  }
+
   /** Two cars that both had green: brakes, tin, and glass after it. */
   crash() {
     const v = this.voice('crash', 1);

@@ -2,6 +2,12 @@
 
 Every release has a tag and a section here. The number stands under the name of the game and leads to its release.
 
+## 2.14.0
+
+- The operators defend themselves. You hear on their own line which junction they are about to look at, and a light costs double there. Past 50% they follow your line from relay to relay until you change it. Past 80% a red lamp turns, the horn sounds and they want new keys, which does not close the hole.
+- Each of these is explained once, with the clock stopped. The first town knows only the looking.
+- People in the street talk about what happens in front of them: chases, accidents, lights that turn by themselves, breakdowns, late buses. More than 1100 new lines, some of them conversations, and they do not repeat themselves.
+
 ## 2.13.0
 
 - Three ambushes: a cash van in Zlatov, a motorcade in Zaton that ends at a pier with a motorboat, and a prison bus in Kremen. Somebody else drives through the town first, and the player spoils their way until they come past the crew.

@@ -20,7 +20,9 @@ import { unaided, type Deed } from '../deeds';
 import { isLevel, missionOf, readLevel } from '../levels';
 import { answered, finished, hinted, opened, quietLine, type Mark } from '../marks';
 import { Progress } from '../progress';
+import type { Pack } from '../chat';
 import { Radio } from '../radio';
+import { Wire } from './wire';
 import { freeHash, freeMission, setupOf, townIn, type Setup } from '../sandbox';
 import { load, store } from '../storage';
 import { chapterOf, chapters, storyOf } from '../story';
@@ -116,6 +118,9 @@ export class App {
   private guest: Shown | null = null;
   /** What is said about all this on the air. */
   private radio!: Radio;
+  /** What the town can say, as soon as it is here, and what it has said already. */
+  private chat: Pack | null = null;
+  private heardLines = new Set((load('chat') ?? '').split(' ').filter(Boolean));
   private air = new Air();
   private setup: Setup | null = null;
   private orders = noOrders();
@@ -210,6 +215,10 @@ export class App {
   private heard: Wreck | null = null;
   private bumped = false;
   private mood = h('button', { type: 'button', class: 'mood' });
+  private wire = new Wire(() => this.hop(), () => this.knock());
+  /** The town waits while something new is explained. */
+  private paused = false;
+  private alarmed = false;
 
   constructor(root: HTMLElement) {
     this.board = new Board((hit) => this.pick(hit), t(S.board));
@@ -222,7 +231,7 @@ export class App {
       h(
         'section',
         { class: 'panel' },
-        h('div', { class: 'frame' }, this.scroll, this.wall.el, h('div', { class: 'sill' }, this.views, this.air.el)),
+        h('div', { class: 'frame' }, this.scroll, this.wall.el, h('div', { class: 'sill' }, this.views, this.air.el, this.wire.el)),
         // The verdict takes the place of the keys, never of the map: the car is still driving up to its door.
         h(
           'div',
@@ -254,6 +263,7 @@ export class App {
     this.meet();
     this.open(this.unsolved() ?? missions[0]);
     this.route(true);
+    void import('../chat').then(({ pack }) => this.radio.bring((this.chat = pack)), () => {});
     paintBar();
     this.watchRefs(root);
     document.fonts.addEventListener('loadingdone', () => this.board.repaintSoon());
@@ -486,7 +496,8 @@ export class App {
     const { mission, game } = this;
     const city = this.setup ? cities.find((c) => c.id === this.setup!.city)! : mission.level || mission.day ? null : this.city;
     const done = city?.missions.filter((m) => m !== mission && this.progress.solved(m.id)) ?? [];
-    this.radio = new Radio(game, storyOf(mission), this.setup ? chapters[this.setup.city] : chapterOf(mission), done.map((m) => storyOf(m)!.talk), () => this.air.render());
+    if (this.heardLines.size) store('chat', [...this.heardLines].join(' '));
+    this.radio = new Radio(game, storyOf(mission), this.setup ? chapters[this.setup.city] : chapterOf(mission), done.map((m) => storyOf(m)!.talk), () => this.air.render(), Math.random, this.chat, this.heardLines);
     this.air.start(this.radio.log);
     this.board.remember(memories(done, siteOf(mission), game.world, game.places));
   }
@@ -968,6 +979,7 @@ export class App {
     // Which arm of the junction was hit is no matter for the first time.
     if (this.coach && tool === 'light') axis = this.game.needs.find((n) => n.id === id)?.axis ?? axis;
     const outcome = this.game.fire(tool, id, axis);
+    if (outcome === 'cut') this.console.print(t(S.wireBusy), 'echo');
     if (outcome !== 'done') this.sound.no();
     else if (tool === 'light' || tool === 'sign') this.sound.relay();
     else if (tool === 'bridge') this.sound.bridge();
@@ -1075,6 +1087,8 @@ export class App {
       this.say(t(S.followed), fill(t(this.helpless(access) ?? S.followedText), { n: mission.chase!.unseen! }), again);
     } else if (run.state === 'crashed') {
       this.say(fill(t(S.crashed), { id: run.at }), t(S.crashedText), again);
+    } else if (run.state === 'traced') {
+      this.say(t(S.tracedYou), t(S.tracedText), again);
     } else if (run.state === 'noticed') {
       this.say(t(S.noticed), t(S.noticedText), again);
     } else if (!access) {
@@ -1190,8 +1204,41 @@ export class App {
   }
 
   private hideVerdict() {
+    this.paused = false;
     this.verdict.classList.remove('open');
     this.verdict.replaceChildren();
+  }
+
+  /** What the operators are doing to the player: the line over the map, the horn, and the first time a word from Rook. */
+  private watchers() {
+    const { world } = this.game;
+    const { watchers, heat, running } = world;
+    this.wire.update(watchers);
+    this.alarmed = running && world.nerve > 0 && heat >= (this.alarmed ? 72 : 80);
+    this.main.classList.toggle('alarm', this.alarmed);
+    if (this.alarmed && !this.paused) this.sound.alarm();
+    const news = Wire.news(watchers);
+    if (!news || this.paused) return;
+    const known = (load('wire') ?? '').split(' ');
+    if (known.includes(news)) return;
+    store('wire', [...known, news].join(' ').trim());
+    this.paused = true;
+    const [title, text] = { trace: [S.learnTrace, S.learnTraceText], changing: [S.learnChanging, S.learnChangingText], locked: [S.learnLocked, S.learnLockedText] }[news];
+    this.say(t(title), t(text), h('button', { type: 'button', class: 'key', onclick: () => this.hideVerdict() }, t(S.learnOk)));
+    this.told('rook');
+  }
+
+  private hop() {
+    if (this.paused) this.hideVerdict();
+    if (this.game.relay()) this.sound.over();
+  }
+
+  private knock() {
+    if (this.paused) this.hideVerdict();
+    if (!this.game.again()) return;
+    this.sound.access();
+    const { hit } = this.game;
+    this.console.print(`${hit ? `${hit.method} http://${hit.host}${hit.target}: ` : ''}${t(S.wireSent)}`, 'echo');
   }
 
   /** Milliseconds from one picture to the next, on average, and how many have been counted. */
@@ -1230,6 +1277,8 @@ export class App {
       requestAnimationFrame((next) => this.frame(next));
       return;
     }
+    if (this.paused) this.clock = 0;
+    this.watchers();
     while (this.clock >= STEP) {
       this.replay?.step();
       this.game.world.step(STEP);

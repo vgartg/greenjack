@@ -1,0 +1,316 @@
+#townGreen
+Green again! That is the third one for that orange car. | Опять зелёный! Той оранжевой уже третий подряд.
+Has anybody else been waiting at red at {id} since breakfast? | Кто ещё с завтрака стоит на красном у {id}?
+Did you see {id}? It changed before the orange car even braked. | Видели {id}? Переключился, оранжевая даже тормозить не начала.
+Nobody gets three greens in a row here. I have lived here for forty years. | Тут никому три зелёных подряд не дают. Я сорок лет тут живу.
+Who do you have to know to get a green like that at {id}? | Это кого надо знать, чтобы на {id} так включали?
+{id} turned green just for one car. I counted, one. | На {id} включили зелёный ради одной машины. Я посчитал, одной.
+My cousin works with lights. He says they cannot do that. | У меня двоюродный брат по светофорам. Говорит, они так не умеют.
+Nina: Borya, look, {id} has gone mad. >> Borya: Cross over, quick, while it lasts. | Нина: Боря, смотри, {id} с ума сошёл. >> Боря: Переходи скорей, пока дают.
+The orange one goes through like the mayor on his birthday. | Оранжевая едет, как мэр в свой день рождения.
+Following the orange car. Best drive to work in years. | Пристроился за оранжевой. Лучшая дорога на работу за много лет.
+At {id} it was red for us and green for them, and then again green for them. | На {id} нам красный, им зелёный. И потом опять им зелёный.
+They must be testing something at {id}. I hope they write down that I am late. | На {id}, видно, что-то испытывают. Запишите там, что я из-за вас опоздал.
+Is it a wedding? Why does the orange car get all the greens? | Это свадьба, что ли? Почему оранжевой весь зелёный?
+I pressed the button at {id} and it worked at once. I am a little scared. | Нажала кнопку на {id}, и сразу сработало. Мне даже не по себе.
+Did the lights at {id} just wink at me? | На {id} светофор мне сейчас подмигнул?
+Take the street by {id} now, it is all green. Do not ask me why. | Езжайте мимо {id}, там сплошной зелёный. Почему, не знаю.
+Gena: That orange car again? >> Lida: Again. I have put the kettle on, I am watching. | Гена: Опять эта оранжевая? >> Лида: Опять. Я чайник поставила, смотрю.
+Bus driver here. In eleven years {id} has never let me through first time. And him it does. | Водитель автобуса. За одиннадцать лет {id} ни разу не пустил меня с первого раза. А его пустил.
+The light at {id} changed in the middle of my sentence. | Светофор на {id} переключился, я договорить не успел.
+Whoever is switching at {id}: could you do the same for bus five? | Кто там включает на {id}, сделайте так же для пятого автобуса.
+Ours at {id} is broken the right way round for once. | Наш на {id} наконец сломался в правильную сторону.
+Son says it is a green wave. I say somebody is pulling a string. | Сын говорит, это зелёная волна. А я говорю, кто-то за верёвочку дёргает.
+He did not even slow down at {id}. And he was right, it was green. | Он на {id} даже не притормозил. И ведь прав, зелёный.
+The orange car has passed. {id} is back to being slow. | Оранжевая проехала. {id} снова еле шевелится.
+I drove behind the orange one on purpose. At the next light it all ended for me. | Специально поехал за оранжевой. На следующем светофоре моё счастье кончилось.
+#townQueue
+Standing at {id}. Long enough to know everybody in the car next to me. | Стою на {id}. Уже знаю всех, кто в соседней машине.
+{id}, are you alive? Blink if you are alive. | {id}, ты живой? Моргни, если живой.
+We have been at red at {id} for so long that the ice cream has given up. | На {id} красный так долго, что мороженое сдалось.
+Red at {id}. I have called my sister, my mother and the dentist. | Красный на {id}. Я уже позвонил сестре, маме и зубному.
+Somebody at {id} is playing the accordion out of the window. Keep the red, please. | На {id} кто-то играет из окна на баяне. Не включайте пока зелёный.
+Do not go to {id}, half the town is here already. | Не езжайте на {id}, тут уже полгорода.
+Driver in the blue van at {id}: you are asleep, it will be green soon. Maybe. | Водитель синего фургона на {id}, вы спите, а скоро зелёный. Может быть.
+Tolik: How long have you been at {id}? >> Raya: I came here young. | Толик: Ты давно на {id} стоишь? >> Рая: Молодой сюда приехала.
+Stop honking at {id}! It does not hear you, it is a pole. | Хватит сигналить на {id}! Он вас не слышит, он столб.
+Who switches the lights at {id}? I only want to talk. | Кто включает светофор на {id}? Я просто поговорить.
+I get out at {id}, it is faster on foot. Bus, do not be offended. | Выхожу на {id}, пешком быстрее. Автобус, не обижайся.
+Selling pies at {id}, the line is not moving, come and take your time. | Продаю пирожки на {id}, очередь стоит, подходите не торопясь.
+At {id} one has switched the engine off and opened a newspaper. I respect it. | На {id} один заглушил мотор и развернул газету. Уважаю.
+The other side has green for the third time. And we at {id} are what, decoration? | Поперёк уже третий раз зелёный. А мы на {id} для красоты?
+My coffee was hot when I came to {id}. | Когда я подъехал к {id}, кофе был горячий.
+Taxi driver at {id}: the meter is running, the passenger is crying, I give a discount. | Таксист с {id}: счётчик тикает, пассажир плачет, делаю скидку.
+Lights at {id} are stuck. I have hit the box, it did not help, I have hit it again. | На {id} светофор завис. Я стукнул по ящику. Не помогло. Ещё раз стукнул.
+Go round {id} by the yards. But quietly, there is washing. | Объезжайте {id} дворами. Только тихо, там бельё.
+Driving lesson, standing at {id}. He has already learned the handbrake. | Урок вождения, стоим на {id}. Ручник уже освоили.
+Anybody at {id}: what is the time? My watch has stopped too. | Кто на {id}, сколько времени? У меня и часы встали.
+#townOrange
+An orange car has just gone past my window. Nice and even, no hurry. | Мимо окна прошла оранжевая машина. Ровно так, не спеша.
+There is that driver in the black suit. He nodded to me. I nodded back. | Вон тот водитель в чёрном костюме. Кивнул мне. Я тоже кивнул.
+Orange car near {id}. Who paints a car orange and then hides? | Оранжевая возле {id}. Кто красит машину в оранжевый, а потом прячется?
+He stops for pigeons. The orange one. I saw it myself at {id}. | Он голубей пропускает. Этот, на оранжевой. Сама видела у {id}.
+Somebody is lying on the back seat of the orange car. Or it is a carpet. | В оранжевой на заднем сиденье кто-то лежит. Или это ковёр.
+Grandad: That one drove past yesterday too. >> Grandson: That was you with the pension, grandad. | Дед: Он и вчера проезжал. >> Внук: Вчера это ты за пенсией ездил, дед.
+Orange car, your left rear light is out. I say it as a friend. | Оранжевая, у вас левый задний не горит. Это я по-дружески.
+I waved at the orange car. The passenger hid under a coat. | Помахала оранжевой. Пассажир накрылся пальто.
+He indicates at every corner. You do not see that any more. | На каждом повороте мигает. Сейчас так уже не ездят.
+Is the orange one a taxi? >> It is not. I got in once. He drove me home and took nothing. | Оранжевая это такси? >> Нет. Я один раз сел. Довёз до дома и денег не взял.
+Children at {id} are counting orange cars. So far one, but four times. | Дети на {id} считают оранжевые машины. Пока одна, зато четыре раза.
+The orange one went towards {id}. I have said nothing, I am only looking out of the window. | Оранжевая пошла к {id}. Я ничего не говорил, я просто в окно смотрю.
+A suit like that and a car like that. He should be in a film. | Такой костюм и такая машина. Ему бы в кино.
+If anybody asks, I have not seen any orange car. Nobody has asked. | Если спросят, никакой оранжевой я не видел. Никто не спрашивает.
+My dog barks at every car and was quiet for that one. | Мой пёс лает на все машины, а на эту промолчал.
+Zhenya: Mum, there is the orange car! >> Mum: Eat your soup. Where? | Женя: Мам, вон оранжевая! >> Мама: Ешь суп. Где?
+He has gone past {id} and not one tyre squeaked. | Прошёл {id}, и ни одна шина не пискнула.
+Somebody has thrown a flower on the bonnet of the orange car. I think it was the baker. | Оранжевой на капот кинули цветок. По-моему, это пекарша.
+The boys are betting whether the orange one will stand at {id}. I have put down two pies. | Мальчишки спорят, встанет ли оранжевая на {id}. Я поставил два пирожка.
+The orange car again. Third time this week, and every time somebody else at the back. | Снова оранжевая. Третий раз за неделю, и сзади всё время кто-то другой.
+#townChase
+Sirens at {id}! Everybody away from the kerb! | Сирены у {id}! Отойдите все от дороги!
+Police past our kiosk, one, two … no, that is the same one. | Мимо ларька полиция, одна, вторая… нет, это та же самая.
+They are chasing somebody near {id}. He waits at the crossing for an old lady. They wait too. | У {id} за кем-то гонятся. Он пропускает бабушку на переходе. Они тоже ждут.
+My washing has fallen down from that siren. | У меня от этой сирены бельё с верёвки упало.
+Orange car first, blue light second. Near {id}. I have put my money on the first. | Впереди оранжевая, за ней мигалка. Возле {id}. Я за первую.
+Police, you have gone the wrong way! He turned left! … Oh. I should not have said that. | Полиция, вы не туда! Он налево ушёл! … Ой. Зря я это сказала.
+Stay on the line, they are coming back! | Не кладите трубку, они обратно едут!
+Marat: What is the noise? >> Alla: They are catching that one in the suit. >> Marat: And? >> Alla: They are catching. | Марат: Что за шум? >> Алла: Ловят того, в костюме. >> Марат: И как? >> Алла: Ловят.
+In my day they chased on foot, and it was quieter. | В моё время бегом догоняли, и тише было.
+Sirens, and the baby had only just fallen asleep. Thank you so much. | Сирена, а ребёнок только уснул. Спасибо вам большое.
+Nobody cross at {id}! Three have just flown through. | На {id} не переходите! Только что трое пролетели.
+They have set off my car alarm. Now there are two of us howling. | У меня от них сигнализация сработала. Теперь воем вдвоём.
+He goes sixty and the police behind him go sixty. Somebody has to overtake. | Он едет шестьдесят, и полиция за ним шестьдесят. Кто-нибудь должен обогнать.
+Patrol car at {id}. He asked me for the way. I showed him. Honestly, I do not know that street myself. | Патруль у {id}. Спросил дорогу. Я показал. Честно говоря, сам я той улицы не знаю.
+What has he stolen? >> They say nothing. >> Then why are they running? | А что он украл? >> Говорят, ничего. >> А чего тогда бегают?
+Blue light in the whole kitchen. Like a disco, only with borscht. | На всю кухню мигалка. Как дискотека, только с борщом.
+Boys, off the roof! You can see the chase from the window as well. | Мальчики, слезьте с крыши! Погоню и из окна видно.
+They went past {id} so close that my hat is now somewhere over there. | Прошли у {id} так близко, что моя шляпа теперь где-то там.
+The police car took the corner and lost its hubcap. Found: one hubcap. | Полицейская на повороте потеряла колпак. Найден колпак, отдам.
+Somebody tell them that {id} is dug up on the right side. | Скажите им кто-нибудь, что у {id} справа раскопано.
+#townCaught
+They have him. He is standing there and holding the door for the policeman. | Взяли. Стоит, придерживает полицейскому дверь.
+That is it, they have stopped him. He offered them tea from a flask. | Всё, остановили. Он им чаю из термоса предложил.
+Pity. I had got used to him. | Жалко. Я к нему привыкла.
+Caught! Kolya, you owe me two pies. | Поймали! Коля, с тебя два пирожка.
+He is explaining something and they are nodding. Now they are all laughing. | Он им что-то объясняет, они кивают. Теперь вместе смеются.
+Everybody go home, there is nothing more to see. I will stay a little. | Расходитесь, смотреть больше нечего. Я ещё немножко постою.
+They looked into his boot and there was a spare wheel. And an umbrella. | Открыли ему багажник, а там запаска. И зонтик.
+Three cars for one man in a tie. Who is out looking for my bicycle? | Три машины на одного в галстуке. А мой велосипед кто ищет?
+He will be back tomorrow, you will see. | Завтра опять поедет, вот увидите.
+He asked them to be careful with the paint. | Попросил их поаккуратнее с краской.
+#townHome
+The orange car has gone into a yard and that was that. | Оранжевая заехала во двор, и всё, с концами.
+It is quiet again. I even miss the noise. | Снова тихо. Даже скучно стало.
+Did he get away? >> Who? >> Nobody. Good night. | Ушёл? >> Кто? >> Никто. Доброй ночи.
+Somebody got out of the orange car and hugged a stranger. I had to sit down. | Из оранжевой вышел человек и обнял незнакомого. Я аж присела.
+Lamp off, curtain shut, car gone. I know nothing. | Свет погас, штора задёрнута, машины нет. Я ничего не знаю.
+He has left a coin on the kerb for the boy who watched the car. | Он оставил на бордюре монетку мальчику, который машину сторожил.
+It went round the corner, and from there only a cat came out. | Заехала за угол, а оттуда только кошка вышла.
+Well, whoever it was, they have arrived. | Ну, кто бы там ни ехал, доехали.
+#townStop
+The orange car is standing at {id}. That is new. | Оранжевая встала у {id}. Такого ещё не было.
+He stopped at {id} and everybody looked. He looked at his watch. | Он встал у {id}, и все на него посмотрели. А он на часы.
+At {id} the orange one got red like the rest of us. Welcome. | На {id} оранжевой дали красный, как всем. Добро пожаловать.
+He stood at {id} for three seconds and the whole bus remembered his face. | Постоял на {id} три секунды, и весь автобус запомнил его лицо.
+So he is an ordinary man after all. Standing at red at {id}. | Значит, и он обычный человек. Стоит на красном у {id}.
+Somebody has taken a photo of the orange car at {id}. Now it will be in the paper. | Кто-то снял оранжевую у {id}. Теперь в газету попадёт.
+#townBridge
+They have opened bridge {id}. I am late for work and I am enjoying it. | Мост {id} развели. Опаздываю на работу и не жалею.
+Bridge {id} is up and no ship in sight. Is it stretching? | Мост {id} подняли, а корабля нет. Он что, потягивается?
+Who opens a bridge at this hour? {id} is standing on end. | Кто разводит мост в такое время? {id} стоит дыбом.
+I am on one side of {id} and my lunch is on the other. | Я на одной стороне {id}, а мой обед на другой.
+Attention on the barge: {id} is open, if you want to go, go now. | На барже, внимание: {id} открыт, если собирались, самое время.
+Bride: We are on the left bank. >> Groom: And I am on the right one. Who pressed {id}? | Невеста: Мы на левом берегу. >> Жених: А я на правом. Кто нажал {id}?
+The bridge keeper is at home with a cold. So who has raised {id}? | Смотритель моста дома с простудой. А кто тогда поднял {id}?
+Everybody has got out at {id} and is taking pictures. I am in one of them, with my mouth open. | У {id} все вышли и фотографируются. На одном снимке я, рот открыт.
+{id} goes up like a wardrobe on the stairs. | {id} поднимается, как шкаф по лестнице.
+Fishermen at {id} ask you not to slam it on the way down. | Рыбаки у {id} просят на обратном пути не хлопать.
+There is a police car at {id} and it cannot get across. It looks sad. | У {id} полицейская машина, переехать не может. Грустная такая.
+The seagulls have taken {id}. It is theirs until it comes down. | Чайки заняли {id}. Пока не опустят, он их.
+Somebody left a bicycle on {id}! It is hanging there! | На {id} кто-то велосипед оставил! Висит!
+Since when does {id} open without a horn? | С каких пор {id} открывается без гудка?
+Bridge {id} is coming down. Everybody back to your cars, quickly, he at the front is already honking. | {id} опускается. Все по машинам, быстро, первый уже сигналит.
+#townDark
+Is it dark at your place too, or only at ours? | У вас тоже света нет или только у нас?
+The lights have gone. Neighbours, who has candles? | Свет погас. Соседи, у кого есть свечи?
+All the traffic lights are off. People are letting each other go first and nobody goes. | Светофоры погасли. Все друг друга пропускают, и никто не едет.
+I was in the lift. I am still in the lift. Hello. | Я ехал в лифте. Я и сейчас в лифте. Здравствуйте.
+The fridge is off. Come and eat everything, second entrance, third floor. | Холодильник отключился. Приходите всё доедать, второй подъезд, третий этаж.
+Lyuba: Did you pay for the light? >> Stepan: For the whole district? | Люба: Ты за свет заплатил? >> Степан: За весь район?
+It is dark at the barber’s. He is halfway through. I am halfway through. | В парикмахерской темно. Он на середине стрижки. Я тоже.
+You can see everybody has a torch and nobody has batteries. | Фонарик у всех есть, батареек ни у кого.
+Without lights, whoever comes from the right goes first. That means you, in the green hat! | Без светофоров первым едет тот, кто справа. Это вы, в зелёной шляпе!
+The substation is humming a different note. I have a good ear, I tell you, it is a different one. | Подстанция гудит по-другому. У меня слух, я вам говорю, нота другая.
+I am standing at a dead light and out of habit I wait for green. | Стою у погасшего светофора и по привычке жду зелёный.
+Somebody is directing traffic with a ladle. It works, by the way. | Кто-то регулирует движение половником. Слушаются, между прочим.
+Our whole stairwell has come out to see who is to blame. So far it is Petrovich. | Весь подъезд вышел искать виноватого. Пока это Петрович.
+The cash desk is dead. I write everybody down in the notebook, like my grandmother. | Касса умерла. Записываю всех в тетрадку, как бабушка делала.
+It is back! … No. It was a car. | Дали! … Нет. Это машина посветила.
+#townTruck
+The rubbish truck has come! Not our day, but I am carrying everything down. | Мусоровоз приехал! День не наш, но я выношу всё.
+A rubbish truck has stopped across the street and the two of them are discussing something. | Мусоровоз встал поперёк улицы, и двое что-то обсуждают.
+Since I have got you here: would you take a wardrobe? >> We take everything. >> And my brother-in-law? | Раз уж вы тут: шкаф возьмёте? >> Мы всё берём. >> А зятя?
+It is standing right across. I can neither come nor go, and it smells. | Стоит ровно поперёк. Ни проехать, ни выйти, и пахнет.
+Nobody ordered a truck to this street. The driver shows me a paper. The paper is right. | На эту улицу никто не вызывал. Водитель показывает бумагу. Бумага правильная.
+Careful with the bin, it is a family one. | Осторожнее с баком, он у нас семейный.
+The truck has come twice today and last month not once. | Сегодня мусоровоз приехал дважды, а в прошлом месяце ни разу.
+He says five minutes. I have heard that from plumbers too. | Говорит, пять минут. Мне и сантехник так говорил.
+Wait, do not take that! That is my bicycle! >> Then why is it next to the bin? | Стойте, это не забирайте! Это мой велосипед! >> А чего он у бака стоит?
+The whole street stands behind the truck. Somebody has begun to sing. | За мусоровозом стоит вся улица. Кто-то запел.
+Boys, could you move a metre? >> No, we have it written: here. | Ребята, на метр подвинетесь? >> Нет, у нас написано: здесь.
+They have thrown out a piano over there, whoever needs one. | Там пианино выбросили, кому надо.
+#townTram
+The tram has stopped across the junction. We are all getting to know each other. | Трамвай встал поперёк перекрёстка. Сидим, знакомимся.
+Driver, we wanted to go straight on. >> So did I. | Вожатый, нам прямо надо было. >> Мне тоже.
+The tram has turned into a street where it has no business. Tourists are delighted. | Трамвай свернул, где ему делать нечего. Туристы в восторге.
+I have taken this tram for twenty years, and we have never been here. | Двадцать лет езжу на этом трамвае, здесь мы не были ни разу.
+The points have switched by themselves. I saw it. Nobody was there. | Стрелка сама перевелась. Я видел. Там никого не было.
+Conductor: Everybody stay calm and show your tickets. | Кондуктор: Все сохраняем спокойствие и предъявляем билеты.
+The tram is standing sideways and ringing. Who is it ringing at? | Трамвай стоит боком и звонит. На кого звонит-то?
+I can reach the flower shop from the tram window. I have bought tulips. | Из окна трамвая достаю до цветочного. Купила тюльпаны.
+Six cars on the left, a tram in the middle. I am going on foot. | Слева шесть машин, посередине трамвай. Я пешком.
+Somebody has given the tram driver a cushion and a sandwich. It will take a while. | Вожатому принесли подушку и бутерброд. Это надолго.
+#townSign
+It says “closed” on the board. I am turning. Everybody is turning. | На табло «проезд закрыт». Поворачиваю. Все поворачивают.
+Closed? I drove there ten minutes ago, there was a road! | Закрыто? Я десять минут назад там ехал, была дорога!
+The board says one thing and my navigator another. They should talk. | Табло говорит одно, навигатор другое. Пусть между собой договорятся.
+I walked there to look. Nothing is closed. But it is so nice and empty now. | Сходил посмотрел. Ничего там не закрыто. Зато как пусто стало, красота.
+The board has lit up and the street has emptied. I am crossing slowly, on purpose. | Табло загорелось, и улица опустела. Перехожу медленно, специально.
+What are they digging there? >> Nothing. >> Typical. | А что там копают? >> Ничего. >> Ну как всегда.
+Who writes those boards? Last week it wished me a good journey and I was standing. | Кто пишет на этих табло? На той неделе пожелало счастливого пути, а я стоял.
+We are all going round through my yard. Say hello to the dog, his name is Director. | Все объезжают через мой двор. Поздоровайтесь с псом, его зовут Директор.
+At last they have closed it! I have been writing letters for three years. | Наконец-то закрыли! Я три года письма писал.
+Turned off as it said. Now I do not know where I am. Pretty here. | Свернул, как написано. Теперь не знаю, где я. Красиво тут.
+#townPosts
+The posts have gone down by themselves. Uncle, are you leaning on the button? | Столбики сами опустились. Дядь, вы на кнопку облокотились?
+The posts are down! A car has driven through the pedestrian street and everybody stepped aside politely. | Столбики опустились! По пешеходной проехала машина, и все вежливо расступились.
+Those posts took the exhaust off my brother’s car in spring. Be careful. | Эти столбики весной моему брату глушитель сняли. Осторожнее.
+I tie my boat to that post. And where is it now? | Я к этому столбику лодку привязываю. А где он теперь?
+Up again. Who did not get through? I can hear somebody did not get through. | Опять поднялись. Кто не проскочил? Слышу, кто-то не проскочил.
+For the ambulance they never go down that fast. | Для скорой они так быстро не опускаются.
+A dachshund was sitting on the post. Now it is sitting lower and is surprised. | На столбике сидела такса. Теперь сидит ниже и удивляется.
+Close the posts, the whole lane is coming in here! | Закройте столбики, сейчас сюда весь ряд заедет!
+I have a remote for these posts at home. No, I have not. It is from the television. | У меня дома пульт от этих столбиков. Хотя нет. Это от телевизора.
+The café had to move two tables. They say they will write to somebody. | Кафе пришлось передвинуть два столика. Обещают кому-то написать.
+#townCrash
+There is a crash at {id}. They are both right, listen to them! | На {id} стукнулись. Оба правы, вы только послушайте!
+Accident at {id}. There are warm rolls all over the road. | Авария на {id}. По всей дороге тёплые булки.
+They both had green at {id}! I was standing there, I will sign for it. | На {id} у обоих был зелёный! Я там стояла, подпишусь.
+{id}: everybody is unhurt, one headlight is not. | {id}: все целы, кроме одной фары.
+They got out at {id}, looked at each other and it turned out they went to the same school. | Вышли на {id}, посмотрели друг на друга, а они в одной школе учились.
+The police have all gone to {id}. If anybody needed a policeman elsewhere, wait. | Вся полиция уехала на {id}. Кому нужен полицейский в другом месте, ждите.
+I heard it from the balcony: bang, and then a long silence, and then both at once. | Слышала с балкона: бах, потом долгая тишина, потом оба сразу.
+Green on all sides at {id}! Who thinks of such a thing? | На {id} зелёный со всех сторон! Кто такое придумал?
+Seva: Whose fault was it at {id}? >> Aunt Klava: The pole’s. | Сева: Кто виноват на {id}? >> Тётя Клава: Столб.
+Glass at {id}. Cyclists, get off and carry it. | На {id} стёкла. Велосипедисты, слезайте и несите на руках.
+I told them to put a roundabout at {id}. Nobody listens to a retired geographer. | Я говорил, на {id} нужно кольцо. Кто слушает географа на пенсии?
+Somebody has already put up a sign at {id}: “Tow truck, cheap”. | На {id} уже висит объявление: «Эвакуатор, недорого».
+At {id} the two of them are drawing the accident on one sheet and quarrelling over the pencil. | На {id} двое рисуют схему на одном листе и ссорятся из-за карандаша.
+One lost a bumper at {id}, the other has found it. They are looking for a third. | На {id} один потерял бампер, другой нашёл. Ищут третьего.
+I have brought them water to {id}. They are shaking, both of them. Be kind. | Отнесла им на {id} воды. Трясутся оба. Не ругайтесь на них.
+Do not stand and stare at {id}, you are making a second accident. | Не глазейте на {id}, сейчас вторую аварию устроите.
+#townBroken
+My car has died near {id}. Hazard lights on, sorry, everybody, go round. | Заглох возле {id}. Стою на аварийке, простите, объезжайте.
+Van with its bonnet up near {id}, right lane. The rest is squeezing past. | Возле {id} фургон с поднятым капотом, правый ряд. Остальные протискиваются слева.
+Anybody got a jack? Near {id}, I am the one waving. | Домкрат у кого-нибудь есть? Возле {id}, я тот, кто машет.
+Near {id} a man is talking to his engine. He has begun with kind words. | Возле {id} человек разговаривает с мотором. Начал с ласковых слов.
+Right lane near {id} is taken by a broken-down car. Change over in time, please. | Возле {id} в правом ряду сломанная машина. Перестраивайтесь заранее.
+Near {id} it smells of clutch. Mine, I am afraid. | Возле {id} пахнет сцеплением. Боюсь, моим.
+Wife: I told you to fill up. >> Husband: Near {id}, if anybody has a canister. | Жена: Я говорила, заправься. >> Муж: Возле {id}, если у кого есть канистра.
+A queue near {id} because of one car. He has put out a triangle and sat down next to it. | Возле {id} хвост из-за одной машины. Он выставил знак и сел рядом.
+Three strangers are pushing a car near {id}. The fourth one is giving orders. | Возле {id} трое незнакомых толкают машину. Четвёртый командует.
+I know that car near {id}. It broke down there last year as well. It likes the place. | Знаю я эту машину возле {id}. Она и в прошлом году там ломалась. Нравится ей место.
+Tow truck to {id}! It is the second lane from the kerb, I have nowhere to go. | Эвакуатор на {id}! Я во втором ряду, деваться некуда.
+Near {id}, smoke from the bonnet, only a little. I have opened it. Now a lot. | Возле {id}, из-под капота дымок, небольшой. Открыл. Теперь большой.
+It has started! Near {id}! Nobody breathe! | Завелась! Возле {id}! Никому не дышать!
+Whoever is stuck near {id}: knock on the workshop, blue gate, say you are from Mitya. | Кто встал возле {id}: постучите в мастерскую, синие ворота, скажите, от Мити.
+One lane less near {id}, and everybody suddenly has to get in from the left. | Возле {id} на один ряд меньше, и всем вдруг надо влезть слева.
+#townBump
+Two cars have touched near {id}. They are out already, comparing bumpers. | Возле {id} притёрлись двое. Уже вышли, сравнивают бамперы.
+Accident near {id}, one lane is shut. I would take another street. | Авария возле {id}, один ряд закрыт. Я бы ехал другой улицей.
+A bump near {id}. Nobody hurt, but the cake did not make it. | Возле {id} столкнулись. Все целы, торт не выжил.
+He changed lanes near {id} without looking. There was somebody there. | Перестроился возле {id} не глядя. А там кто-то был.
+Near {id} they are both on the phone. I think they are talking to each other. | Возле {id} оба говорят по телефону. По-моему, друг с другом.
+I am a witness near {id}! I saw everything! I had my back to it, but I heard it! | Я свидетель возле {id}! Всё видел! Спиной стоял, но слышал!
+One braked for a cat near {id}, the other was looking at the same cat. | Возле {id} один тормознул из-за кошки, а второй на эту кошку смотрел.
+Near {id}: keep left, the right lane is full of indicator glass. | Возле {id} держитесь левее, справа весь ряд в осколках поворотника.
+The doors near {id} do not open, so he got out through the window. In a coat. Well done. | Возле {id} дверь заклинило, он вылез в окно. В пальто. Молодец.
+They bumped near {id} and a whole queue is giving advice. | Возле {id} стукнулись, и вся очередь даёт советы.
+Near {id} a lady has got out and she is now directing the traffic. It is going better than before. | Возле {id} вышла дама и регулирует движение. Стало лучше, чем было.
+Insurance man, if you can hear this: near {id}, both of them yours. | Страховой агент, если слышите: возле {id}, оба ваши.
+#townAmbulance
+Let the ambulance through at {id}! Left, all of you to the left! | На {id} пропустите скорую! Влево, все влево!
+An ambulance has gone by. Aunt Zoya, is it for you again? >> I am fine, I am at the window. | Скорая проехала. Тётя Зоя, опять к вам? >> Я в порядке, я у окна.
+The ambulance stands at red at {id}. Somebody, please, do something. | Скорая стоит на красном у {id}. Ну сделайте что-нибудь, пожалуйста.
+Paramedic here. We are all right, we are going for lunch. Thank you for letting us through. | Это фельдшер. У нас всё хорошо, мы на обед. Спасибо, что пропустили.
+Ambulance at the corner by {id}. They need somebody to hold the door and the dog. | Скорая на углу у {id}. Нужно подержать дверь и собаку.
+The whole lane moved over for the ambulance at {id}. I nearly cried. | На {id} весь ряд подвинулся перед скорой. Я чуть не расплакалась.
+#townBus
+The bus has come. Two at once, as agreed. | Автобус пришёл. Сразу два, как договаривались.
+Bus driver: please move down inside. There is a whole middle there and nobody lives in it. | Водитель автобуса: пройдите в середину. Там целая середина, и никто не живёт.
+The bus stop has a new bench. I have been sitting here for an hour, I recommend it. | На остановке новая скамейка. Сижу второй час, рекомендую.
+I ran for the bus. It waited. I could not speak for three stops. | Бежал за автобусом. Он подождал. Я три остановки говорить не мог.
+Whose shopping bag is on the bus? There is something moving in it. | Чья сумка в автобусе? В ней что-то шевелится.
+Passenger: Is this the five? >> Driver: It is whatever you like, but it goes to the depot. | Пассажир: Это пятый? >> Водитель: Какой хотите, но едет в парк.
+Somebody at the stop has recited the whole timetable by heart. People clapped. | На остановке мужчина прочитал расписание наизусть. Ему хлопали.
+Driver, open the back door! >> It is open. >> Then open the front one! | Водитель, откройте заднюю! >> Открыта. >> Тогда переднюю!
+The bus stands in its bay and blinks. Let it out, somebody, it is shy. | Автобус стоит в кармане и мигает. Выпустите его кто-нибудь, он стеснительный.
+On the bus a girl gave me her seat. I am thirty-four. | В автобусе девочка уступила мне место. Мне тридцать четыре.
+#townTaxi
+Taxi, are you free? >> In what sense? | Такси, вы свободны? >> В каком смысле?
+The taxi driver has told me about his divorce. Twenty minutes, all of it on the meter. | Таксист рассказал мне про развод. Двадцать минут, и всё по счётчику.
+Passenger left a cello in my taxi. Now I have to drive carefully. | Пассажир забыл в такси виолончель. Теперь езжу осторожно.
+To the station by way of the shop, by way of mother, and quickly. >> Choose two. | На вокзал через магазин, через маму и побыстрее. >> Выбирайте два.
+The taxi smells of fir tree. Three fir trees hang there. | В такси пахнет ёлкой. Их там три висит.
+Two taxis are racing each other to one umbrella. | Два такси едут наперегонки к одному зонтику.
+#townBeat
+There is a patrol car just driving round. Slowly. I have hidden my barbecue. | Патруль катается. Медленно так. Я мангал спрятал.
+Policeman at {id} looks at the traffic light, the traffic light looks at the policeman. | У {id} полицейский смотрит на светофор, светофор на полицейского.
+The patrol has gone past our yard for the third time. Whoever has parked on the lawn, run. | Патруль третий раз мимо двора. Кто на газоне поставил, бегите.
+Patrol near {id}. He bought two buns and asked whether everything is quiet. I said, it was. | Патруль возле {id}. Купил две булочки, спросил, всё ли тихо. Я сказала, было тихо.
+Oh, I am buckled up, I am buckled up. Good evening, officer. | Пристёгнут я, пристёгнут. Добрый вечер.
+They are not looking for anybody, they are only using up the petrol. | Никого они не ищут, бензин докатывают.
+#townAmbush
+Something has stopped by the yard at {id}, and there are people round it. I am closing the curtain. | Во дворе у {id} кого-то остановили, и вокруг люди. Я задёргиваю штору.
+At {id} somebody is carrying things from one car into another. They are carrying politely. | У {id} что-то переносят из машины в машину. Вежливо так переносят.
+Hello, is that the police? At {id} … no, nothing, they have already gone. | Алло, полиция? Тут у {id} … нет, ничего, уже уехали.
+People in gloves at {id}. It is not cold. | У {id} люди в перчатках. Не холодно ведь.
+Did you hear that at {id}? >> What? >> Exactly, nothing. And there was so much going on. | Слышали, что у {id}? >> Что? >> Вот именно, ничего. А сколько всего было.
+At {id} they have tied a guard to a folding chair. They asked him first whether it is comfortable. | У {id} охранника привязали к раскладному стулу. Сначала спросили, удобно ли.
+I came out to {id} for bread and came back without bread. Do not ask. | Вышел к {id} за хлебом, вернулся без хлеба. Не спрашивайте.
+The driver at {id} is sitting on the kerb with a sandwich. He says it is the best shift he ever had. | У {id} водитель сидит на бордюре с бутербродом. Говорит, лучшая смена в жизни.
+#townEscort
+A whole convoy! Everybody back from the road, they do not brake. | Целый кортеж! Все от дороги, они не тормозят.
+Why do those cars turn here? They always go by the main street. | А чего они сюда свернули? Они всегда по главной ездят.
+One has gone past with dark windows, and nobody waved. | Проехали с тёмными окнами, и никто не помахал.
+Somebody important is lost in our streets. He goes round for the second time. | У нас какой-то важный заблудился. По второму кругу идёт.
+Those cars look left, look right, and drive straight on into the roadworks. | Эти смотрят налево, направо и едут прямо в ремонт.
+Grandma: Who is that? >> Petya: Somebody with a guard. >> Grandma: Poor thing, always watched. | Бабушка: Кто это? >> Петя: Кто-то с охраной. >> Бабушка: Бедненький, всё под присмотром.
+#townLook
+The little camera on the pole at {id} has turned. It is looking at my bag. | Камера на столбе у {id} повернулась. Смотрит в мою сумку.
+At {id} two people in vests are looking up at the traffic light. One has binoculars. | У {id} двое в жилетах смотрят на светофор. У одного бинокль.
+Somebody from the road centre has rung the kiosk at {id} and asked which light is on. I said, the yellow one. | В ларёк у {id} позвонили из дорожного центра, спросили, какой горит. Я сказала, жёлтый.
+Stand up straight at {id}, they are watching. | У {id} встаньте ровно, на нас смотрят.
+#townAlarm
+The sirens on the road centre have come on. Is it a drill? >> It is Friday. Everything is a drill. | На дорожном центре завыло. Учения? >> Пятница. У нас всё учения.
+At the road centre all the windows are lit and somebody is running with a cable. | В дорожном центре горят все окна, и кто-то бегает с кабелем.
+My niece works in the road centre. She wrote “later” with three exclamation marks. | Племянница работает в дорожном центре. Написала «потом» и три восклицательных знака.
+They are changing something up there. My light went out, came back and went out again. | Что-то они там меняют. Мой светофор погас, загорелся и опять погас.
+Red lamp over the road centre. My late husband said: if it is red, go home. | Над дорожным центром красная лампа. Покойный муж говорил: красная, значит, иди домой.
+A man at the road centre is shouting a password out of the window. Nobody can hear the end. | В дорожном центре кричат из окна пароль. Конец не расслышать.
+Seven cups of coffee to the road centre, and quickly. I have been delivering for ten years, that is a record. | Семь кофе в дорожный центр, и бегом. Десять лет ношу, это рекорд.
+Everybody in the road centre is talking at once. You can hear it at the bus stop. | В дорожном центре все говорят сразу. На остановке слышно.
+#townTrace
+A van with an aerial is driving round the yards. It asked me where the library is. | По дворам ездит фургон с антенной. Спросил, где библиотека.
+Somebody has rung the laundry and asked who is sitting at the computer. There is no computer in the laundry. | В прачечную позвонили, спросили, кто за компьютером. Нет в прачечной компьютера.
+People with a plan of the cellars have come to our house. They said “it is not here” and left. | К нам пришли люди с планом подвала. Сказали «не здесь» и ушли.
+Two gentlemen are following a cable along the wall. They have got as far as my geraniums. | Двое идут по кабелю вдоль стены. Дошли до моих гераней.
+Who has wi-fi without a password? They are going from door to door and asking. | У кого интернет без пароля? Тут ходят по квартирам, спрашивают.
+They asked for the address. I said: whose? They said: that is the question. | Спросили адрес. Я говорю: чей? А они: вот это и вопрос.
+They have unplugged the fish kiosk from the network. The fish does not mind. | Рыбный ларёк отключили от сети. Рыба не против.
+The caretaker says somebody was looking at the meters. Every one of them, with a torch. | Дворник говорит, кто-то счётчики смотрел. Все подряд, с фонариком.
+#townLost
+The van with the aerial has gone. They looked tired. | Фургон с антенной уехал. Вид у них усталый.
+The two with the cable have come to the end of it. There was a hen house there. | Те двое дошли по кабелю до конца. Там курятник.
+They were looking for somebody at our library. They found a card from 1974. | У нас в библиотеке кого-то искали. Нашли формуляр за семьдесят четвёртый.
+Nobody has been found. They drank tea with me and went. | Никого не нашли. Попили у меня чаю и пошли.

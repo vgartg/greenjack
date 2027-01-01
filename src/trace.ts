@@ -20,6 +20,7 @@ export type Entry =
   /** Another way through the town, from junction to junction. */
   | [at: number, what: 'way', route: string[]]
   /** The quiet city has started again from its first second. What came before only matters to the servers. */
+  | [at: number, what: 'relay' | 'again']
   | [at: number, what: 'anew'];
 
 export const MOST = { entries: 1500, steps: 30 * 60 * 40, runs: 60, looked: 150000, age: 1e8, times: 20, url: 2000, body: 40000, headers: 20, header: 2000, frame: 64 };
@@ -118,7 +119,9 @@ export function replay(mission: Mission, site: Site, raw: unknown): Verdict | nu
       if (old < 0) game.world.suspect(a);
     } else if (what === 'way') {
       if (!Array.isArray(a) || a.length > 40 || !a.every((x) => isText(x, 5)) || !game.reroute(a)) return null;
-    } else if (what === 'anew') {
+    } else if (what === 'relay') game.relay();
+    else if (what === 'again') game.again();
+    else if (what === 'anew') {
       if (game.world.running) return null;
       game.anew();
     } else return null;

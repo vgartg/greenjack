@@ -38,6 +38,13 @@ export function follow(game: Game, plan: Step[], lead = 0, lure: Step[] = []): R
   });
 }
 
+/** What anybody would do who reads what is on the map. */
+function mind(game: Game) {
+  const { watchers } = game.world;
+  if (watchers.trace !== null && watchers.trace < 20) game.relay();
+  if (watchers.locked) game.again();
+}
+
 /**
  * Drives one attempt like a careful player would: looks `lead` seconds ahead
  * and gives green to the junctions the car is about to reach. In a chase it also
@@ -50,6 +57,7 @@ export function drive(game: Game, lead: number, block = true, each?: () => void)
   for (let step = 0; world.running && step < 120 / DT; step++) {
     world.step(DT);
     if (step % 8) continue;
+    mind(game);
     each?.();
     if (!lead || world.run.state === 'luring') continue;
     const busy = greenAhead(world, lanes, lead, game.aim);

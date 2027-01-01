@@ -6,8 +6,9 @@ import { crossing, dist, type Axis, type CityMap, type Lane } from './map';
 import { rng, type Rng } from './rng';
 import { Signal } from './signal';
 import { CAR, Traffic, type Car } from './traffic';
+import { KEYS, TRACE, Watchers } from './watchers';
 
-export type RunState = 'idle' | 'countdown' | 'luring' | 'driving' | 'missed' | 'arrived' | 'stopped' | 'noticed' | 'caught' | 'late' | 'seen' | 'followed' | 'crashed';
+export type RunState = 'idle' | 'countdown' | 'luring' | 'driving' | 'missed' | 'arrived' | 'stopped' | 'noticed' | 'traced' | 'caught' | 'late' | 'seen' | 'followed' | 'crashed';
 
 export interface Run {
   state: RunState;
@@ -180,6 +181,10 @@ export class World {
   private luck: Rng | null = null;
   private breaks = 3;
   private bumps = BUMPS.every;
+  /** What the operators are up to. */
+  watchers: Watchers;
+  /** 0: they never do anything of the kind. 1: they look at junctions. 2: they look for the player as well. */
+  nerve: 0 | 1 | 2 = 0;
   heat = 0;
   run: Run = { state: 'idle', t: 0, at: '', peak: 0 };
   onRunEnd: (run: Run) => void = () => {};
@@ -201,6 +206,7 @@ export class World {
     past = 0,
     readonly ambush: Ambush | null = null,
   ) {
+    this.watchers = new Watchers(rng(seed * 29 + past));
     const rnd = rng(seed);
     for (const j of map.junctions) if (!j.round) this.signals.set(j.id, new Signal(6.5 + rnd() * 1.5, rnd() * 20));
     this.traffic = new Traffic(map, this.signals, rnd, population, [route[0], ...(chase?.patrols.map((p) => p.gate) ?? [])], new Set([...gear.shut.walks, ...gear.shut.rails]), gear.stops);
@@ -234,7 +240,7 @@ export class World {
     if (!signal) return false;
     this.used.add('light');
     // Under a camera that shows a recording nobody sees the lights change.
-    if (signal.force(axis) && !this.gear.cameras.some((c) => c.at === id && c.left)) this.addHeat(HEAT_CHANGE * (this.chase ? CHASE_HEAT : 1) * (this.wreck?.stage === 'crashed' || this.bumped ? BUSY : 1) * (this.beatSees(id) ? BEAT.costs : 1), 'light', id);
+    if (signal.force(axis) && !this.gear.cameras.some((c) => c.at === id && c.left)) this.addHeat(HEAT_CHANGE * (this.chase ? CHASE_HEAT : 1) * (this.wreck?.stage === 'crashed' || this.bumped ? BUSY : 1) * (this.beatSees(id) ? BEAT.costs : 1) * this.watchers.price(id), 'light', id);
     return true;
   }
 
@@ -714,6 +720,7 @@ export class World {
     // A run is won by the player and not by the traffic: start when the town alone would stop the car.
     // In a chase the patrols do that, and the moment they come must not move.
     if (!this.chase && [...this.used].every((tool) => tool === 'light')) while (wait < COUNTDOWN + PATIENT && this.byItself(wait)) wait += LOOK;
+    this.watchers.reset();
     this.run = { state: 'countdown', t: wait, at: '', peak: this.heat };
   }
 
@@ -731,6 +738,7 @@ export class World {
     copy.beat = null;
     copy.beatRest = Infinity;
     copy.used = new Set();
+    copy.watchers = new Watchers(() => 0);
     copy.onRunEnd = () => {};
     copy.run = { state: 'countdown', t: wait, at: '', peak: 0 };
     for (let i = 0; copy.running && i < 5400; i++, this.looked++) copy.step(1 / 30);
@@ -749,7 +757,22 @@ export class World {
     this.heat = Math.max(0, this.heat - HEAT_DECAY * dt);
     // A jam they have made themselves does not surprise them.
     if (impatient && !this.gear.flood && this.wreck?.stage !== 'crashed' && !this.bumped) this.addHeat(impatient * HEAT_WAITING * dt);
+    this.stepWatchers(dt);
     this.stepRun(dt);
+  }
+
+  /** Only while a car is out, and never in the sandbox. */
+  private stepWatchers(dt: number) {
+    const { run, car, watchers } = this;
+    if (!this.nerve || (run.state !== 'driving' && run.state !== 'luring')) return;
+    const at = car ? this.route.indexOf(car.lane.to, 1) : 0;
+    const news = watchers.step(dt, this.gear.power?.out ? 0 : this.nerve > 1 ? this.heat : Math.min(this.heat, TRACE.from - 1), this.route.slice(Math.max(0, at)).filter((id) => this.signals.has(id)));
+    if (news === 'keys') this.heat = Math.min(this.heat, KEYS.after);
+    else if (news === 'found') {
+      for (const s of this.signals.values()) s.release();
+      this.heat = 50;
+      this.end('traced');
+    }
   }
 
   /** Nobody is on the way and nothing the player has done is still at work. */
@@ -1014,6 +1037,7 @@ export class World {
   }
 
   private end(state: RunState, at = '') {
+    this.watchers.reset();
     this.run.state = state;
     for (const p of this.patrols) this.traffic.remove(p);
     this.patrols = [];
