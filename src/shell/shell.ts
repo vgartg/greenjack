@@ -9,74 +9,8 @@ import { PATHS, WORDS } from '../net/lists';
 import { t, type Text } from '../ui/i18n';
 import { fill, S } from '../ui/strings';
 import { parseCurl } from './curl';
+import { helpText } from './help';
 import { words } from './words';
-
-const HELP: Text = {
-  en: `Requests
-  curl [-X METHOD] [-H 'Name: value'] [-d BODY] [-b COOKIE] URL
-       -i headers of the answer   -L follow redirects   -u user:pass
-       cookies are kept between requests, see: /cookies
-  fuzz 0000..9999 COMMAND        repeat with every number in place of FUZZ
-  fuzz a,b,c|@paths|@words COMMAND       the same with words
-  together 5 curl ...            the same request 5 times in one instant
-  each 00..99 TEXT               TEXT again and again with numbers in place of FUZZ, for $( )
-
-Text and tokens
-  b64 encode|decode TEXT         url encode|decode TEXT
-  jwt decode TOKEN
-  jwt sign HEADER PAYLOAD [KEY]  two JSON strings make a token
-  jwt crack TOKEN                try common keys
-
-Radio
-  sniff                          listen
-  bus send HEX                   transmit
-  crc HEX                        CRC-16/CCITT of the bytes
-  xor "HEX" "HEX"
-
-Shell
-  NAME=value, then $NAME         /vars shows all of them
-  $(command)                     puts the output in place
-
-This console
-  /route                         junctions ahead and the green they need
-  /vpn   /vpn NODE               when they look for you: free machines, and out through one
-  /cookies   /vars   /clear   /help
-
-Shift+Enter starts a new line, Tab completes, arrows walk the history.
-Everything runs inside this page. Nothing is sent anywhere.`,
-  ru: `Запросы
-  curl [-X МЕТОД] [-H 'Имя: значение'] [-d ТЕЛО] [-b COOKIE] URL
-       -i заголовки ответа   -L идти по редиректам   -u имя:пароль
-       cookie сохраняются между запросами, посмотреть: /cookies
-  fuzz 0000..9999 КОМАНДА        повторить с каждым числом вместо FUZZ
-  fuzz a,b,c|@paths|@words КОМАНДА       то же со словами
-  together 5 curl ...            тот же запрос 5 раз в одно мгновение
-  each 00..99 ТЕКСТ              текст раз за разом с числами вместо FUZZ, для $( )
-
-Текст и токены
-  b64 encode|decode ТЕКСТ        url encode|decode ТЕКСТ
-  jwt decode ТОКЕН
-  jwt sign ЗАГОЛОВОК ДАННЫЕ [КЛЮЧ]  токен из двух строк JSON
-  jwt crack ТОКЕН                попробовать частые ключи
-
-Радио
-  sniff                          слушать
-  bus send HEX                   передать
-  crc HEX                        CRC-16/CCITT от байтов
-  xor "HEX" "HEX"
-
-Шелл
-  ИМЯ=значение, дальше $ИМЯ      /vars покажет все
-  $(команда)                     подставить вывод команды
-
-Сама консоль
-  /route                         перекрёстки на пути и нужный зелёный
-  /vpn   /vpn УЗЕЛ               когда тебя ищут: свободные машины и выход через одну из них
-  /cookies   /vars   /clear   /help
-
-Shift+Enter — новая строка, Tab дополняет, стрелки листают историю.
-Всё работает внутри этой страницы. Наружу ничего не уходит.`,
-};
 
 const NO_COOKIES: Text = { en: 'no cookies yet', ru: 'cookie пока нет' };
 const NO_VARS: Text = { en: 'no variables yet, set one: NAME=value', ru: 'переменных пока нет, задать: ИМЯ=значение' };
@@ -254,7 +188,7 @@ function exec(game: Game, line: string, nested: boolean): string {
     case undefined:
       return '';
     case 'help':
-      return t(HELP);
+      return helpText();
     case 'curl':
       return curl(game, args, nested);
     case 'together':

@@ -1973,6 +1973,95 @@ pre {
   text-decoration-color: currentColor;
 }
 
+/* What /help shows */
+.manual {
+  padding: 14px;
+  border-radius: 4px;
+  background: var(--desk-high);
+  font: 400 15px/1.4 var(--sans);
+}
+
+.manual .topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.manual .topics button {
+  padding: 7px 11px 6px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--line);
+  color: var(--text);
+  font: 600 15px/1.2 var(--head);
+}
+
+.manual .topics button[aria-pressed='true'] {
+  background: #ffb27a;
+  color: #1d1206;
+}
+
+.manual .how,
+.manual .keys {
+  margin: 12px 0 0;
+  color: var(--dim);
+  font-size: 14px;
+}
+
+.manual ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.manual li {
+  margin-top: 16px;
+}
+
+.manual li p {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+
+.manual .sample {
+  display: block;
+  width: 100%;
+  padding: 8px 11px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--desk-low);
+  color: var(--text);
+  font: 400 13px/1.55 var(--mono);
+  overflow-wrap: anywhere;
+  text-align: left;
+  white-space: pre-wrap;
+}
+
+.manual .sample:hover {
+  background: #2f5140;
+}
+
+.manual dl {
+  margin: 7px 0 0;
+}
+
+.manual dl div {
+  display: flex;
+  gap: 10px;
+  padding: 2px 11px;
+}
+
+.manual dt {
+  flex: none;
+  color: #9fc3d4;
+  font: 400 13px/1.6 var(--mono);
+}
+
+.manual dd {
+  margin: 0;
+  color: var(--dim);
+}
+
 .out .bad {
   color: #ff9c8e;
 }

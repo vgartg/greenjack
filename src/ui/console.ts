@@ -3,6 +3,7 @@ import type { Game } from '../game';
 import type { Req } from '../net/http';
 import { common, complete, SLASH } from '../shell/complete';
 import { parseCurl } from '../shell/curl';
+import { TOPICS } from '../shell/help';
 import { latinM, run } from '../shell/shell';
 import { commands, words } from '../shell/words';
 import { answerBody, copyButton } from './answer';
@@ -28,7 +29,7 @@ export class Console {
   /** What was typed, in all missions. */
   past: string[] = [];
   /** What stands on the screen, to be written there again. */
-  private log: [kind: Kind | 'line' | 'reply', text: string][] = [];
+  private log: [kind: Kind | 'line' | 'reply' | 'help', text: string][] = [];
   private at = 0;
   /** What was typed before walking into the history. */
   private draft = '';
@@ -93,6 +94,7 @@ export class Console {
     for (const [kind, text] of log) {
       if (kind === 'line') this.entry(text);
       else if (kind === 'reply') this.showAnswer(text);
+      else if (kind === 'help') this.showHelp(text);
       else this.print(text, kind);
     }
     this.past = past;
@@ -193,6 +195,7 @@ export class Console {
       return;
     }
     this.entry(line);
+    if (/^\/?help$/.test(line)) return this.showHelp(TOPICS[0].id);
     try {
       const answer = run(this.game, line);
       if (answer) this.showAnswer(answer);
@@ -200,6 +203,58 @@ export class Console {
       this.print(e instanceof Error ? e.message : String(e), 'bad');
     }
     if (/^\s*\/?vpn\b/.test(line)) this.offerNodes();
+  }
+
+  /** A card with one topic at a time. An example goes to the prompt, and nothing runs by itself. */
+  private showHelp(id: string) {
+    const kept: (typeof this.log)[number] = ['help', id];
+    this.log.push(kept);
+    const card = h('section', { class: 'manual' });
+    const url = this.urls[0] ?? 'http://host/path';
+    const draw = (id: string) => {
+      kept[1] = id;
+      const topic = TOPICS.find((x) => x.id === id) ?? TOPICS[0];
+      card.replaceChildren(
+        h(
+          'div',
+          { class: 'topics', role: 'group', 'aria-label': t(S.helpTopics) },
+          ...TOPICS.map((x) =>
+            h(
+              'button',
+              {
+                type: 'button',
+                'aria-pressed': String(x === topic),
+                onclick: () => {
+                  draw(x.id);
+                  card.querySelector<HTMLElement>('[aria-pressed=true]')!.focus({ preventScroll: true });
+                },
+              },
+              t(x.name),
+            ),
+          ),
+        ),
+        h('p', { class: 'how' }, t(S.helpHow)),
+        h(
+          'ul',
+          {},
+          ...topic.entries.map(({ about, line, extra = [] }) => {
+            const ready = line.replace('{url}', url);
+            return h(
+              'li',
+              {},
+              h('p', {}, t(about)),
+              h('button', { type: 'button', class: 'sample', onclick: () => this.suggest(ready) }, ...paint(ready)),
+              extra.length ? h('dl', {}, ...extra.map(([code, what]) => h('div', {}, h('dt', {}, code), h('dd', {}, t(what))))) : null,
+            );
+          }),
+        ),
+        h('p', { class: 'keys' }, t(S.helpKeys)),
+      );
+    };
+    draw(id);
+    this.add(card);
+    // Begin at the top of the card, whatever its length.
+    this.out.scrollTop = card.offsetTop - this.out.offsetTop - 8;
   }
 
   private entry(line: string) {

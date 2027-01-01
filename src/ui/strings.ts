@@ -469,6 +469,9 @@ error: power`,
   off: { en: 'off', ru: 'не горит' },
 
   // Console
+  helpHow: { en: 'Click an example to put it on the prompt.', ru: 'Нажми на пример, и он встанет в строку ввода.' },
+  helpKeys: { en: 'Shift+Enter starts a new line, Tab completes, arrows walk the history. Nothing is sent outside this page.', ru: 'Shift+Enter начинает новую строку, Tab дополняет, стрелки листают историю. Наружу со страницы ничего не уходит.' },
+  helpTopics: { en: 'Topics', ru: 'Темы' },
   edit: { en: 'edit', ru: 'изменить' },
   copy: { en: 'copy', ru: 'копировать' },
   copied: { en: 'copied', ru: 'готово' },

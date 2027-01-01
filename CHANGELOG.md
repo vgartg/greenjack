@@ -2,6 +2,10 @@
 
 Every release has a tag and a section here. The number stands under the name of the game and leads to its release.
 
+## 2.19.1
+
+- `/help` in the console is a card with topics. Every command is explained in plain words, with an example that a click puts on the prompt.
+
 ## 2.19.0
 
 - The other side has twenty cases instead of six, in four levels: easy, medium, hard and two with a star. New holes there: an unsigned pass, path traversal, a replayed order, mass assignment, file upload, a poisoned password letter, command injection, the key of a dismissed employee, stored XSS, web cache deception, a race between two servers, SSRF, request smuggling and prototype pollution.
