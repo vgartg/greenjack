@@ -63,6 +63,7 @@ import { Sound } from './sound';
 import { Speech } from './speech';
 import { splitter } from './splitter';
 import { fill, S } from './strings';
+import { Fit } from './fit';
 import { Strip } from './strip';
 import { timeOf } from './table';
 import { isLight, paintBar, switchTheme } from './theme';
@@ -224,7 +225,11 @@ export class App {
   /** The town waits while something new is explained. */
   private paused = false;
   private alarmed = false;
+  /** Before this moment the car is not sent. */
+  private ready = 0;
   private breach = new Breach();
+  private fit: Fit;
+  private read: { of?: Game; tab?: Tab; at: Map<Tab, { top: number; lists: { el: Element; top: number; end: boolean }[] }> } = { at: new Map() };
 
   constructor(root: HTMLElement) {
     this.board = new Board((hit) => this.pick(hit), t(S.board));
@@ -263,6 +268,7 @@ export class App {
       h('section', { class: 'desk' }, this.tabs, this.pane),
     );
     root.append(this.head, this.main, ...this.pages.map((p) => p.el), this.foot, this.toast);
+    this.fit = new Fit(this.main, [this.head, this.foot]);
     this.account.onAward = (ids) => this.showAwards(ids);
     this.account.onRefused = (deed) => deed.do === 'drive' && this.console.print(t(S.refused), 'echo');
     addEventListener('hashchange', () => this.route());
@@ -294,6 +300,7 @@ export class App {
     this.page = page;
     this.main.hidden = !!page;
     for (const p of this.pages) p.el.hidden = p !== page;
+    this.fit.afresh();
     if (!page && !was && !first) return;
     if (page !== was || first) this.renderHead();
     if (page) {
@@ -486,6 +493,7 @@ export class App {
     if (mission.case) this.openCase(byHeart);
     this.strip.show(this.game);
     this.gear.show(this.game);
+    this.fit.afresh();
     this.wall.show(this.game);
     this.look('map');
     this.follow(true);
@@ -809,7 +817,7 @@ export class App {
   }
 
   private show(tab: Tab) {
-    const changed = tab !== this.tab;
+    this.leavePane();
     const inTabs = this.tabs.contains(document.activeElement);
     const inPane = this.pane.contains(document.activeElement);
     this.tab = tab;
@@ -834,12 +842,28 @@ export class App {
     );
     if (alone) this.pane.removeAttribute('aria-labelledby');
     else this.pane.setAttribute('aria-labelledby', `tab-${tab}`);
-    const keep = changed ? 0 : this.pane.scrollTop;
     this.pane.replaceChildren(this.view(tab));
-    this.pane.scrollTop = keep;
+    this.backToPlace(tab);
     if (tab === 'console') this.console.focus();
     else if (inTabs) this.focusIn(this.tabs, '[aria-selected=true]');
     else if (inPane) this.pane.focus({ preventScroll: true });
+  }
+
+  /** Where the player stopped reading, and where the lists inside stood. */
+  private leavePane() {
+    if (this.read.of !== this.game) this.read = { of: this.game, at: new Map() };
+    else if (this.read.tab) {
+      const lists = [...this.pane.querySelectorAll('*')].filter((el) => el.scrollTop > 0).map((el) => ({ el, top: el.scrollTop, end: el.scrollTop + el.clientHeight > el.scrollHeight - 30 }));
+      this.read.at.set(this.read.tab, { top: this.pane.scrollTop, lists });
+    }
+  }
+
+  private backToPlace(tab: Tab) {
+    this.read.tab = tab;
+    const { top, lists } = this.read.at.get(tab) ?? { top: 0, lists: [] };
+    this.pane.scrollTop = top;
+    // Who was at the end of the console wants to see what has come since.
+    for (const { el, top, end } of lists) if (el.isConnected) el.scrollTop = end ? el.scrollHeight : top;
   }
 
   private view(tab: Tab): HTMLElement {
@@ -1032,6 +1056,7 @@ export class App {
   }
 
   private start() {
+    if (performance.now() < this.ready) return;
     this.step('try');
     this.hideVerdict();
     this.follow(true);
@@ -1041,6 +1066,16 @@ export class App {
     if (this.coach) this.teach('road');
     this.wall.thaw();
     this.sound.leave();
+  }
+
+  /** The car stands at its gate again and waits. There is time to look round and to set the lights. */
+  private toStart() {
+    this.hideVerdict();
+    this.follow(true);
+    this.scroll.scrollIntoView({ block: 'nearest' });
+    // The keys come back under the finger: a second click of the same double click is not an order.
+    this.ready = performance.now() + 400;
+    this.launch.focus({ preventScroll: true });
   }
 
   private refreshTown() {
@@ -1073,7 +1108,7 @@ export class App {
 
   private finish(run: Run) {
     const { access, mission } = this.game;
-    const again = h('button', { type: 'button', class: 'key', onclick: () => this.start() }, t(S.again));
+    const again = h('button', { type: 'button', class: 'key', onclick: () => this.toStart() }, t(S.again));
     if (run.state !== 'arrived') this.sound.fail();
     if (this.coach) {
       if (run.state === 'arrived' && this.game.earned) {

@@ -2,6 +2,15 @@
 
 Every release has a tag and a section here. The number stands under the name of the game and leads to its release.
 
+## 2.15.2
+
+- After a stop the key leads back to the start and no longer sends the car by itself: there is time to look round and set the lights.
+- The portrait beside the result fills its block from top to bottom, and on a narrow board the keys stand under the words.
+- Missions that leave the town, such as the container terminal, say so under their title, because the map is another one there.
+- On a laptop or a bigger screen the page no longer scrolls: the board takes the height that is left, and a long message on the radio does not push anything down.
+- Going to the console and back keeps the place where you stopped reading the task.
+- The volume fader opens on pointing at the loudspeaker.
+
 ## 2.15.1
 
 - Cars no longer stutter where a street meets a junction. Buses, trailers and trams follow the tracks of their own front round the corner.

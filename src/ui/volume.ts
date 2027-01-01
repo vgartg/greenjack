@@ -3,11 +3,12 @@ import { t } from './i18n';
 import type { Sound } from './sound';
 import { S } from './strings';
 
-/** The loudspeaker in the header. It opens a fader, and the bottom of the fader is silence. */
+/** The loudspeaker in the header. Pointing at it opens a fader, and the bottom of the fader is silence. */
 export class Volume {
   readonly el = h('div', { class: 'volume' });
   private key = h('button', { type: 'button', class: 'sound', 'aria-haspopup': 'true', onclick: (e: MouseEvent) => this.press(!e.detail) }, h('i', {}));
   private slider = h('input', { type: 'range', min: '0', max: '100', step: '5', 'aria-orientation': 'vertical' });
+  private leaving = 0;
   private panel = h('div', { class: 'volume-panel', role: 'group' }, this.slider);
 
   constructor(private sound: Sound) {
@@ -19,6 +20,18 @@ export class Volume {
     });
     // Something to judge it by.
     this.slider.addEventListener('change', () => this.sound.sample());
+    // A mouse only has to come near. A finger has nothing to hover with and taps.
+    this.el.addEventListener('pointerenter', (e) => {
+      clearTimeout(this.leaving);
+      if (e.pointerType === 'mouse') this.show(true);
+    });
+    this.el.addEventListener('pointerleave', (e) => {
+      if (e.pointerType === 'mouse') this.leave();
+    });
+    // Whoever lets go of the handle somewhere else has left as well.
+    addEventListener('pointerup', (e) => {
+      if (e.pointerType === 'mouse' && !this.panel.hidden && !this.el.matches(':hover')) this.leave();
+    });
     addEventListener('pointerdown', (e) => {
       if (!this.el.contains(e.target as Node)) this.show(false);
     });
@@ -34,8 +47,14 @@ export class Volume {
     this.render();
   }
 
+  private leave() {
+    clearTimeout(this.leaving);
+    this.leaving = window.setTimeout(() => !this.el.matches(':hover, :active') && this.show(false), 250);
+  }
+
   private press(byKeyboard: boolean) {
-    const open = !!this.panel.hidden;
+    // Under a mouse it is open already and stays so.
+    const open = !!this.panel.hidden || (!byKeyboard && matchMedia('(hover: hover)').matches);
     this.show(open);
     this.render();
     if (open && byKeyboard) this.slider.focus({ preventScroll: true });

@@ -830,13 +830,15 @@ main {
 
 .verdict .face {
   flex: none;
-  align-self: end;
-  width: 78px;
-  height: 91px;
+  /* As high as what is said beside it, however long that is. */
+  align-self: stretch;
+  width: 104px;
+  height: auto;
+  min-height: 91px;
   margin: -10px 0 -10px -18px;
   border-radius: 4px 0 0 4px;
   object-fit: cover;
-  object-position: top;
+  object-position: center;
 }
 
 .verdict > div {
@@ -5266,10 +5268,11 @@ a.key {
 
 .air-line {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 9px;
   width: 100%;
-  min-height: 27px;
+  /* Always two lines high: what comes over the radio must not move the page. */
+  height: 45px;
   padding: 5px 9px 4px;
   border: 0;
   border-radius: 3px;
@@ -6035,5 +6038,73 @@ dialog.raid.off:not(.told)::before {
   .attention .tip-box {
     left: 0;
     right: auto;
+  }
+}
+
+.task .where {
+  margin: -4px 0 10px;
+  color: var(--soft);
+  font-size: 15px;
+}
+
+/* Half a screen for the board: the keys go under the words, or the words would stand in a column. */
+.under {
+  container-type: inline-size;
+}
+
+@container (min-width: 500px) and (max-width: 790px) {
+  .verdict {
+    display: grid;
+    grid-template-columns: auto auto 1fr auto;
+    align-items: start;
+    gap: 10px 14px;
+    padding-bottom: 12px;
+  }
+
+  .verdict .face {
+    grid-row: 1 / span 2;
+    margin-bottom: -12px;
+  }
+
+  .verdict > div {
+    grid-column: 2 / span 2;
+  }
+
+  .verdict .close {
+    grid-area: 1 / 4;
+  }
+
+  .verdict > :is(.key, a) {
+    grid-row: 2;
+    justify-self: start;
+  }
+
+  .verdict:not(:has(.face)) > div {
+    grid-column: 1 / span 3;
+  }
+}
+
+@media (min-width: 1001px) {
+  /* What is left of the window, see fit.ts. 20px are the rim of the board. */
+  #app .panel {
+    --fit: calc((max(600px, 100dvh) - var(--rest, 282px)) * 51 / 33 + 20px);
+  }
+
+  /* The keys keep a width of their own: if they followed a small board, they would wrap, and the board would have to shrink again. */
+  #app .under,
+  #app .under :is(.strip, .gear, .controls) {
+    max-width: max(var(--fit), 760px);
+  }
+
+  .map {
+    min-width: 0;
+  }
+
+  /* A long result grows over the rim of the board and not down, or the page would move. */
+  .verdict.open {
+    align-self: end;
+    min-height: 100%;
+    margin-top: -140px;
+    z-index: 2;
   }
 }
