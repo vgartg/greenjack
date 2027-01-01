@@ -93,6 +93,10 @@ The twenty cases have four levels. In the seven easy ones there is one hole, and
 
 ![Reading the logs](docs/screenshots/logs.png)
 
+## The garage
+
+Passengers pay for missions in game dollars. The fee depends on the town, and the second and the third lamp add half of it each. The money is worked out from the lamps, so it cannot be lost, and lamps are never spent. It buys things that change nothing but the looks: paint, stripes, a duck for the roof, light below the car, banknotes flying out behind, horns, furniture. They can be tried on first. The map shows the car the way it has been dressed.
+
 ## Shift of the day
 
 Every day at midnight UTC there is a new route and a new hole, the same for everybody, made from the date. The clock starts when you open the shift and stops when the car arrives, and every hint costs five minutes. Signed-in players get into the table of the day, and a name can be hidden in the account. The last seven days can still be played without the clock.

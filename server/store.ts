@@ -1,4 +1,5 @@
 import pg from 'pg';
+import { cleanGarage, emptyGarage, joinGarages, type Garage } from '../src/garage';
 import { merge, type Marks } from '../src/marks';
 import type { Career } from '../src/awards';
 import type { Proofs } from '../src/deeds';
@@ -20,6 +21,8 @@ export interface User {
   recovery: string;
   /** As the browser says. Opens cities and remembers hints, but counts for nothing in front of others. */
   marks: Marks;
+  /** Things for the car. They change nothing in the game, so the browser is believed here as well. */
+  garage: Garage;
   /** What the server has seen for itself. */
   proofs: Proofs;
   /** Awards and when they were given, in seconds since 1970. */
@@ -201,6 +204,7 @@ export interface Store {
   byKey(key: string): Promise<User | null>;
   setPassword(id: string, pass: string, recovery: string): Promise<void>;
   addMarks(id: string, marks: Marks): Promise<Marks>;
+  addGarage(id: string, garage: Garage): Promise<Garage>;
   remove(id: string): Promise<void>;
   openSession(hash: string, id: string, days: number): Promise<void>;
   session(hash: string): Promise<{ user: User; daysLeft: number } | null>;
@@ -256,7 +260,7 @@ export class MemoryStore implements Store {
 
   async create(name: string, key: string, pass: string, recovery: string, marks: Marks, agreed: Agreement, github?: Github) {
     if ((await this.byKey(key)) || (github && (await this.byGithub(github.id)))) return null;
-    const user = { id: String(++this.last), name, key, pass, recovery, marks, proofs: {}, awards: {}, handle: newHandle(), ...agreed, admin: false, blocked: false, muted: false, githubId: github?.id ?? null, githubName: github?.login ?? null, created: new Date(), lamps: 0, since: ++this.ticks };
+    const user = { id: String(++this.last), name, key, pass, recovery, marks, garage: emptyGarage(), proofs: {}, awards: {}, handle: newHandle(), ...agreed, admin: false, blocked: false, muted: false, githubId: github?.id ?? null, githubName: github?.login ?? null, created: new Date(), lamps: 0, since: ++this.ticks };
     this.users.set(user.id, user);
     return user;
   }
@@ -285,6 +289,10 @@ export class MemoryStore implements Store {
     const user = this.users.get(id)!;
     user.marks = merge(user.marks, marks);
     return user.marks;
+  }
+  async addGarage(id: string, garage: Garage) {
+    const user = this.users.get(id)!;
+    return (user.garage = joinGarages(user.garage, garage));
   }
   async byHandle(handle: string) {
     return [...this.users.values()].find((u) => u.handle === handle) ?? null;
@@ -648,9 +656,10 @@ const SCHEMA = `
     done boolean NOT NULL DEFAULT false
   );
   CREATE INDEX IF NOT EXISTS letters_user ON letters (user_id);
+  ALTER TABLE users ADD COLUMN IF NOT EXISTS garage jsonb NOT NULL DEFAULT '{}';
 `;
 
-const COLUMNS = 'users.id::text, name, pass, recovery, marks, proofs, awards, handle, terms, github_id AS "githubId", github_name AS "githubName", created, listed, admin, blocked, muted';
+const COLUMNS = 'users.id::text, name, pass, recovery, marks, garage, proofs, awards, handle, terms, github_id AS "githubId", github_name AS "githubName", created, listed, admin, blocked, muted';
 const APPOINT = 'UPDATE users SET admin = true WHERE key = $1 AND github_id = $2 AND NOT EXISTS (SELECT 1 FROM users WHERE admin)';
 /** Postgres refuses a second row with the same name or GitHub account. */
 const isTaken = (e: unknown) => (e as { code?: string }).code === '23505';
@@ -879,6 +888,14 @@ export class PgStore implements Store {
       const { rows } = await client.query<{ marks: Marks }>('SELECT marks FROM users WHERE id = $1 FOR UPDATE', [id]);
       const joined = merge(rows[0]?.marks ?? {}, marks);
       await client.query('UPDATE users SET marks = $2 WHERE id = $1', [id, JSON.stringify(joined)]);
+      return joined;
+    });
+  }
+  async addGarage(id: string, garage: Garage) {
+    return this.locked(async (client) => {
+      const { rows } = await client.query<{ garage: unknown }>('SELECT garage FROM users WHERE id = $1 FOR UPDATE', [id]);
+      const joined = joinGarages(cleanGarage(rows[0]?.garage), garage);
+      await client.query('UPDATE users SET garage = $2 WHERE id = $1', [id, JSON.stringify(joined)]);
       return joined;
     });
   }

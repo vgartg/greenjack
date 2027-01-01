@@ -2,6 +2,13 @@
 
 Every release has a tag and a section here. The number stands under the name of the game and leads to its release.
 
+## 2.21.0
+
+- Rook has a garage. Passengers pay for every mission in game dollars, and missions you have already finished have been paid too. Lamps stay where they are and are never spent.
+- 53 things to spend it on: paint, stripes, something for the roof, wheels, light below the car, what it leaves behind, horns, and furniture for the garage. Everything can be tried on before it is paid for.
+- The car on the map looks the way you have dressed it, and other players see your garage on your page. Nothing changes how it drives.
+- Shifts of the day and missions of the week are paid as well. With an account the garage is the same on every device.
+
 ## 2.20.0
 
 - A menu in the header: the shift of the day, the mission of the week, the sandbox, missions by players, the newspapers, the skill map and the rating. The same places stand above the towns in the list, where they used to hide below it.

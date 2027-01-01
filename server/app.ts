@@ -9,6 +9,7 @@ import { isSlow, readDeed, settle, type Deed, type Finding, type Proofs } from '
 import { TERMS } from '../src/legal/version';
 import { KINDS, LETTER, STEPS, type Kind, type Letter, type Step } from '../src/letters';
 import { isLevel, missionOf, readLevel, type Level } from '../src/levels';
+import { cleanGarage } from '../src/garage';
 import { clean, lamps } from '../src/marks';
 import type { Mission } from '../src/missions/types';
 import { leastSeconds } from '../src/trace';
@@ -358,7 +359,7 @@ export function createApp({ store, production, github, files, adminFiles, page, 
       if (!tokenOf(req)) return { user: null, ...extra };
       try {
         const user = await need(req, res);
-        return { user: await profile(user), marks: marksFrom(user.marks), ...extra };
+        return { user: await profile(user), marks: marksFrom(user.marks), garage: cleanGarage(user.garage), ...extra };
       } catch (e) {
         if (e instanceof Refuse && e.code === 'session') return { user: null, ...extra };
         throw e;
@@ -373,8 +374,9 @@ export function createApp({ store, production, github, files, adminFiles, page, 
       const code = newRecoveryCode();
       const user = await store.create(name, nameKey(name), await hashPassword(password), hashRecovery(code), marksFrom(body.marks), agreed);
       if (!user) throw new Refuse(409, 'taken');
+      const garage = await store.addGarage(user.id, cleanGarage(body.garage));
       await enter(res, user);
-      return { user: await profile(user), marks: marksFrom(user.marks), recovery: code };
+      return { user: await profile(user), marks: marksFrom(user.marks), garage, recovery: code };
     },
     'POST /api/login': async (req, res) => {
       const body = await readJson(req);
@@ -387,8 +389,9 @@ export function createApp({ store, production, github, files, adminFiles, page, 
       if (!(await checkPassword(password, user?.pass)) || !user) throw new Refuse(401, 'login');
       limits.account.forget(who);
       const marks = await store.addMarks(user.id, marksFrom(body.marks));
+      const garage = await store.addGarage(user.id, cleanGarage(body.garage));
       await enter(res, user);
-      return { user: await profile(user), marks: marksFrom(marks) };
+      return { user: await profile(user), marks: marksFrom(marks), garage };
     },
     'POST /api/recover': async (req, res) => {
       const body = await readJson(req);
@@ -402,8 +405,9 @@ export function createApp({ store, production, github, files, adminFiles, page, 
       await store.setPassword(user.id, await hashPassword(password), hashRecovery(code));
       await store.closeAll(user.id);
       const marks = await store.addMarks(user.id, marksFrom(body.marks));
+      const garage = await store.addGarage(user.id, cleanGarage(body.garage));
       await enter(res, user);
-      return { user: await profile({ ...user, pass: 'new' }), marks: marksFrom(marks), recovery: code };
+      return { user: await profile({ ...user, pass: 'new' }), marks: marksFrom(marks), garage, recovery: code };
     },
     'POST /api/logout': async (req, res) => {
       const token = tokenOf(req);
@@ -414,7 +418,8 @@ export function createApp({ store, production, github, files, adminFiles, page, 
     'PUT /api/marks': async (req, res) => {
       const user = await member(req, res);
       const body = await readJson(req);
-      return { marks: marksFrom(await store.addMarks(user.id, marksFrom(body.marks))) };
+      const marks = await store.addMarks(user.id, marksFrom(body.marks));
+      return { marks: marksFrom(marks), garage: await store.addGarage(user.id, cleanGarage(body.garage)) };
     },
     /** The documents are new, or the player is older than they are. */
     'POST /api/accept': async (req, res) => {
@@ -463,6 +468,7 @@ export function createApp({ store, production, github, files, adminFiles, page, 
         shifts: { count: days.length, days: days.slice(0, 60), sprint },
         levels: levels.filter((l) => l.state === 'open').map((l) => shown(l, null)),
         weeks,
+        car: cleanGarage(user.garage).wear,
         ...(user.id === me?.id && { guests, visits, pure }),
       };
     },
@@ -685,7 +691,7 @@ export function createApp({ store, production, github, files, adminFiles, page, 
       arrivals.delete(key);
       res.appendHeader('set-cookie', setCookie(oauthName, '', 0));
       await enter(res, user);
-      return { user: await profile(user), marks: marksFrom(user.marks) };
+      return { user: await profile(user), marks: marksFrom(user.marks), garage: cleanGarage(user.garage) };
     },
     'POST /api/github/unlink': async (req, res) => {
       const user = await need(req, res);

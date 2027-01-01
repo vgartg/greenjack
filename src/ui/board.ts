@@ -7,7 +7,9 @@ import { beforePicture, behind, leaving, seat } from './motion';
 import { BOARDING, COUNTDOWN, LEAVING, SEES } from '../city/world';
 import type { Game } from '../game';
 import { h } from './dom';
+import type { Wear } from '../garage';
 import { paintAerial, type Ctx } from './aerial';
+import { bodyPaint, drawGlow, drawRoof, drawStripe, Trail } from './dress';
 import { drawAim, drawDevices, drawGround, spots, type Hit } from './devices';
 import type { Aimed } from './gearbar';
 import { getLang, t } from './i18n';
@@ -53,6 +55,9 @@ export class Board {
   hint = '';
   /** Of the car, if it is not the orange one. */
   paint = '';
+  /** What is on the car from the garage. */
+  wear: () => Wear = () => ({});
+  private trail = new Trail();
   private memories: Memory[] = [];
   private lamps!: Record<Shown, HTMLCanvasElement>;
   private fleet: Fleet | null = null;
@@ -141,7 +146,7 @@ export class Board {
       if (!near(car) || car.kind === 'tram' || car.kind === 'truck') continue;
       if (car.kind === 'patrol') drawPatrol(g, seat(car), time);
       else if (car.body) drawBody(g, car, night);
-      else drawCar(g, seat(car), car === world.car || car.kind === 'taxi' ? C.route : PAINTS[car.paint], night, car === world.car);
+      else drawCar(g, seat(car), car === world.car || car.kind === 'taxi' ? C.route : PAINTS[car.paint], night, car === world.car, car === world.car && !this.paint ? this.wear() : {}, this.calm ? 0 : time);
     }
     if (world.gear.tram) drawTram(g, world.gear.tram, time);
   }
@@ -294,6 +299,9 @@ export class Board {
       if (car.stuck) drawTrouble(g, car, this.calm ? 0 : time);
     }
     const pose = this.heroPose(dt);
+    const wear = this.paint ? {} : this.wear();
+    if (!this.calm) this.trail.move(wear.trail, pose, CAR, dt);
+    this.trail.draw(g, wear.trail);
     const last = this.game.places[this.game.places.length - 1];
     if (last.place.kind === 'pier') drawLaunch(g, last, world.run.state === 'arrived' ? Math.max(0, this.homing - DRIVE - 0.6) : 0);
     if (pose) {
@@ -304,7 +312,7 @@ export class Board {
       circle(g, pose[0], pose[1], 0.7 + pulse * 0.9);
       g.stroke();
       g.globalAlpha = 1;
-      drawCar(g, pose, this.paint || C.route, night, true);
+      drawCar(g, pose, this.paint || C.route, night, true, wear, this.calm ? 0 : time);
       if (world.boarding) {
         g.strokeStyle = '#fff';
         g.lineWidth = 0.2;
@@ -949,11 +957,12 @@ function drawBody(g: Ctx, car: Car, night: boolean, off = 0) {
   g.restore();
 }
 
-function drawCar(g: Ctx, [x, y, a]: [number, number, number], paint: string, night = false, hero = false) {
+function drawCar(g: Ctx, [x, y, a]: [number, number, number], paint: string, night = false, hero = false, wear: Wear = {}, time = 0) {
   g.save();
   g.translate(x, y);
   g.rotate(a);
   const l = hero ? CAR * 1.15 : CAR;
+  if (wear.glow) drawGlow(g, wear, l, time);
   if (night) {
     g.fillStyle = 'rgba(255, 226, 150, .22)';
     g.beginPath();
@@ -966,7 +975,7 @@ function drawCar(g: Ctx, [x, y, a]: [number, number, number], paint: string, nig
   const w = hero ? 0.56 : 0.44;
   g.fillStyle = 'rgba(0, 0, 0, .35)';
   g.fillRect(-l / 2 + 0.05, -w / 2 + 0.08, l, w);
-  g.fillStyle = paint;
+  g.fillStyle = wear.paint ? bodyPaint(g, wear, l, time) : paint;
   g.beginPath();
   g.roundRect(-l / 2, -w / 2, l, w, 0.13);
   g.fill();
@@ -975,9 +984,11 @@ function drawCar(g: Ctx, [x, y, a]: [number, number, number], paint: string, nig
     g.lineWidth = 0.09;
     g.stroke();
   }
+  if (hero) drawStripe(g, wear, l, w);
   g.fillStyle = 'rgba(20, 28, 28, .75)';
   g.fillRect(l * 0.08, -w / 2 + 0.07, 0.15, w - 0.14);
   g.fillRect(-l * 0.36, -w / 2 + 0.07, 0.09, w - 0.14);
+  if (wear.roof) drawRoof(g, wear, l, time);
   g.restore();
 }
 

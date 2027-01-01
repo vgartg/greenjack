@@ -4,6 +4,7 @@ import type { Deed, Proofs } from './deeds';
 import { load, store } from './storage';
 import type { Letter, Step } from './letters';
 import type { Level } from './levels';
+import { cleanGarage, emptyGarage, type Garage, type Wear } from './garage';
 import { lamps, type Marks } from './marks';
 import type { Entry } from './trace';
 import { cleanMarks, type Progress } from './progress';
@@ -90,6 +91,8 @@ export interface Card {
   awards: Record<string, number>;
   shifts: { count: number; days: number[]; sprint: number | null };
   levels: Shown[];
+  /** What is on the car and in the garage. */
+  car?: Wear;
   /** Only on one's own page. */
   guests?: number;
   visits?: number;
@@ -126,6 +129,7 @@ interface Reply {
   github?: boolean;
   url?: string;
   marks?: Marks;
+  garage?: Garage;
   recovery?: string;
   proofs?: Proofs;
   fresh?: string[];
@@ -195,7 +199,7 @@ export class Account {
     });
     // Closing the tab right after a mission must not lose it.
     addEventListener('pagehide', () => {
-      if (this.state === 'in' && this.dirty) void api('PUT', 'marks', { marks: progress.marks }, true).catch(() => {});
+      if (this.state === 'in' && this.dirty) void api('PUT', 'marks', { marks: progress.marks, garage: progress.garage }, true).catch(() => {});
     });
     const back = new URLSearchParams(location.search).get('github');
     if (back) history.replaceState(null, '', location.pathname);
@@ -360,9 +364,9 @@ export class Account {
 
   private async greet(back: string | null = null) {
     try {
-      const { user, marks, github } = await api('GET', 'me');
+      const { user, marks, garage, github } = await api('GET', 'me');
       this.github = !!github;
-      if (user) this.enter(user, marks);
+      if (user) this.enter(user, marks, garage);
       else if (this.progress.owner || back) this.onChange();
       if (back && back !== 'ok') this.onReturn(back);
     } catch {
@@ -370,15 +374,15 @@ export class Account {
     }
   }
 
-  private enter(me: Profile, raw: unknown) {
-    const before = JSON.stringify(cleanMarks(raw));
-    this.progress.adopt(me.name, cleanMarks(raw));
+  private enter(me: Profile, raw: unknown, rawGarage: unknown) {
+    const before = JSON.stringify([cleanMarks(raw), cleanGarage(rawGarage)]);
+    this.progress.adopt(me.name, cleanMarks(raw), cleanGarage(rawGarage));
     this.me = me;
     this.state = 'in';
     this.table = null;
     this.rating = null;
     this.ratingFailed = false;
-    if (!me.asks && JSON.stringify(this.progress.marks) !== before) this.later(0);
+    if (!me.asks && JSON.stringify([this.progress.marks, this.progress.garage]) !== before) this.later(0);
     void this.sendDeeds();
     this.onChange();
   }
@@ -390,25 +394,26 @@ export class Account {
 
   /** Marks that may travel with a sign-in: a guest's, or this player's own from an expired session. */
   private carry(name: string) {
-    return this.progress.canShare(name) ? this.progress.marks : {};
+    const own = this.progress.canShare(name);
+    return { marks: own ? this.progress.marks : {}, garage: own ? this.progress.garage : emptyGarage() };
   }
 
   async login(name: string, password: string) {
-    const r = await api('POST', 'login', { name, password, marks: this.carry(name) });
-    this.enter(r.user!, r.marks);
+    const r = await api('POST', 'login', { name, password, ...this.carry(name) });
+    this.enter(r.user!, r.marks, r.garage);
   }
 
   /** Returns the recovery code. The server keeps only its hash, so this is the one chance to show it. */
   async register(name: string, password: string, accept: Ticks): Promise<string> {
-    const r = await api('POST', 'register', { name, password, accept, marks: this.carry(name) });
-    this.enter(r.user!, r.marks);
+    const r = await api('POST', 'register', { name, password, accept, ...this.carry(name) });
+    this.enter(r.user!, r.marks, r.garage);
     return r.recovery!;
   }
 
   /** The last step for somebody new from GitHub. */
   async joinGithub(accept: Ticks) {
     const r = await api('POST', 'github/join', { accept });
-    this.enter(r.user!, r.marks);
+    this.enter(r.user!, r.marks, r.garage);
   }
 
   async accept(accept: Ticks) {
@@ -450,8 +455,8 @@ export class Account {
   }
 
   async recover(name: string, code: string, password: string): Promise<string> {
-    const r = await api('POST', 'recover', { name, code, password, marks: this.carry(name) });
-    this.enter(r.user!, r.marks);
+    const r = await api('POST', 'recover', { name, code, password, ...this.carry(name) });
+    this.enter(r.user!, r.marks, r.garage);
     return r.recovery!;
   }
 
@@ -550,9 +555,9 @@ export class Account {
   private async push() {
     this.dirty = false;
     try {
-      const { marks } = await api('PUT', 'marks', { marks: this.progress.marks });
+      const { marks, garage } = await api('PUT', 'marks', { marks: this.progress.marks, garage: this.progress.garage });
       if (this.state !== 'in') return;
-      this.progress.adopt(this.name, cleanMarks(marks));
+      this.progress.adopt(this.name, cleanMarks(marks), cleanGarage(garage));
       // Something may have been earned while this was on its way.
       if (!this.dirty) this.sync = 'saved';
       this.onChange();

@@ -5,7 +5,9 @@ import { lamps, rankOf } from '../marks';
 import type { Mission } from '../missions/types';
 import type { Progress } from '../progress';
 import { copyButton } from './answer';
+import { GARAGE } from './addresses';
 import { badge } from './badges';
+import { carPicture, garagePicture } from './car';
 import { h } from './dom';
 import { getLang, t } from './i18n';
 import { lampWord } from './lamps';
@@ -101,6 +103,9 @@ export class PlayerPage extends Page {
         !!card && !!card.shifts.count && h('span', {}, `${t(S.shiftsDone)}: ${fill(t(S.shiftsText), { n: card.shifts.count, row: streakOf(card.shifts.days) })}${card.shifts.sprint !== null ? `, ${fill(t(S.shiftsFast), { time: timeOf(card.shifts.sprint) })}` : ''}`),
       ),
       own && (account.me ? this.sharing() : account.state === 'guest' && h('div', { class: 'guest' }, h('p', {}, t(S.pageGuest)), h('button', { type: 'button', class: 'key', onclick: this.onSignIn }, t(S.signIn)))),
+      own
+        ? h('section', {}, h('h3', {}, t(S.shop)), h('a', { class: 'my-car', href: GARAGE }, carPicture(this.progress.garage.wear, t(S.shop))))
+        : !!card?.car && !!Object.keys(card.car).length && h('section', {}, h('h3', {}, t(S.shop)), garagePicture(card.car, t(S.shopView))),
       (!!card || !!account.me) && this.awards(card),
       h(
         'section',

@@ -270,6 +270,22 @@ export class Sound {
     this.tone(58, v, 0.16, 0.2, 0.9, 'triangle', 96);
   }
 
+  /** The horn from the garage. */
+  horn(kind: string) {
+    const v = this.voice('horn', 0.4);
+    if (!v) return;
+    const at = (s: number) => ({ ...v, at: v.at + s });
+    const beep = (hz: number, s: number, fall: number, end = hz) => {
+      this.tone(hz, at(s), 0.1, 0.015, fall, 'triangle', end);
+      this.tone(hz * 1.26, at(s), 0.07, 0.015, fall, 'triangle', end * 1.26);
+    };
+    if (kind === 'double') [0, 0.2].forEach((s) => beep(440, s, 0.13));
+    else if (kind === 'duck') [0, 0.19].forEach((s) => (this.tone(520, at(s), 0.12, 0.01, 0.15, 'sawtooth', 300), this.hiss(900, 3, at(s), 0.3, 0.01, 0.12)));
+    else if (kind === 'tram') [0, 0.16, 0.32].forEach((s) => this.bell(1318, at(s), 0.13));
+    else if (kind === 'ship') [98, 147, 98.6].forEach((hz) => this.tone(hz, v, 0.15, 0.18, 1.3, 'triangle'));
+    else if (kind === 'fanfare') [392, 523.25, 659.25, 783.99, 659.25, 783.99].forEach((hz, i) => beep(hz / 1, [0, 0.14, 0.28, 0.42, 0.62, 0.76][i], i === 5 ? 0.5 : 0.13));
+  }
+
   /** Home: three quiet bells, one after another. */
   home() {
     const v = this.voice('home', 0.5);

@@ -14,4 +14,5 @@ const GO = '#go/';
 export const missionHash = (m: Mission) => GO + m.id;
 export const missionIn = (hash: string) => (hash.startsWith(GO) ? hash.slice(GO.length) : null);
 export const SKILLS = '#skills';
+export const GARAGE = '#garage';
 export const isDoc = (hash: string): DocId | null => DOCS.find((d) => hash === `#${d}`) ?? null;

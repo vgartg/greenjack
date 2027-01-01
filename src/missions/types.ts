@@ -113,6 +113,8 @@ export interface Mission {
   fix?: { ask: Text; options: Option[] };
   /** The other side: read the logs and close the hole instead of using it. */
   case?: Case;
+  /** A big job at the end of a town: what has to be done, in this order. The car comes after it. */
+  big?: { plan: Hint[] };
   /** A mission made for one day, counted from 1970. */
   day?: number;
   /** The hard one, made for a whole week. */

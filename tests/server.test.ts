@@ -171,6 +171,11 @@ describe.each(stores)('accounts in %s', (_, makeStore) => {
       two('PUT', '/api/marks', { marks: { camera: mark({ solved: true }) } }),
     ]);
     expect(Object.keys((await one('GET', '/api/me')).data.marks).sort()).toEqual(['badge', 'cabinet', 'camera', 'login']);
+    // The garage travels with them, and things of two devices are put together.
+    const things = { owned: ['roof:duck', 'no:such'], wear: { roof: 'duck', paint: 'gold' }, at: 10 };
+    expect((await one('PUT', '/api/marks', { marks: {}, garage: things })).data.garage).toMatchObject({ owned: ['roof:duck'], wear: { roof: 'duck' } });
+    await two('PUT', '/api/marks', { marks: {}, garage: { owned: ['paint:mint'], wear: { paint: 'mint' }, at: 20 } });
+    expect((await one('GET', '/api/me')).data.garage).toMatchObject({ owned: ['paint:mint', 'roof:duck'], wear: { paint: 'mint' } });
 
     expect((await browser()('POST', '/api/register', { name: name.toLowerCase(), password: 'long enough' })).status).toBe(409);
     await one('POST', '/api/logout', {});
@@ -710,7 +715,7 @@ describe.each(stores)('accounts in %s', (_, makeStore) => {
       const page = async (id: string, by = browser()) => by('GET', `/api/player?id=${encodeURIComponent(id)}`);
       const seen = (await page(a.handle)).data;
       expect(seen).toMatchObject({ name: a.name, me: false, lamps: { cabinet: [true, true, true], neighbour: [true, false, true] }, levels: [] });
-      expect(Object.keys(seen).sort()).toEqual(['awards', 'lamps', 'levels', 'me', 'name', 'shifts', 'since', 'weeks']);
+      expect(Object.keys(seen).sort()).toEqual(['awards', 'car', 'lamps', 'levels', 'me', 'name', 'shifts', 'since', 'weeks']);
       expect(a.handle).toMatch(/^[a-z0-9]{12}$/);
       for (const id of ['', a.id, a.name, '../me', "x' OR 1=1", 'a'.repeat(12), a.handle.toUpperCase()]) expect((await page(id)).data).toEqual({ error: 'gone' });
       const { handle } = (await a.go('POST', '/api/handle', {})).data.user;

@@ -49,6 +49,8 @@ import { carryOut, freeView, noOrders } from './free';
 import { GearBar } from './gearbar';
 import { getLang, setLang, t, type Text } from './i18n';
 import { lampList, lampRow } from './lamps';
+import { dollars } from '../garage';
+import { GARAGE } from './addresses';
 import { LazyPage, partLater } from './lazy';
 import { LetterDialog } from './letter';
 import { Menu, type Shelf } from './menu';
@@ -243,6 +245,10 @@ export class App {
       async () => new (await import('./skillmap')).SkillsPage(this.progress, this.toMission),
     ),
     new LazyPage(
+      (hash) => hash === GARAGE,
+      async () => new (await import('./garage')).GaragePage(this.progress, (kind) => this.sound.horn(kind)),
+    ),
+    new LazyPage(
       (hash) => hash === SHELF && this.account.state !== 'none',
       async () => new (await import('./levels')).LevelsPage(this.account),
     ),
@@ -284,6 +290,8 @@ export class App {
 
   constructor(root: HTMLElement) {
     this.board = new Board((hit) => this.pick(hit), t(S.board));
+    // The car of another firm is its own business.
+    this.board.wear = () => (this.mission.case ? {} : this.progress.garage.wear);
     this.wall = new Wall(this.board, (id) => this.pick({ tool: 'camera', id, axis: 'NS' }));
     this.scroll.append(this.board.el);
     for (let i = 0; i < CELLS; i++) this.gauge.append(h('i', {}));
@@ -730,6 +738,7 @@ export class App {
       if (!traced) return this.say(t(S.wasTitle), t(S.wasText), this.key(S.toLogs, () => this.show('logs')));
       desk.night = night;
       // A night without a patch proves nothing and costs nothing.
+      this.fee = 0;
       if (Object.values(desk.patch).some(Boolean)) this.judge(night.quiet);
       if (this.tab !== 'logs') this.show(this.tab);
       const words = CHECKS[this.mission.case!.check.kind];
@@ -747,7 +756,7 @@ export class App {
         t(title),
         text,
         night.quiet ? this.key(S.nextCase, () => this.next()) : this.key(this.mission.case!.level > 2 ? S.toPatch : S.seeWhy, () => this.show('patch')),
-        night.quiet ? lampList(this.mission, this.progress.get(this.mission.id)) : undefined,
+        night.quiet ? this.gains(this.mission, this.fee) : undefined,
         night.quiet ? this.paperKey(this.mission) : undefined,
       );
       if (night.quiet) this.sound.home();
@@ -756,6 +765,8 @@ export class App {
   }
 
   /** What the night is worth: the first patch decides about the lamp. */
+  private fee = 0;
+
   private judge(quiet: boolean) {
     const { mission, byHeart } = this;
     const desk = this.desk!;
@@ -766,7 +777,9 @@ export class App {
       change.alone = mark.alone || (byHeart ? !Object.keys(byHeart.seen).length : !mark.hints);
       this.game.note({ sent: 'quiet', got: '' });
     }
+    const had = this.progress.earned;
     this.progress.update(mission.id, { solved: true, ...change });
+    this.fee = this.progress.earned - had;
     this.report({ do: 'night', id: mission.id, patch: { ...desk.patch } });
     this.renderHead();
   }
@@ -903,6 +916,7 @@ export class App {
       {
         name: S.menuYours,
         places: [
+          { name: S.shop, about: S.menuGarage, state: dollars(progress.money), to: GARAGE },
           { name: S.menuPapers, about: S.menuPaper, state: `${missions.filter((m) => progress.solved(m.id)).length}/${missions.length}`, to: PAPER },
           { name: S.skillMap, about: S.skillMapAbout, to: SKILLS },
           ...(ours ? [{ name: S.menuTop, about: S.menuRating, to: () => this.rating.show() }] : []),
@@ -1209,6 +1223,8 @@ export class App {
     if (this.coach) this.teach('road');
     this.wall.thaw();
     this.sound.leave();
+    const { horn } = this.progress.garage.wear;
+    if (horn) this.sound.horn(horn);
   }
 
   /** The car stands at its gate again and waits. There is time to look round and to set the lights. */
@@ -1300,7 +1316,9 @@ export class App {
       else if (!this.counts || this.account.state !== 'in') this.reportDrive(mark, trace);
       if (this.byHeart && unaided(this.byHeart.seen, found.map((w) => w.id))) change.alone = true;
       if (this.byHeart) this.byHeart.done = true;
+      const had = this.progress.earned;
       this.progress.update(mission.id, { solved: true, quiet: Math.min(mark.quiet, peak), ...change });
+      const fee = this.progress.earned - had;
       const ways = !mission.ways
         ? ''
         : ` ${found.length ? found.map((w) => `${t(w.name)}.`).join(' ') : t(S.ownWay)} ${fill(t(S.wayFound), {
@@ -1317,7 +1335,7 @@ export class App {
       const go = hole
         ? h('button', { type: 'button', class: 'key', onclick: () => (this.hideVerdict(), this.show('fix')) }, t(S.toFix))
         : h('button', { type: 'button', class: 'key', onclick: () => this.next() }, t(S.next));
-      this.say(t(mission.chase ? S.escaped : mission.limit ? S.inTime : S.arrived), fill(t(mission.chase || mission.limit ? S.escapedText : S.arrivedText), { t: Math.round(run.t), p: peak }) + ways + ` ${peak <= line ? t(S.unheard) : fill(t(S.heard), { q: line })}`, go, lampList(mission, this.progress.get(mission.id)), hole ? undefined : this.paperKey(mission));
+      this.say(t(mission.chase ? S.escaped : mission.limit ? S.inTime : S.arrived), fill(t(mission.chase || mission.limit ? S.escapedText : S.arrivedText), { t: Math.round(run.t), p: peak }) + ways + ` ${peak <= line ? t(S.unheard) : fill(t(S.heard), { q: line })}`, go, this.gains(mission, fee), hole ? undefined : this.paperKey(mission));
       if (mission.day) this.endShift(mark.hints);
     }
   }
@@ -1382,6 +1400,12 @@ export class App {
     );
     this.verdict.classList.add('open');
     this.verdict.scrollIntoView({ block: 'nearest' });
+  }
+
+  /** The lamps, and what the passenger has paid. */
+  private gains(mission: Mission, fee: number) {
+    const lit = lampList(mission, this.progress.get(mission.id));
+    return fee > 0 ? h('div', { class: 'gains' }, lit, h('a', { class: 'fee', href: GARAGE, title: t(S.shop) }, `+${dollars(fee)}`)) : lit;
   }
 
   /** Somebody from the car says it. */
