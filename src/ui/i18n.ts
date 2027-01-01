@@ -3,8 +3,8 @@ import { load, store } from '../storage';
 export type Lang = 'en' | 'ru';
 export type Text = Record<Lang, string>;
 
-const saved = load('lang');
-let lang: Lang = saved === 'en' || saved === 'ru' ? saved : /^(ru|be|uk|kk)/i.test(navigator.language) ? 'ru' : 'en';
+/** English for everybody who has not asked for Russian. */
+let lang: Lang = load('lang') === 'ru' ? 'ru' : 'en';
 
 export const getLang = () => lang;
 
