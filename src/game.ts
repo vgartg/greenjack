@@ -118,6 +118,8 @@ export class Game {
       canPost: !!gear.posts,
       tram: gear.tram ? placeTram(site, gear.tram) : null,
       cameras: (gear.cameras ?? []).map((c) => placeCamera(site, c)),
+      crash: !!gear.crash,
+      taxi: !!gear.taxi,
       shut: shutLanes(site),
     };
     const world = new World(site.map, this.route, mission.seed, mission.chase ?? null, places, devices, mission.limit, mission.traffic, !!mission.free);

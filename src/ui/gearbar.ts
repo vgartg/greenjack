@@ -1,5 +1,5 @@
 import { toolsOf, type Tool } from '../city/gear';
-import { LASTS, TAPE } from '../city/world';
+import { CLASH, LASTS, TAPE } from '../city/world';
 import type { Game } from '../game';
 import { h } from './dom';
 import { spots } from './devices';
@@ -7,8 +7,8 @@ import { t } from './i18n';
 import { fill, S } from './strings';
 
 /** Tools that need a target on the map. The others have a button of their own. */
-export type Aimed = 'light' | 'radio' | 'truck';
-const AIMED: Tool[] = ['light', 'radio', 'truck'];
+export type Aimed = 'light' | 'radio' | 'truck' | 'crash' | 'taxi';
+const AIMED: Tool[] = ['light', 'radio', 'truck', 'crash', 'taxi'];
 
 interface Key {
   tool: Tool;
@@ -90,6 +90,16 @@ export class GearBar {
     if (tool === 'radio') return world.decoy ? left(world.decoy.left, LASTS.radio) : world.radioRest ? rest(world.radioRest) : ready;
     if (tool === 'truck') return [fill(t(S.trucksLeft), { n: world.trucksLeft }), 0];
     if (tool === 'light') return ready;
+    if (tool === 'crash') {
+      const { wreck, crashRest } = world;
+      if (!wreck) return crashRest ? rest(crashRest) : ready;
+      return wreck.stage === 'open' ? [t(S.crashOpen), wreck.left / CLASH] : [fill(t(S.crashLeft), { n: Math.ceil(wreck.left) }), wreck.left / LASTS.crash];
+    }
+    if (tool === 'taxi') {
+      const { taxi, taxiRest } = world;
+      if (!taxi) return taxiRest ? rest(taxiRest) : ready;
+      return taxi.known ? [t(S.taxiKnown), 0] : taxi.check ? [fill(t(S.taxiHeld), { n: Math.ceil(taxi.check) }), taxi.check / LASTS.taxi] : [t(S.taxiGoes), 1];
+    }
     if (tool === 'sign') {
       const s = gear.signs.find((x) => x.id === id)!;
       return s.left ? left(s.left, LASTS.sign) : ready;

@@ -21,7 +21,7 @@ describe.each(solved.map((s) => [s.name, s] as const))('%s', (name, { mission, w
       expect(game.access).toBe(true);
       const plan = plans[name];
       // The first try has left its traces: let the town calm down.
-      if (plan) wait(game, 30);
+      if (plan) wait(game, mission.gear?.crash || mission.gear?.taxi ? 52 : 30);
       const run = plan ? follow(game, plan.plan, plan.lead) : drive(game, 7);
       if (run.state === 'arrived') for (const tool of way?.tools ?? []) expect([...game.world.used]).toContain(tool);
       return `${run.state}${run.at && run.state !== 'arrived' ? ` ${run.at}` : ''} ${Math.round(run.peak)}`;

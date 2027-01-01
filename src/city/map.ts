@@ -182,3 +182,22 @@ function makeTurn(a: Lane, b: Lane): Turn {
   }
   return { len, at: (s) => point(Math.min(1, s / len)) };
 }
+
+/** Where two ways over one junction come together, as distances from the start of each street. Null when they never do. */
+export function crossing(a: Lane, aNext: Lane, b: Lane, bNext: Lane): [number, number] | null {
+  const [ta, tb] = [turn(a, aNext), turn(b, bNext)];
+  const steps = 16;
+  let near = 0.3;
+  let at: [number, number] | null = null;
+  for (let i = 0; i <= steps; i++) {
+    const [ax, ay] = ta.at((ta.len * i) / steps);
+    for (let k = 0; k <= steps; k++) {
+      const [bx, by] = tb.at((tb.len * k) / steps);
+      const d = dist(ax - bx, ay - by);
+      if (d >= near) continue;
+      near = d;
+      at = [a.len + (ta.len * i) / steps, b.len + (tb.len * k) / steps];
+    }
+  }
+  return at;
+}

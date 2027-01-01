@@ -12,6 +12,7 @@ export class Strip {
   readonly el = h('div', { class: 'strip', role: 'group' });
   private car = h('span', { class: 'dot', 'aria-hidden': 'true' });
   private stops: HTMLButtonElement[] = [];
+  private eyes: [el: HTMLElement, id: string][] = [];
   private shown: string[] = [];
   private game!: Game;
 
@@ -32,15 +33,32 @@ export class Strip {
       b.style.left = `${this.percent(game.map.routeLanes(game.route).indexOf(p.lane), p.s / p.lane.len)}%`;
       return b;
     });
+    this.eyes = this.cameras().map(([id, at]) => {
+      const e = h('em', { title: fill(t(S.eyeHere), { id }) }, id);
+      e.style.left = `${at}%`;
+      return [e, id];
+    });
     this.el.replaceChildren(
       badge(first),
-      h('div', { class: 'line' }, ...this.stops, ...stops, this.car),
+      h('div', { class: 'line' }, ...this.stops, ...stops, ...this.eyes.map(([e]) => e), this.car),
       badge(last),
     );
   }
 
+  /** Cameras that look at the way, and where on it. Those nobody has on the plan are left out. */
+  private cameras(): [id: string, at: number][] {
+    const { mission, world, route } = this.game;
+    if (mission.gear?.unmarked) return [];
+    return world.gear.cameras.flatMap(({ id, at }): [string, number][] => {
+      const [a, b = a] = at.split(':');
+      const i = route.findIndex((n, k) => (a === b ? n === a : [a, b].includes(n) && [a, b].includes(route[k + 1])));
+      return i < 0 ? [] : [[id, this.percent(i, a === b ? 0 : 0.5)]];
+    });
+  }
+
   update() {
     const { world, needs, route, map } = this.game;
+    for (const [el, id] of this.eyes) el.classList.toggle('blind', !!world.gear.cameras.find((c) => c.id === id)?.left);
     needs.forEach(({ id, axis }, i) => {
       const s = world.signals.get(id)!;
       const dark = world.traffic.dark.has(id);

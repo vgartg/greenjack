@@ -45,6 +45,8 @@ function devices(city: City, mission: Mission): Gear {
     ...(all.find((g) => g.tram) && { tram: all.find((g) => g.tram)!.tram }),
     trucks: 3,
     radio: true,
+    crash: true,
+    taxi: true,
     // The garage stands on the way of its own mission.
     ...(mission.gear?.garage && { garage: mission.gear.garage }),
   };

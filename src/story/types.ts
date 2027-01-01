@@ -1,3 +1,4 @@
+import type { Cast } from './cast';
 import type { Text } from '../ui/i18n';
 
 /** What somebody in the street had in front of the phone. */
@@ -7,9 +8,11 @@ export type Left = 'van' | 'cones' | 'poster' | 'guard';
 
 /** Everything around one mission that is not about the hole. */
 export interface Story {
+  /** Who sits in the orange car, or has asked for help. */
+  who: Cast;
   photo: Subject;
   left: Left;
-  /** Nika, who drives the car, before the start and at the door. */
+  /** What they say before the start and when it is done. */
   say: Text;
   home: Text;
   /** The paper on the next morning. */
@@ -31,7 +34,8 @@ export interface Chapter {
 
 type Pair = [en: string, ru: string];
 export const both = ([en, ru]: Pair): Text => ({ en, ru });
-export const tell = (photo: Subject, left: Left, say: Pair, home: Pair, head: Pair, news: Pair, caption: Pair, talk: Pair): Story => ({
+export const tell = (who: Cast, photo: Subject, left: Left, say: Pair, home: Pair, head: Pair, news: Pair, caption: Pair, talk: Pair): Story => ({
+  who,
   photo,
   left,
   say: both(say),

@@ -204,6 +204,17 @@ export class Sound {
     this.tone(105, { ...v, at: v.at + 0.2 }, 0.34, 0.003, 0.22, 'sine', 52);
   }
 
+  /** Two cars that both had green: brakes, tin, and glass after it. */
+  crash() {
+    const v = this.voice('crash', 1);
+    if (!v) return;
+    this.hiss(2600, 9, v, 0.35, 0.02, 0.16);
+    const hit = { ...v, at: v.at + 0.16 };
+    this.hiss(420, 0.8, hit, 1.6, 0.002, 0.26);
+    this.tone(82, hit, 0.6, 0.002, 0.24, 'sine', 40);
+    for (const [late, f] of [[0.09, 5200], [0.16, 6400], [0.27, 4700]]) this.hiss(f, 7, { ...v, at: hit.at + late }, 0.5, 0.001, 0.09);
+  }
+
   /** A wrong answer, a key that does nothing yet. */
   no() {
     const v = this.voice('no', 0.12);

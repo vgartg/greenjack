@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { cities, missions } from '../src/cities';
 import { chapters, storyOf } from '../src/story';
+import { cast } from '../src/story/cast';
 
 test('every mission has its story, and no story is without a mission', () => {
   expect(Object.keys(chapters).sort()).toEqual(cities.map((c) => c.id).sort());
@@ -22,4 +23,12 @@ test('both languages everywhere, and no two headlines alike', () => {
     expect(x.en, x.en).not.toMatch(/[а-яё]/i);
   }
   expect(heads.size).toBe(missions.length * 2);
+});
+
+test('everybody in the cast rides at least once, and the Client never twice in the same mask', () => {
+  const rides = missions.map((m) => storyOf(m)!.who);
+  expect(new Set(rides)).toEqual(new Set(Object.keys(cast)));
+  const masked = rides.filter((id) => 'mask' in cast[id].look && cast[id].look.mask);
+  expect(new Set(masked).size).toBe(masked.length);
+  expect(masked.length).toBeGreaterThanOrEqual(7);
 });

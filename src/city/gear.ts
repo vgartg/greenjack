@@ -6,7 +6,7 @@ import type { Car } from './traffic';
 import { inside } from './shapes';
 
 /** Everything in a city that can be taken over. */
-export type Tool = 'light' | 'sign' | 'radio' | 'bridge' | 'power' | 'truck' | 'garage' | 'post' | 'tram' | 'camera';
+export type Tool = 'light' | 'sign' | 'radio' | 'bridge' | 'power' | 'truck' | 'garage' | 'post' | 'tram' | 'camera' | 'crash' | 'taxi';
 
 /** What a mission puts on the map besides the traffic lights. */
 export interface Gear {
@@ -28,6 +28,10 @@ export interface Gear {
   tram?: string;
   /** Cameras over a junction or over the middle of a street. They know the orange car. A sealed one is on no network. */
   cameras?: { id: string; at?: string; on?: string; sealed?: boolean }[];
+  /** The guard against green on all sides can be switched off at any junction. */
+  crash?: boolean;
+  /** An orange taxi may be sent to any junction. From behind nobody can tell it from the car. */
+  taxi?: boolean;
   /** The car may take another way: the player shuts streets on the map and it goes round them. */
   detour?: boolean;
   /** Nobody has written down where the cameras hang. */
@@ -130,6 +134,8 @@ export function toolsOf({ gear, ways }: { gear?: Gear; ways?: { tools: Tool[] }[
   if (gear.cameras?.some((c) => !c.sealed)) out.push('camera');
   if (gear.posts) out.push('post');
   if (gear.tram) out.push('tram');
+  if (gear.crash) out.push('crash');
+  if (gear.taxi) out.push('taxi');
   return out;
 }
 

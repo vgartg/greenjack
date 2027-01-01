@@ -1,6 +1,6 @@
 # Greenjack
 
-A browser game for practising web security. You get a live map of an imaginary city, break into its traffic lights, bridges, trams, cameras and police radio, and use them to get one orange car from A to B. Then you pick the code change that would have stopped you, and read in the morning paper what the residents made of it.
+A browser game for practising web security. You get a live map of an imaginary city, break into its traffic lights, bridges, trams, cameras and police radio, and use them to get one orange car and whoever sits in it from A to B. Then you pick the code change that would have stopped you, and read in the morning paper what the residents made of it.
 
 Play it: https://greenjack.onrender.com (with accounts) or https://vgartg.github.io/greenjack/ (without).
 
@@ -16,7 +16,7 @@ The cities, their servers and the radio bus are simulated inside the page. `curl
 4. Send the car. In most missions it must not stop, in a chase it may stop but must not be caught.
 5. Choose the right fix out of three and read why the other two leave the hole open.
 
-A mission has three lamps: the car has arrived, the operators have not noticed, no hints were used. The operators watch a gauge. Every switched light and every refused request moves it up, and past its mark they have noticed. Choosing the fix costs and earns nothing. On the other side, where you defend, the second lamp is for closing the hole at the first try. A lost lamp can be earned back by playing the mission again from memory. Lamps give ranks, and enough finished missions open the next city. "Top" in the header shows the five players with the most lamps, and a page with the first twenty; everybody below sees only their own count. Names appear there, as in the table of the day, unless their owner has hidden them in the account.
+A mission has three lamps: the car has arrived, the operators have not noticed, no hints were used. The operators watch a gauge. Every switched light and every refused request moves it up, and past its mark they have noticed. A click on the gauge tells what has moved it lately. Choosing the fix costs and earns nothing. On the other side, where you defend, the second lamp is for closing the hole at the first try. A lost lamp can be earned back by playing the mission again from memory. Lamps give ranks, and enough finished missions open the next city. "Top" in the header shows the five players with the most lamps, and a page with the first twenty; everybody below sees only their own count. Names appear there, as in the table of the day, unless their owner has hidden them in the account.
 
 After a mission there is a debrief: your own request, the same kind of hole in ordinary code with and without the bug, how to look for it, and where to read more. The player's page shows which kinds of holes are practised and which are not, with a key that jumps to the next mission of that kind, and 23 awards. Others can open the page unless it is hidden; its address is a random string, which the owner can change.
 
@@ -31,7 +31,7 @@ Hints follow what you have already done in the console or the request form, so t
 | Veresk | 10 | the basics: default passwords, IDOR, SQL injection, JWT, SSRF |
 | Solonets | 10 | backups, headers, cookies, brute force, NoSQL, shell, XSS, prototype pollution |
 | Kremen | 7 | chains: one hole is not enough |
-| Zlatov | 5 | robberies, with patrol cars that hunt you |
+| Zlatov | 8 | robberies, with patrol cars that hunt you: a check that fails open, a forged payment message, two spellings of one name |
 | Zaton | 10 | road boards, police radio, drawbridges, a substation, rubbish trucks and a garage to hide in |
 | Zarnitsa | 7 | newer trouble: an AI helper that takes orders from strangers, GraphQL batches, races, web cache deception, a planted package |
 | Polyn | 7 | money and files: tolls with rounding, uploads, CORS, cache poisoning, deserialization |
@@ -42,15 +42,19 @@ Yasen has its own three devices. Steel posts go down for ten seconds and stop a 
 
 In three missions a camera hangs over the street. Before the start a click on a street closes it for the car, which then takes another way. Some cameras can be made to show a recording, and some cannot be reached at all.
 
+Zlatov has two ways to draw patrols off. With the guard of a junction off, everybody gets green at once: two cars meet, the street jams, and the two nearest patrols have to go there. An orange taxi can be ordered as a double, and a patrol loses twelve seconds on its papers.
+
+![An accident draws two patrols away](docs/screenshots/chase.png)
+
 Zaton shows its devices one at a time, then two together, and ends with missions that can be won in several ways. Hints there belong to a way: you pick a direction and open hints for that one only, and the others stay a secret.
 
 ![Hints for three ways](docs/screenshots/ways.png)
 
 ## The story
 
-Nika drives the orange car. Its starter is dead, so if it stops, it stays. The eight towns have bought the same faulty system from one company, and she collects the papers that prove it. She says a few words before each mission and on arrival.
+Rook drives an orange car for people who would rather not be seen: a card player with five aces, a minister in a wig, a witness, a singer who wants a melon. Each mission has another passenger with a portrait and a few words to say. About once in every town it is the Client, who pays and wears a mask. You are the accomplice nobody has ever met, and from Zlatov on there is a crew and a safe with eight locks. The portraits are drawn by the page as well, from a short description in `src/story/cast.ts`.
 
-Under the map runs the radio: the patrols, the control room, people in the street and Nika. They talk about what is happening on the map at that moment. A click on the line opens what was said before.
+Under the map runs the radio: the patrols, the control room, people in the street and Rook. They talk about what is happening on the map at that moment. A click on the line opens what was said before.
 
 The town remembers finished missions. A van, some cones, a poster or a guard stands where it happened, and a click tells what people say about it. Each mission also gets an issue of the local paper with a picture sent in by a resident. The pictures are drawn by the page in perspective, there are no image files.
 
@@ -121,13 +125,13 @@ Signing in with GitHub is optional. Create an OAuth app with the callback `https
 
 ## Code
 
-- `src/city` is the map, the signals, the traffic, the patrols and the devices. A signal cannot show green to both streets, whatever it is told, and a bridge does not rise under a car.
+- `src/city` is the map, the signals, the traffic, the patrols and the devices. A signal cannot show green to both streets unless its guard has been switched off, and a bridge does not rise under a car.
 - `src/cities` has the maps and what they look like from above.
 - `src/missions` holds one file per mission: texts, hints, route, fix options and the vulnerable server.
 - `src/net` has HTTP parsing, JWT, SHA-256, CRC-16, a template engine and small SQL and GraphQL engines.
 - `src/shell` is the console, `src/ui` is everything on screen, `server` is accounts, progress, the rating and the table of the day.
 - `src/cases` is the other side: the nights, the logs and the patches. `src/daily` makes the shift of the day.
-- `src/story` has what Nika, the papers and the residents say, `src/radio.ts` decides who talks when, `src/ui/photo.ts` draws the pictures, `src/sandbox.ts` is the town without a goal.
+- `src/story` has the passengers, what they, the papers and the residents say, `src/radio.ts` decides who talks when, `src/ui/photo.ts` draws the pictures, `src/ui/face.ts` the portraits, `src/sandbox.ts` is the town without a goal.
 - `src/trace.ts` and `src/deeds.ts` record a run and repeat it. The server does that in a thread of its own (`server/referee.ts`).
 - `tests` solve every mission through the console, every way of it, and then drive the car with a bot. They also check that no mission is won by doing nothing. `tests/solutions.ts` is one big spoiler.
 

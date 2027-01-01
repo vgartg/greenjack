@@ -248,10 +248,10 @@ test('a city opens after five missions of the one before, and stays open', () =>
   expect(after(ids.slice(0, 4))).toEqual([true, false, false, false, false, false, false, false]);
   expect(after(ids.slice(0, 5))).toEqual([true, true, false, false, false, false, false, false]);
   expect(after(solonets.missions.slice(0, 5).map((m) => m.id))).toEqual([true, true, true, true, false, true, false, false]);
-  // Zlatov is short: three of its five missions are enough.
+  // Zlatov has eight missions: five of them are enough.
   const zlatov = cities.find((c) => c.id === 'zlatov')!;
-  expect(after(zlatov.missions.slice(0, 2).map((m) => m.id)).at(-4)).toBe(false);
-  expect(after(zlatov.missions.slice(0, 3).map((m) => m.id)).at(-4)).toBe(true);
+  expect(after(zlatov.missions.slice(0, 4).map((m) => m.id)).at(-4)).toBe(false);
+  expect(after(zlatov.missions.slice(0, 5).map((m) => m.id)).at(-4)).toBe(true);
   // The other side waits for the first city only.
   expect(isOpen(watch, (id) => ids.slice(0, 4).includes(id))).toBe(false);
   expect(isOpen(watch, (id) => ids.slice(0, 5).includes(id))).toBe(true);

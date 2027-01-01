@@ -57,4 +57,4 @@ export class Air {
   }
 }
 
-const row = ({ channel, text }: Line) => [h('b', {}, t(NAMES[channel])), h('span', {}, ...refs(t(text)))];
+const row = ({ channel, text, name }: Line) => [h('b', {}, t(name ?? NAMES[channel])), h('span', {}, ...refs(t(text)))];

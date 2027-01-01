@@ -16,7 +16,7 @@ export const skills: Skill[] = [
     id: 'rights',
     name: { en: 'Whose is it', ru: 'Чужие права' },
     about: { en: 'The server does not ask who may do this', ru: 'Сервер не спрашивает, кому это можно' },
-    cwe: [639, 862, 915, 650, 602, 41, 693, 841],
+    cwe: [639, 862, 915, 650, 602, 41, 693, 841, 636, 178],
   },
   {
     id: 'sql',

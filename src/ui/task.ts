@@ -4,7 +4,10 @@ import { cityOf } from '../cities';
 import { nextHint, type Hint } from '../missions/steps';
 import type { Way } from '../missions/types';
 import { chapterOf, storyOf } from '../story';
+import { cast } from '../story/cast';
+import type { Story } from '../story/types';
 import { h, refs, rich, type Uses } from './dom';
+import { face } from './face';
 import { t } from './i18n';
 import { lampHelp, lampList } from './lamps';
 import { fill, S } from './strings';
@@ -43,7 +46,7 @@ export function taskView(game: Game, mark: Mark, byHeart: { seen: Record<string,
       (hinted || missed) &&
       h('div', { class: 'memo' }, h('p', {}, t(!hinted ? S.lampMissed : missed ? S.lampBoth : S.lampLost)), h('button', { type: 'button', class: 'key', onclick: act.onByHeart }, t(S.byHeart))),
     story && cityOf(mission).missions[0] === mission && h('p', { class: 'intro' }, t(chapterOf(mission)!.intro)),
-    story && h('blockquote', { class: 'nika' }, h('p', {}, t(mark.solved && !byHeart ? story.home : story.say)), h('footer', {}, t(mark.solved && !byHeart ? S.nikaHome : S.nika))),
+    story && spoken(story, mark.solved && !byHeart),
     h('p', { class: 'brief' }, ...refs(t(mission.brief))),
     h(
       'ol',
@@ -68,6 +71,12 @@ export function taskView(game: Game, mark: Mark, byHeart: { seen: Record<string,
       : [h('h3', {}, t(S.hints)), hintBox(mission.hints, game.passed(), seen(mark), costs, act, undefined, !!mission.case)]),
     !!act.onLetter && h('p', { class: 'wrong' }, h('button', { type: 'button', class: 'mini', onclick: act.onLetter }, t(S.letterKey))),
   );
+}
+
+/** Whoever sits in the car this time, with a face to it. */
+function spoken({ who, say, home }: Story, over: boolean) {
+  const { name, role, look } = cast[who];
+  return h('blockquote', { class: 'rider' }, face(look), h('div', {}, h('p', {}, t(over ? home : say)), h('footer', {}, h('b', {}, t(name)), t(role))));
 }
 
 /** Hints that are open, then a key for the next one that would tell the player something new. */

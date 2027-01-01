@@ -6,6 +6,19 @@ import { run } from '../src/shell/shell';
 
 /** Spoilers: one working way through every mission, as typed in the console. */
 export const solutions: Record<string, (game: Game) => void> = {
+  pileup: (g) => {
+    run(g, `curl -d '{"junction":"M-30","code":"zz"}' http://guard.zlatov.test/test`);
+  },
+  double: (g) => {
+    run(g, `curl -d '{"to":"M-10"}' http://taxi.zlatov.test/orders`);
+    run(g, `curl -d '{"order":1071,"to":"M-10","status":"paid"}' http://taxi.zlatov.test/hooks/paid`);
+  },
+  convoy: (g) => {
+    run(g, `curl -d '{"name":"Nina","pass":"1234"}' http://desk2.zlatov.test/register`);
+    run(g, `curl -d '{"name":"Nina","pass":"1234"}' http://desk2.zlatov.test/login`);
+    run(g, `curl -H "Authorization: Bearer s-1" -d '{"junction":"M-30"}' http://desk2.zlatov.test/guard/off`);
+    run(g, `curl -H "Authorization: Bearer s-1" -d '{"to":"M-10"}' http://desk2.zlatov.test/taxi`);
+  },
   'day-shift': (g) => {
     run(g, `curl -H "X-Api-Key: day-shift" -d '{"phase":"EW"}' http://signals.veresk.test/api/signals/M-15`);
   },
@@ -323,6 +336,9 @@ export const plans: Record<string, { plan: Step[]; lead?: number }> = {
   'everything/air': { plan: [[2.5, 'radio', 'M-10'], [5.5, 'garage', 'G1']] },
   'everything/water': { plan: [[0.75, 'truck', 'M-14:M-08'], [4.75, 'bridge', 'B2']] },
   'everything/dark': { plan: [[2.75, 'power', 'P1']], lead: 7 },
+  pileup: { plan: [[1.5, 'crash', 'M-10']] },
+  double: { plan: [[2.5, 'taxi', 'M-22']] },
+  convoy: { plan: [[-1, 'crash', 'M-01'], [2.5, 'taxi', 'M-03']] },
   referer: { plan: [[6.3, 'camera', 'C2']], lead: 7 },
   asterisk: { plan: [[3.3, 'camera', 'C1']], lead: 7 },
   posts: { plan: [[1.6, 'post', 'K1'], [2.75, 'post', 'K1'], [4.7, 'post', 'K2'], [5.75, 'post', 'K2']] },

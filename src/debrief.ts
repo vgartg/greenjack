@@ -220,6 +220,20 @@ app.post('/seal', (req, res) => res.send(hmac(KEY, req.body.text)));
 // for orders, in another service
 if (hmac(KEY, order) === req.body.seal) run(order);`, `hmac(KEY_RECEIPTS, JSON.stringify({ use: 'receipt', ...fields }));
 hmac(KEY_ORDERS,   JSON.stringify({ use: 'order', ...fields }));`, 'Look for anything that signs, encrypts or sends what you give it: receipts, invitations, unsubscribe links, file links. Then try its output in every other place that asks for a signature.', 'Ищи всё, что подписывает, шифрует или отправляет твой текст: чеки, приглашения, ссылки для отписки, ссылки на файлы. Потом попробуй результат везде, где просят подпись.', sheet('Key management', 'Key_Management'), JWT),
+  636: d('Python', `try:
+    check(token)
+except Exception as e:
+    log.warning("check failed: %s", e)
+do_it()`, `allowed = False
+try:
+    allowed = check(token)
+except Exception as e:
+    log.warning("check failed: %s", e)
+if not allowed: abort(403)
+do_it()`, 'Send the check something it cannot read: letters for a number, an empty value, a list instead of a string. Compare the answer with the one for an ordinary wrong value.', 'Отправь проверке то, что она не сможет прочитать: буквы вместо числа, пустое значение, список вместо строки. Сравни ответ с тем, что приходит на обычное неверное значение.', sheet('Error handling', 'Error_Handling'), AUTHZ),
+  178: d('SQL and code', `INSERT INTO users (name) ...      -- "Admin" is free
+if (user.name.toLowerCase() === 'admin') grant()`, `CREATE UNIQUE INDEX ON users (lower(trim(name)));
+if (user.role === 'admin') grant()   // a field, not a name`, 'Register a name you know with other capitals, with a space at the end, and with a letter from another alphabet. Then look whose page opens.', 'Зарегистрируй известное имя с другими заглавными, с пробелом в конце и с буквой из другого алфавита. И посмотри, чья страница откроется.', ps('Authentication', 'authentication'), sheet('Input validation', 'Input_Validation')),
   841: d('Express', `app.post('/checkout/ship', (req, res) => {
   ship(req.session.cart);          // paid? surely, the page before...
 });`, `const order = await Order.findOne({ _id: req.body.id, owner: req.user.id });

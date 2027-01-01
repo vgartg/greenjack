@@ -1,3 +1,4 @@
+import { cast } from './story/cast';
 import type { Chapter, Story } from './story/types';
 import type { Game } from './game';
 import { quietLine } from './marks';
@@ -5,11 +6,13 @@ import { dist } from './city/map';
 import { Traffic, type Car } from './city/traffic';
 import type { Text } from './ui/i18n';
 
-/** Who is talking: the patrols, the control room, people in the street, and Nika in the orange car. */
+/** Who is talking: the patrols, the control room, people in the street, and Rook in the orange car. */
 export type Channel = 'police' | 'control' | 'town' | 'driver';
 export interface Line {
   channel: Channel;
   text: Text;
+  /** Whoever sits in the car, when it is not the driver who speaks. */
+  name?: Text;
 }
 
 const b = (en: string, ru: string): Text => ({ en, ru });
@@ -24,8 +27,9 @@ const CARS = ['07', '12', '21', '30', '33'];
  */
 const SAYS = {
   policeCall: [
-    b('Base to all: orange car, old, female driver, polite. Who is close?', 'База всем: оранжевая машина, старая, за рулём женщина, вежливая. Кто рядом?'),
+    b('Base to all: orange car, old, driver in a dark suit, polite. Who is close?', 'База всем: оранжевая машина, старая, водитель в тёмном костюме, вежливый. Кто рядом?'),
     b('Base: it is the orange one again. Yes, again. Who has petrol?', 'База: опять оранжевая. Да, опять. У кого есть бензин?'),
+    b('Base to all: orange car from {at}, and somebody is giving it green. Greenjack again.', 'База всем: оранжевая от {at}, и кто-то включает ей зелёный. Опять этот Greenjack.'),
     b('Base to all: orange car leaving {at}. No sirens in front of the school.', 'База всем: оранжевая выезжает от {at}. У школы без сирен.'),
   ],
   policeIn: [
@@ -37,29 +41,29 @@ const SAYS = {
     b('{car}. At {gate}.', '{car}. Я у {gate}.'),
   ],
   policeSee: [
-    b('{car}: I see her, orange, going for {id}.', '{car}: вижу, оранжевая, идёт на {id}.'),
-    b('{car}: two car lengths. She has signalled. Who signals in a chase?', '{car}: два корпуса. Она включила поворотник. Кто в погоне включает поворотник?'),
-    b('{car}: got her in front of me! {id}! Can I put the blue light on?', '{car}: она прямо передо мной! {id}! Можно мигалку?'),
-    b('{car}: I see her. Near {id}.', '{car}: вижу. У {id}.'),
-    b('{car}: there she is, there she is! Turning at {id}! I said it first!', '{car}: вон она, вон она! Поворачивает у {id}! Это я первый сказал!'),
+    b('{car}: I see it, orange, going for {id}.', '{car}: вижу, оранжевая, идёт на {id}.'),
+    b('{car}: two car lengths. It has signalled. Who signals in a chase?', '{car}: два корпуса. Она включила поворотник. Кто в погоне включает поворотник?'),
+    b('{car}: got it in front of me! {id}! Can I put the blue light on?', '{car}: она прямо передо мной! {id}! Можно мигалку?'),
+    b('{car}: I see it. Near {id}.', '{car}: вижу. У {id}.'),
+    b('{car}: there it is, there it is! Turning at {id}! I said it first!', '{car}: вон она, вон она! Поворачивает у {id}! Это я первый сказал!'),
     b('{car}: orange. {id}.', '{car}: оранжевая. {id}.'),
   ],
   policeRed: [
     b('{car}: standing at red, {id}. The mayor would be pleased.', '{car}: стою на красном, {id}. Мэр был бы доволен.'),
     b('{car}: red at {id}. I have been here long enough to read a poster.', '{car}: красный на {id}. Афишу уже прочитал.'),
-    b('{car}: {id}, red. She had green. How does she do it?', '{car}: {id}, красный. А у неё был зелёный. Как она это делает?'),
+    b('{car}: {id}, red. The orange one had green. Who does that?', '{car}: {id}, красный. А у оранжевой был зелёный. Кто это делает?'),
     b('{car}: red. {id}. Waiting.', '{car}: красный. {id}. Жду.'),
     b('{car}: red again, {id}! May I go through? … No? Understood.', '{car}: опять красный, {id}! Можно на красный? … Нельзя? Понял.'),
     b('{car}: {id}. Red. As usual.', '{car}: {id}. Красный. Как всегда.'),
   ],
   policeGone: [
-    b('{car}: lost her behind the corner. There is a cat here, if that helps.', '{car}: ушла за угол. Тут кошка, если это важно.'),
-    b('{car}: I do not see her any more. I can smell her exhaust.', '{car}: больше не вижу. Но выхлоп чувствую.'),
-    b('Base, this is {car}. She is gone. Which way is “gone”, you ask. If I knew.', 'База, это {car}. Пропала. Куда пропала? Знал бы, не стоял бы.'),
+    b('{car}: lost it behind the corner. There is a cat here, if that helps.', '{car}: ушла за угол. Тут кошка, если это важно.'),
+    b('{car}: I do not see it any more. I can smell the exhaust.', '{car}: больше не вижу. Но выхлоп чувствую.'),
+    b('Base, this is {car}. It is gone. Which way is “gone”, you ask. If I knew.', 'База, это {car}. Пропала. Куда пропала? Знал бы, не стоял бы.'),
   ],
   policeDecoy: [
     b('Base to all: report from {id}, orange car. Everybody there.', 'База всем: рапорт с {id}, оранжевая машина. Все туда.'),
-    b('Base: she has been seen at {id}. I know, it is the other way. It says so here.', 'База: её видели у {id}. Да, в другой стороне. Тут так написано.'),
+    b('Base: it has been seen at {id}. I know, it is the other way. It says so here.', 'База: её видели у {id}. Да, в другой стороне. Тут так написано.'),
   ],
   policeFooled: [
     b('{car} at {id}. There is a pigeon here and no car.', '{car} на {id}. Тут голубь, а машины нет.'),
@@ -76,9 +80,9 @@ const SAYS = {
   policeTruck: [b('{car}: a rubbish truck in the middle of the street. They are discussing a sofa.', '{car}: посреди улицы мусоровоз. Обсуждают диван.'), b('{car}: behind a rubbish truck. Windows up.', '{car}: стою за мусоровозом. Окна закрыл.')],
   policeDark: [b('{car}: all the lights have gone out. I drive by memory.', '{car}: погасли все светофоры. Еду по памяти.'), b('{car}: dark here. Did we pay the bill?', '{car}: тут темно. За свет заплатили?')],
   policePosts: [b('{car}: posts up right in front of my bonnet. Going round.', '{car}: столбики выросли прямо перед капотом. Объезжаю.')],
-  policeHid: [b('{car}: she turned in here somewhere. I see doors, doors and lilac.', '{car}: она где-то тут свернула. Вижу двери, двери и сирень.'), b('Base: nobody has seen her for a minute? Then lunch.', 'База: минуту никто не видел? Тогда обед.')],
-  policeWon: [b('{car}: got her. She asks if we have tea.', '{car}: взял. Спрашивает, есть ли у нас чай.'), b('{car}: that is it, she is standing. Good driver, though.', '{car}: всё, стоит. Но водит хорошо.')],
-  policeLost: [b('Base to all: thank you, go home. She is somewhere else.', 'База всем: спасибо, по домам. Она уже не здесь.'), b('{car}: no orange car. I am writing “not found” with a clear conscience.', '{car}: оранжевой нет. С чистой совестью пишу «не обнаружена».'), b('Base: what shall I write in the report? … No, 12, not that.', 'База: что в рапорте писать? … Нет, 12, такое не надо.')],
+  policeHid: [b('{car}: it turned in here somewhere. I see doors, doors and lilac.', '{car}: она где-то тут свернула. Вижу двери, двери и сирень.'), b('Base: nobody has seen it for a minute? Then lunch.', 'База: минуту никто не видел? Тогда обед.')],
+  policeWon: [b('{car}: got him. He straightens his tie and says nothing.', '{car}: взял. Поправил галстук и молчит.'), b('{car}: that is it, he is standing. Good driver, though.', '{car}: всё, стоит. Но водит хорошо.')],
+  policeLost: [b('Base to all: thank you, go home. It is somewhere else.', 'База всем: спасибо, по домам. Она уже не здесь.'), b('{car}: no orange car. I am writing “not found” with a clear conscience.', '{car}: оранжевой нет. С чистой совестью пишу «не обнаружена».'), b('Base: what shall I write in the report? … No, 12, not that.', 'База: что в рапорте писать? … Нет, 12, такое не надо.')],
 
   controlDoor: [
     b('Somebody at {host} does not know the password. It happens.', 'На {host} кто-то забыл пароль. Бывает.'),
@@ -95,8 +99,8 @@ const SAYS = {
     b('I am ringing the head of the shift. He is asleep. I am ringing again.', 'Звоню начальнику смены. Спит. Звоню ещё раз.'),
   ],
   controlCalm: [b('Everything is quiet again. Must have been the wind.', 'Снова тихо. Наверное, ветер.'), b('It has stopped. I am not going to touch anything.', 'Перестало. Ничего не трогаю.')],
-  controlSeen: [b('There, on {id}! Orange! Stop, rewind, print it.', 'Вон, на {id}! Оранжевая! Стоп, отмотай, печатай.'), b('{id}: I know that car. My aunt got a parcel from it.', '{id}: знаю я эту машину. Она тёте посылку привозила.')],
-  controlTape: [b('{id} is a quiet corner today. The same woman again. And again.', 'На {id} сегодня тихо. Опять та же женщина. И опять.')],
+  controlSeen: [b('There, on {id}! Orange! Stop, rewind, print it.', 'Вон, на {id}! Оранжевая! Стоп, отмотай, печатай.'), b('{id}: I know that car. My aunt got a toaster out of it.', '{id}: знаю я эту машину. Тётя из неё тостер купила.')],
+  controlTape: [b('{id} is a quiet corner today. The same woman with the same bag. And again.', 'На {id} сегодня тихо. Опять та же женщина с той же сумкой. И опять.')],
   controlNoticed: [b('That is enough. All lights back to automatic. Who was it?', 'Хватит. Все светофоры на автомат. Кто это был?')],
 
   townBridge: [b('They have opened bridge {id}. I am late for work and I am enjoying it.', 'Мост {id} развели. Опаздываю на работу и не жалею.'), b('Bridge {id} is up and no ship far and wide. The children are happy.', 'Мост {id} подняли, а корабля нигде нет. Дети довольны.')],
@@ -107,14 +111,21 @@ const SAYS = {
   townPosts: [b('The posts have gone down by themselves. Uncle, are you leaning on the button?', 'Столбики сами опустились. Дядь, вы на кнопку облокотились?')],
   townGreen: [b('Green again! That is the third one for that orange car.', 'Опять зелёный! Той оранжевой уже третий подряд.'), b('Has anybody else been waiting at red at {id} since breakfast?', 'Кто ещё стоит на красном у {id} с самого завтрака?'), b('The lights at {id} are having a good day.', 'У светофора на {id} сегодня хорошее настроение.')],
 
-  driverGo: [b('I am off.', 'Поехала.'), b('Out of the yard. Which one is first? Ah, I see it.', 'Выезжаю со двора. Какой там первый? А, вижу.'), b('Here we go. I have put the radio on, quietly.', 'Ну, с богом. Музыку включила, тихо.')],
-  driverStop: [b('I am standing. It has stalled. No, it will not start. Once more from the yard?', 'Стою. Заглохла. Нет, не заводится. Ещё раз со двора?'), b('Red. And that was the starter. I will push it back, we try again.', 'Красный. И стартёр всё. Откачу назад, попробуем снова.')],
-  driverStopPlain: [b('I am standing at red and looking at the clock.', 'Стою на красном и смотрю на часы.')],
-  driverCaught: [b('They have got me. It is all right, they know me. Once more?', 'Поймали. Ничего, они меня знают. Ещё раз?'), b('Well, that was that. 07 has lent me his umbrella. Again?', 'Ну вот и всё. 07 одолжил зонтик. Ещё раз?')],
-  driverSeen: [b('I waved into the camera. Out of habit. That was silly.', 'Помахала в камеру. По привычке. Глупо вышло.')],
+  driverGo: [b('Moving.', 'Поехали.'), b('Out of the gate. Passenger is strapped in, so am I.', 'Выехал. Пассажир пристёгнут, я тоже.'), b('Clock is running. Which light is first? I see it.', 'Время пошло. Какой там первый? Вижу.')],
+  driverStop: [b('I am standing. Rule three. Back to the start, we do it again.', 'Стою. Правило три. Возвращаюсь, едем заново.'), b('Red. Somebody has looked into the car. Once more from the start.', 'Красный. В машину заглянули. Ещё раз с начала.')],
+  driverStopPlain: [b('Standing at red. I am looking straight ahead.', 'Стою на красном. Смотрю прямо.')],
+  driverCaught: [b('They have me. They have nothing on me. Again?', 'Взяли. Предъявить нечего. Ещё раз?'), b('Stopped. I was polite, they were polite. We try another way.', 'Остановили. Я был вежлив, они тоже. Попробуем иначе.')],
+  driverSeen: [b('The camera has my good side. That was not the plan.', 'Камера сняла меня с хорошей стороны. В плане этого не было.')],
   driverLate: [b('Too late, they have closed. We have to leave quicker.', 'Не успели, закрыто. Надо быстрее.')],
-  driverWay: [b('Round the corner instead? Fine with me, it is nicer there anyway.', 'В объезд? Я не против, там и красивее.'), b('Understood, not through there. I am looking at the map.', 'Поняла, там не едем. Смотрю карту.')],
-  driverInside: [b('I am inside. It is dark and smells of oil. I am holding my breath.', 'Я внутри. Темно, пахнет маслом. Не дышу.')],
+  driverWay: [b('Round the corner instead. Understood.', 'В объезд. Понял.'), b('Not through there. Good, I did not like that street.', 'Там не едем. Хорошо, мне та улица не нравилась.')],
+  driverInside: [b('Inside. Engine off. The passenger is holding their breath.', 'Внутри. Мотор заглушил. Пассажир не дышит.')],
+  driverCrash: [b('I heard that from here. Nobody hurt?', 'Даже здесь слышно. Все целы?'), b('Both had green. Poor things. I am using the time.', 'У обоих был зелёный. Бедняги. Пользуюсь паузой.')],
+  driverCrashed: [b('That was us. Next time give me green on one side only.', 'Это были мы. В следующий раз зелёный только мне.')],
+  driverTaxi: [b('There is my double. He keeps his car cleaner than I do.', 'Вот и мой двойник. Машина у него чище.')],
+  policeCrash: [b('{car}: accident at {id}, two cars, both had green. Both! I am going there.', '{car}: авария на {id}, две машины, и обе на зелёный. Обе! Еду туда.'), b('Base: accident at {id}. Nearest cars, leave the orange one and go.', 'База: авария на {id}. Ближайшие, бросайте оранжевую и туда.')],
+  policeTaxi: [b('{car}: got him! Orange car, one driver, one meter … it is a taxi.', '{car}: взял! Оранжевая машина, водитель, счётчик … это такси.'), b('{car}: his papers are in order. He offers me a discount.', '{car}: документы в порядке. Предлагает мне скидку.')],
+  townCrash: [b('There is a crash at {id}. They are both right, listen to them!', 'На {id} стукнулись. Оба правы, вы только послушайте!'), b('Accident at {id}. There are warm rolls all over the road.', 'Авария на {id}. По всей дороге тёплые булочки.')],
+  controlClash: [b('{id} shows green on all sides. That cannot be. Look again.', 'На {id} зелёный со всех сторон. Так не бывает. Посмотри ещё раз.')],
 } as const satisfies Record<string, readonly Text[]>;
 
 type Topic = keyof typeof SAYS;
@@ -218,9 +229,9 @@ export class Radio {
     }
   }
 
-  private air({ channel, text }: Line) {
+  private air({ channel, text, name }: Line) {
     this.spoke = this.clock;
-    const line = { channel, text };
+    const line: Line = { channel, text, ...(name && { name }) };
     this.log.push(line);
     if (this.log.length > 60) this.log.shift();
     this.onLine(line);
@@ -244,7 +255,7 @@ export class Radio {
       if (chase) this.say('policeCall', { at: this.game.route[1] });
     } else if (run.state === 'arrived') {
       this.queue = [];
-      if (this.story) this.push({ channel: 'driver', text: this.story.home });
+      if (this.story) this.push({ channel: 'driver', text: this.story.home, name: cast[this.story.who].name });
       if (chase) this.say('policeLost', { car: CARS[0] });
     } else if (run.state === 'stopped') this.say(mission.free ? 'driverStopPlain' : 'driverStop');
     else if (run.state === 'caught') {
@@ -254,7 +265,8 @@ export class Radio {
     } else if (run.state === 'seen') {
       this.say('controlSeen', { id: run.at });
       this.say('driverSeen');
-    } else if (run.state === 'late') this.say('driverLate');
+    } else if (run.state === 'crashed') this.say('driverCrashed');
+    else if (run.state === 'late') this.say('driverLate');
     else if (run.state === 'noticed') this.say('controlNoticed');
   }
 
@@ -310,6 +322,19 @@ export class Radio {
         this.was.fooled = true;
         this.say('policeFooled', { car: this.number.get(there)!, id: world.decoy.id });
       }
+    }
+    const { wreck, taxi } = world;
+    if (this.turned('wreck', wreck?.stage ?? '') && wreck) {
+      if (wreck.stage === 'open') this.say('controlClash', { id: wreck.id });
+      else {
+        this.say('townCrash', { id: wreck.id });
+        if (one) this.say('policeCrash', { car: one, id: wreck.id });
+        if (world.car) this.say('driverCrash');
+      }
+    }
+    if (this.turned('taxi', taxi ? (taxi.by ? 'held' : 'goes') : '') && taxi) {
+      if (taxi.by) this.say('policeTaxi', { car: this.number.get(taxi.by) ?? CARS[0] });
+      else if (!taxi.known && world.car) this.say('driverTaxi');
     }
     for (const s of gear.signs) if (this.turned(s.id, s.left > 0) && s.left > 0) this.say('townSign');
     for (const p of gear.posts) if (this.turned(p.id, p.left > 0)) this.say(p.left > 0 ? 'townPosts' : one ? 'policePosts' : 'townPosts', { car: one ?? '' });

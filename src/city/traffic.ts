@@ -25,7 +25,7 @@ export interface Car {
   pace?: number;
   /** Has to stop here for a while: somebody gets in. */
   halt?: { lane: Lane; s: number };
-  kind?: 'patrol' | 'truck' | 'tram';
+  kind?: 'patrol' | 'truck' | 'tram' | 'taxi';
   /** What it pulls behind it, in tiles. */
   long?: number;
   /** The signals wait for it and not the other way round. */
@@ -282,8 +282,12 @@ export class Traffic {
 
   private spawn() {
     const gate = this.map.gates[Math.floor(this.rnd() * this.map.gates.length)];
-    if (this.reserved.includes(gate.id)) return;
-    const lane = this.map.lanesFrom.get(gate.id)![0];
+    this.enter(this.map.lanesFrom.get(gate.id)![0]);
+  }
+
+  /** One more car comes into town by this street, if it may. */
+  enter(lane: Lane) {
+    if (this.reserved.includes(lane.from)) return;
     if (this.shut.has(lane.key)) return;
     const last = this.tail(lane);
     if (last && last.s < 2) return;

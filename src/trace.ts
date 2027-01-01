@@ -68,7 +68,7 @@ export interface Verdict {
 }
 
 const isText = (v: unknown, max: number): v is string => typeof v === 'string' && v.length <= max;
-const TOOLS: Tool[] = ['light', 'sign', 'radio', 'bridge', 'power', 'truck', 'garage', 'post', 'tram', 'camera'];
+const TOOLS: Tool[] = ['light', 'sign', 'radio', 'bridge', 'power', 'truck', 'garage', 'post', 'tram', 'camera', 'crash', 'taxi'];
 
 /** Plays the list against a fresh city and fresh servers. Null if it is not a list a game could have written. Anything may come in here. */
 export function replay(mission: Mission, site: Site, raw: unknown): Verdict | null {

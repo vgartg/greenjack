@@ -11,13 +11,17 @@ const other = (a: Axis): Axis => (a === 'NS' ? 'EW' : 'NS');
 
 /**
  * Two-phase signal head. The order green, yellow, all red, green is wired in,
- * so no command can show green to both streets at once.
+ * so no command can show green to both streets at once. A small guard beside the
+ * controller watches over that as well, and only where the guard itself can be
+ * switched off does `clash` mean anything.
  */
 export class Signal {
   axis: Axis;
   stage: Stage = 'green';
   forced = false;
   hold = 0;
+  /** Seconds in which the guard is off and everybody has green. */
+  clash = 0;
   private next: Axis;
   private timer: number;
 
@@ -42,7 +46,7 @@ export class Signal {
   }
 
   light(axis: Axis): Light {
-    return axis === this.axis ? this.stage : 'red';
+    return this.clash ? 'green' : axis === this.axis ? this.stage : 'red';
   }
 
   /** Returns true if the lights have to change to obey. */
@@ -72,6 +76,7 @@ export class Signal {
   }
 
   step(dt: number) {
+    this.clash = Math.max(0, this.clash - dt);
     if (this.stage === 'green' && this.forced) {
       this.hold -= dt;
       if (this.hold <= 0) this.release();

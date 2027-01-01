@@ -151,7 +151,7 @@ export const RANKS: { from: number; name: Text }[] = [
   { from: 30, name: { en: 'Shift lead', ru: 'Старший смены' } },
   { from: 54, name: { en: 'Signal engineer', ru: 'Инженер светофоров' } },
   { from: 92, name: { en: 'Chief engineer', ru: 'Главный инженер' } },
-  { from: 207, name: { en: 'Greenjacker', ru: 'Хозяин города' } },
+  { from: 216, name: { en: 'Greenjacker', ru: 'Хозяин города' } },
 ];
 
 export const rankOf = (count: number) => RANKS.findLast((r) => count >= r.from)!;

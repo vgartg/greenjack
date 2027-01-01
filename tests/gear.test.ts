@@ -178,6 +178,59 @@ describe('devices', () => {
     expect(world.act('radio', 'M-01')).toBe('busy');
   });
 
+  test('green to all: two cars meet, the junction shuts, and the two nearest patrols go there', () => {
+    const g = play(byId('convoy'));
+    const { world } = g;
+    wait(g, 20);
+    world.launch();
+    wait(g, 11);
+    expect(world.patrols.length).toBe(3);
+    expect(world.act('crash', 'M-99')).toBe('none');
+    expect(world.act('crash', 'M-10')).toBe('done');
+    const signal = world.signals.get('M-10')!;
+    expect([signal.light('NS'), signal.light('EW')]).toEqual(['green', 'green']);
+    expect(world.act('crash', 'M-09')).toBe('busy');
+    let called = 0;
+    let stood = 0;
+    wait(g, 12, () => {
+      if (world.wreck?.stage !== 'crashed') return;
+      called = Math.max(called, world.wreck.called.length);
+      stood += DT;
+      for (const c of world.wreck.cars) expect(c.v).toBe(0);
+    });
+    expect(stood).toBeGreaterThan(1);
+    expect(called).toBe(2);
+    wait(g, LASTS.crash);
+    expect(world.wreck).toBeNull();
+    expect(world.act('crash', 'M-09')).toBe('busy');
+    wait(g, 16);
+    expect(world.act('crash', 'M-09')).toBe('done');
+  });
+
+  test('nowhere else is green ever shown to both streets', () => {
+    const g = play(byId('convoy'));
+    wait(g, 20);
+    g.world.act('crash', 'M-10');
+    wait(g, 60, () => {
+      for (const [id, s] of g.world.signals) if (id !== 'M-10') expect(s.light('NS') === 'green' && s.light('EW') === 'green').toBe(false);
+    });
+  });
+
+  test('taxi: a patrol stops it, loses twelve seconds and is not fooled again', () => {
+    const g = play(byId('double'));
+    const { world } = g;
+    world.launch();
+    wait(g, 12);
+    expect(world.act('taxi', 'M-22')).toBe('done');
+    expect(world.act('taxi', 'M-22')).toBe('busy');
+    let held = 0;
+    wait(g, 40, () => {
+      if (world.taxi?.by) held += DT;
+    });
+    expect(held).toBeGreaterThan(8);
+    expect(held).toBeLessThan(LASTS.taxi + 1);
+  });
+
   test('garage: a patrol close behind sees where the car goes', () => {
     const outcomes = new Set<string>();
     for (const at of [1, 1.5, 2, 2.4]) {

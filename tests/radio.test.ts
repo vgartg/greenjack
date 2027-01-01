@@ -28,7 +28,7 @@ function listen(id: string, lead: number) {
   return { heard, game };
 }
 
-test('a quiet town talks about itself, and Nika says that she is there', () => {
+test('a quiet town talks about itself, and the passenger says that they are there', () => {
   const { heard, game } = listen('cabinet', 8);
   expect(game.world.run.state).toBe('arrived');
   expect(heard.some((l) => l.channel === 'town')).toBe(true);

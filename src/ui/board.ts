@@ -119,7 +119,7 @@ export class Board {
     for (const car of world.traffic.cars) {
       if (!near(car) || car.kind === 'tram' || car.kind === 'truck') continue;
       if (car.kind === 'patrol') drawPatrol(g, Traffic.pose(car), time);
-      else drawCar(g, Traffic.pose(car), car === world.car ? C.route : PAINTS[car.paint], night, car === world.car);
+      else drawCar(g, Traffic.pose(car), car === world.car || car.kind === 'taxi' ? C.route : PAINTS[car.paint], night, car === world.car);
     }
     if (world.gear.tram) drawTram(g, world.gear.tram, time);
   }
@@ -235,7 +235,14 @@ export class Board {
     // Under the numbers, so the one that is looked for can be read.
     for (const id of [this.mark, this.hint]) if (id) this.drawMark(g, id, this.calm ? 0.5 : (time * 1.1) % 1);
     this.drawSignals(g);
-    for (const car of world.traffic.cars) if (car !== world.car && !car.kind) drawCar(g, Traffic.pose(car), PAINTS[car.paint], night);
+    for (const car of world.traffic.cars) {
+      if (car === world.car || (car.kind && car.kind !== 'taxi')) continue;
+      const [x, y, a] = Traffic.pose(car);
+      // Thrown off its line by the blow.
+      const bent = world.wreck?.cars.indexOf(car) ?? -1;
+      drawCar(g, [x, y, a + (bent < 0 ? 0 : bent ? 0.35 : -0.3)], car.kind ? C.route : PAINTS[car.paint], night, !!car.kind);
+      if (car.kind) drawRoofSign(g, x, y);
+    }
     const pose = this.heroPose(dt);
     if (pose) {
       const pulse = this.calm ? 0.5 : (time * 1.4) % 1;
@@ -350,7 +357,7 @@ export class Board {
     const n = this.game.map.nodes.get(id);
     if (tool !== 'light') {
       const s = n ?? this.spots.find((p) => p.id === id)!;
-      g.strokeStyle = tool === 'radio' ? '#9cc0ff' : C.yellow;
+      g.strokeStyle = tool === 'radio' ? '#9cc0ff' : tool === 'crash' ? C.green : C.yellow;
       g.lineWidth = 0.22;
       circle(g, s.x, s.y, 2);
       g.stroke();
@@ -496,6 +503,13 @@ function pin(g: Ctx, { letter, place, box, fy }: Placed, done: boolean) {
 }
 
 /** A patrol car with a beacon and a ring, so that nobody loses it in the traffic. */
+function drawRoofSign(g: Ctx, x: number, y: number) {
+  for (let i = 0; i < 6; i++) {
+    g.fillStyle = (i + (i >> 1)) % 2 ? '#161b19' : '#ffe08a';
+    g.fillRect(x - 0.18 + (i % 2) * 0.18, y - 0.18 + (i >> 1) * 0.12, 0.18, 0.12);
+  }
+}
+
 function drawPatrol(g: Ctx, pose: [number, number, number], time: number) {
   const [x, y] = pose;
   const blue = Math.floor(time * 5) % 2 === 0;

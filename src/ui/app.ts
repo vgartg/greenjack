@@ -8,6 +8,7 @@ import { dateOf, dayOfMonth, today } from '../daily/days';
 import { type Tool } from '../city/gear';
 import { WIDTH } from '../city/map';
 import { Traffic } from '../city/traffic';
+import type { Wreck } from '../city/world';
 import { COUNTDOWN, type Run } from '../city/world';
 import { Game } from '../game';
 import type { Step } from '../letters';
@@ -75,7 +76,7 @@ const PACES = [
   [2, '2×', S.paceTwo],
 ] as const;
 
-const AIMED: Tool[] = ['light', 'radio', 'truck'];
+const AIMED: Tool[] = ['light', 'radio', 'truck', 'crash', 'taxi'];
 const GOT = {
   light: S.gotAccess,
   sign: S.gotSign,
@@ -87,6 +88,8 @@ const GOT = {
   post: S.gotPost,
   tram: S.gotTram,
   camera: S.gotCamera,
+  crash: S.gotCrash,
+  taxi: S.gotTaxi,
 } as const;
 
 export class App {
@@ -187,7 +190,9 @@ export class App {
   private toast = h('div', { class: 'toast', role: 'status' });
   private status = h('p', { class: 'status' });
   private gauge = h('div', { class: 'gauge', role: 'meter', 'aria-valuemin': '0', 'aria-valuemax': '100' });
-  private mood = h('span', {});
+  /** The accident that has made its noise already. */
+  private heard: Wreck | null = null;
+  private mood = h('button', { type: 'button', class: 'mood' });
 
   constructor(root: HTMLElement) {
     this.board = new Board((hit) => this.pick(hit), t(S.board));
@@ -200,7 +205,7 @@ export class App {
       h(
         'section',
         { class: 'panel' },
-        h('div', { class: 'frame' }, this.views, this.scroll, this.wall.el, this.air.el),
+        h('div', { class: 'frame' }, this.scroll, this.wall.el, h('div', { class: 'sill' }, this.views, this.air.el)),
         // The verdict takes the place of the keys, never of the map: the car is still driving up to its door.
         h(
           'div',
@@ -215,7 +220,7 @@ export class App {
               { class: 'controls' },
               this.launch,
               this.status,
-              h('div', { class: 'attention' }, this.mood, this.gauge),
+              h('div', { class: 'attention', onclick: () => this.explain() }, this.mood, this.gauge),
               this.pace,
             ),
           ),
@@ -682,7 +687,7 @@ export class App {
     this.pace.replaceChildren(...PACES.map(([n, text, name]) => h('button', { type: 'button', title: t(name), 'aria-label': t(name), 'aria-pressed': String(this.speed === n), onclick: () => this.setSpeed(n) }, text)));
     this.gauge.setAttribute('aria-label', t(S.attention));
     this.head.replaceChildren(
-      h('div', { class: 'name' }, h('h1', {}, t(S.title)), h('p', {}, t(S.subtitle))),
+      h('h1', { class: 'name' }, h('a', { href: './', title: t(S.toHome), onclick: (e: MouseEvent) => this.home(e) }, t(S.title))),
       ...(this.main.hidden ? [] : this.cityKeys()),
       ...(this.account.state === 'none' ? [] : [this.accountKey()]),
       h(
@@ -696,6 +701,16 @@ export class App {
       this.themeKey(),
     );
     if (refocus) this.focusIn(this.head, refocus);
+  }
+
+  /** To the city, as if the game had just been opened. What is on the board stays when only a page lies over it. */
+  private home(e: MouseEvent) {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+    e.preventDefault();
+    if (this.page) return toCity();
+    const next = this.unsolved() ?? missions[0];
+    if (next !== this.mission && !this.coach) this.open(next);
+    scrollTo(0, 0);
   }
 
   /** A leaf of the calendar: today's shift. */
@@ -947,6 +962,7 @@ export class App {
     else if (tool === 'post') this.sound.posts();
     else if (tool === 'tram') this.sound.tram();
     else if (tool === 'camera') this.sound.shutter();
+    else if (tool === 'crash') this.sound.relay();
     else this.sound.motor();
     if (outcome === 'busy') this.console.print(fill(t(S.notNow), { id }), 'echo');
     else if (outcome === 'done' && this.game.map.nodes.has(id)) this.board.ping(id);
@@ -1041,6 +1057,8 @@ export class App {
       this.say(fill(t(S.seen), { id: run.at }), t(this.helpless(access) ?? S.seenText), again);
     } else if (run.state === 'followed') {
       this.say(t(S.followed), fill(t(this.helpless(access) ?? S.followedText), { n: mission.chase!.unseen! }), again);
+    } else if (run.state === 'crashed') {
+      this.say(fill(t(S.crashed), { id: run.at }), t(S.crashedText), again);
     } else if (run.state === 'noticed') {
       this.say(t(S.noticed), t(S.noticedText), again);
     } else if (!access) {
@@ -1155,6 +1173,8 @@ export class App {
     const dt = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
     const { world } = this.game;
+    if (world.wreck?.stage === 'crashed' && this.heard !== world.wreck) this.sound.crash();
+    this.heard = world.wreck?.stage === 'crashed' ? world.wreck : null;
     const first = this.coach?.stage === 'send' ? world.signals.get('M-15')! : null;
     const pace = first && (first.axis !== 'NS' || first.stage !== 'green' || first.rest < 2) ? SLOW : this.speed;
     this.clock += dt * pace;
@@ -1203,6 +1223,19 @@ export class App {
     return this.game.places[this.game.places.length - 1].letter;
   }
 
+  /** A thing the operators have looked up at, in a word. */
+  private noted({ what, id, amount }: { what: Tool | 'refused'; id: string; amount: number }) {
+    return `${what === 'refused' ? t(S.noteRefused) : what === 'light' ? id : `${t(S[what])} ${id}`} +${Math.round(amount * 10) / 10}%`;
+  }
+
+  /** Why they are calm, or not. */
+  private explain() {
+    const { world, mission } = this.game;
+    const list = world.notes.slice(0, 4).map((n) => this.noted(n)).join(', ');
+    this.say(t(S.watchers), fill(t(S.watchersText), { light: mission.chase ? 4.5 : 9, line: quietLine(mission) }) + (list ? ` ${fill(t(S.watchersLast), { list })}` : ''));
+    this.verdict.classList.add('plain');
+  }
+
   private idle(access: boolean): string {
     if (this.desk) return t(this.desk.question ? S.idleTrace : S.idlePatch);
     const { mission, owns } = this.game;
@@ -1210,7 +1243,7 @@ export class App {
     if (!access) return t(S.lockedGear);
     const { aim } = this.gear;
     if (!owns(aim)) return t(S.openGear);
-    return t(aim === 'light' ? S.aimLight : aim === 'radio' ? S.aimRadio : S.aimTruck);
+    return t({ light: S.aimLight, radio: S.aimRadio, truck: S.aimTruck, crash: S.aimCrash, taxi: S.aimTaxi }[aim]);
   }
 
   private onTheWay(id: string): string {
@@ -1235,7 +1268,9 @@ export class App {
           ? this.onTheWay(world.ahead.startsWith('M-') ? world.ahead : this.goal)
           : this.idle(access);
     const lit = Math.min(CELLS, Math.ceil((heat / 100) * CELLS));
-    const key = `${text}|${lit}|${world.running}|${!!this.desk}`;
+    const [fresh] = world.notes;
+    const note = fresh && world.ticks - fresh.at < 75 ? this.noted(fresh) : '';
+    const key = `${text}|${lit}|${world.running}|${!!this.desk}|${note}`;
     if (key === this.shown) return;
     this.shown = key;
     this.status.textContent = text;
@@ -1250,6 +1285,7 @@ export class App {
       c.className = `${i < lit ? (i * 5 < line ? 'on' : i * 5 < 70 ? 'on wary' : 'on alarm') : ''}${i * 5 === line ? ' mark' : ''}`;
     });
     this.gauge.setAttribute('aria-valuenow', String(Math.round(heat)));
-    this.mood.textContent = `${t(S.attention)}: ${t(heat <= line ? S.calm : heat < 70 ? S.wary : S.alarm)}`;
+    this.mood.textContent = note || `${t(S.attention)}: ${t(heat <= line ? S.calm : heat < 70 ? S.wary : S.alarm)}`;
+    this.gauge.parentElement!.title = t(S.watchers);
   }
 }

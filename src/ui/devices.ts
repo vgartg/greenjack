@@ -1,9 +1,9 @@
 import type { Site } from '../cities/types';
 import type { Bridge, Camera, Sign, Tool } from '../city/gear';
-import { ROAD_HALF, type Axis, type Lane } from '../city/map';
+import { ROAD_HALF, WIDTH, type Axis, type CityMap, type Lane } from '../city/map';
 import type { Box, Placed } from '../city/places';
 import { CAR, Traffic } from '../city/traffic';
-import { LASTS, type World } from '../city/world';
+import { CLASH, LASTS, type World, type Wreck } from '../city/world';
 import { sea, type Ctx } from './aerial';
 import { t } from './i18n';
 import { drawPoints, drawPosts, drawTram, drawWalkers, stuckFor } from './oldtown';
@@ -67,7 +67,7 @@ export function drawDevices(g: Ctx, world: World, time: number, unmarked = false
     tag(g, tram.stop.x1 - tram.stop.dx * 4.4, tram.stop.y1 - 0.4, tram.id, stuckFor(tram));
     if (tram.car && tram.stage === 'stuck') ring(g, world.map.nodes.get(tram.at)!.x, world.map.nodes.get(tram.at)!.y, 1.7, stuckFor(tram), AMBER);
   }
-  if (!unmarked) for (const c of gear.cameras) drawCamera(g, c, time);
+  if (!unmarked) for (const c of gear.cameras) drawCamera(g, c, world.map, time);
   if (gear.power) {
     const { feeds, out } = gear.power;
     for (const id of feeds) {
@@ -101,6 +101,12 @@ export function drawDevices(g: Ctx, world: World, time: number, unmarked = false
     if (open > 0) ring(g, plot.x, plot.y, 1.75, open / LASTS.garage, '#3df08b');
     plate(g, plot);
   }
+  if (world.wreck) drawWreck(g, world.wreck, world.map, time);
+  if (world.taxi) {
+    const [x, y] = Traffic.pose(world.taxi.car);
+    if (world.taxi.check) ring(g, x, y, 1.25, world.taxi.check / LASTS.taxi, AMBER);
+    tag(g, x, y - 1.35, t(S.markTaxi).toUpperCase(), 0);
+  }
   if (world.decoy) {
     const n = world.map.nodes.get(world.decoy.id)!;
     for (let i = 0; i < 3; i++) {
@@ -117,34 +123,61 @@ export function drawDevices(g: Ctx, world: World, time: number, unmarked = false
 /** From the middle of a junction to the foot of its mast. */
 const MAST = 1.45;
 
-/** A camera on a mast at the corner, and the part of the street it sees. */
-function drawCamera(g: Ctx, c: Camera, time: number) {
+/** A camera on a mast at the corner, and the part of the street it sees, hatched like a place nobody should stop at. */
+function drawCamera(g: Ctx, c: Camera, map: CityMap, time: number) {
   const blind = c.left > 0;
   const [x, y] = [c.x + MAST, c.y - MAST];
-  const paint = blind ? '120, 200, 255' : c.seen ? '255, 74, 54' : '255, 120, 96';
-  const view = g.createRadialGradient(x, y, 0.2, c.x, c.y, c.view + 0.3);
-  view.addColorStop(0, `rgba(${paint}, ${blind ? 0.2 : 0.42})`);
-  view.addColorStop(1, `rgba(${paint}, ${blind ? 0.05 : 0.1})`);
-  g.fillStyle = view;
+  const paint = blind ? '120, 200, 255' : '255, 74, 54';
+  // What it looks through: from the lens to the far side of the circle.
+  const to = Math.atan2(c.y - y, c.x - x);
+  g.fillStyle = `rgba(${paint}, ${blind ? 0.1 : 0.2})`;
   circle(g, c.x, c.y, c.view);
   g.fill();
-  g.strokeStyle = `rgba(${paint}, .8)`;
-  g.lineWidth = 0.07;
-  g.setLineDash([0.3, 0.26]);
-  g.lineDashOffset = blind ? 0 : time * 0.5;
+  g.save();
+  circle(g, c.x, c.y, c.view);
+  g.clip();
+  // Only the road is striped, so that one can see which part of it is meant.
+  g.beginPath();
+  for (const lane of map.lanes.values()) {
+    if (Math.min(lane.x0, lane.x1) > c.x + 4 || Math.max(lane.x0, lane.x1) < c.x - 4 || Math.min(lane.y0, lane.y1) > c.y + 4 || Math.max(lane.y0, lane.y1) < c.y - 4) continue;
+    const half = ROAD_HALF / 2;
+    const [ax, ay] = [lane.x0 - lane.dx, lane.y0 - lane.dy];
+    const [bx, by] = [lane.x1 + lane.dx, lane.y1 + lane.dy];
+    g.rect(Math.min(ax, bx) - (lane.dx ? 0 : half), Math.min(ay, by) - (lane.dy ? 0 : half), Math.abs(bx - ax) + (lane.dx ? 0 : half * 2), Math.abs(by - ay) + (lane.dy ? 0 : half * 2));
+  }
+  g.clip();
+  g.strokeStyle = `rgba(${paint}, ${blind ? 0.4 : 0.85})`;
+  g.lineWidth = 0.3;
+  g.beginPath();
+  const run = blind ? 0 : (time * 0.35) % 0.9;
+  for (let d = -6; d < 6; d += 0.9) {
+    g.moveTo(c.x + d + run - 3, c.y + 3);
+    g.lineTo(c.x + d + run + 3, c.y - 3);
+  }
   g.stroke();
-  g.setLineDash([]);
+  g.restore();
+  for (const [wide, line] of [[0.3, 'rgba(12, 16, 16, .65)'], [0.15, blind ? '#78c8ff' : '#ff6a57']] as const) {
+    g.lineWidth = wide;
+    g.strokeStyle = line;
+    circle(g, c.x, c.y, c.view);
+    g.stroke();
+  }
+  if (!blind && c.seen) {
+    g.fillStyle = 'rgba(255, 74, 54, .45)';
+    circle(g, c.x, c.y, c.view);
+    g.fill();
+  }
   // It looks to and fro, and stands still while the recording runs.
-  const turn = Math.atan2(c.y - y, c.x - x) + (blind ? 0 : Math.sin(time * 0.8 + c.x) * 0.35);
-  g.fillStyle = 'rgba(0, 0, 0, .35)';
-  circle(g, x + 0.12, y + 0.14, 0.34);
+  g.fillStyle = 'rgba(0, 0, 0, .4)';
+  circle(g, x + 0.16, y + 0.2, 0.62);
   g.fill();
-  g.fillStyle = '#596469';
-  circle(g, x, y, 0.16);
+  g.fillStyle = blind ? '#2b4c60' : '#8e1d12';
+  circle(g, x, y, 0.62);
   g.fill();
   g.save();
   g.translate(x, y);
-  g.rotate(turn);
+  g.rotate(to + (blind ? 0 : Math.sin(time * 0.8 + c.x) * 0.35));
+  g.scale(1.55, 1.55);
   g.fillStyle = '#f1f2e6';
   g.beginPath();
   g.roundRect(-0.34, -0.21, 0.72, 0.42, 0.08);
@@ -155,11 +188,88 @@ function drawCamera(g: Ctx, c: Camera, time: number) {
   g.fillStyle = DARK;
   g.fillRect(0.38, -0.15, 0.13, 0.3);
   g.fillStyle = blind ? '#78c8ff' : Math.floor(time * 1.6) % 2 ? '#ff4a36' : '#6d2b24';
-  circle(g, -0.18, 0, 0.08);
+  circle(g, -0.18, 0, 0.1);
   g.fill();
   g.restore();
   if (blind) ring(g, c.x, c.y, c.view, c.left / LASTS.camera, '#78c8ff');
-  tag(g, x + 1.25, y - 0.15, c.id, blind ? c.left / LASTS.camera : 0);
+  cameraPlate(g, x + 0.85, y - 0.15, c, blind);
+}
+
+/** Its number and, in words, whether somebody is looking. */
+function cameraPlate(g: Ctx, x: number, y: number, c: Camera, blind: boolean) {
+  g.font = `800 1.05px ${FONT}`;
+  g.textAlign = 'left';
+  g.textBaseline = 'middle';
+  const words = (blind ? `${t(S.tape)} ${Math.ceil(c.left)}` : t(S.watched)).toUpperCase();
+  const [id, text] = [g.measureText(c.id).width + 0.5, g.measureText(words).width + 0.6];
+  // At the right edge there is only room on the other side of the mast.
+  if (x + id + text > WIDTH) x -= id + text + 1.7;
+  g.fillStyle = 'rgba(10, 14, 14, .45)';
+  g.fillRect(x + 0.1, y - 0.5, id + text, 1.25);
+  g.fillStyle = AMBER;
+  g.fillRect(x, y - 0.62, id, 1.25);
+  g.fillStyle = blind ? '#1f4a63' : '#b3261a';
+  g.fillRect(x + id, y - 0.62, text, 1.25);
+  g.fillStyle = DARK;
+  g.fillText(c.id, x + 0.25, y + 0.05);
+  g.fillStyle = '#fff';
+  g.fillText(words, x + id + 0.3, y + 0.05);
+}
+
+/** Everybody has green, and then what comes of it. */
+function drawWreck(g: Ctx, { id, stage, left, cars, called }: Wreck, map: CityMap, time: number) {
+  const n = map.nodes.get(id)!;
+  if (stage === 'open') {
+    const p = (time * 1.2) % 1;
+    g.strokeStyle = `rgba(61, 240, 139, ${1 - p})`;
+    g.lineWidth = 0.2;
+    circle(g, n.x, n.y, 0.8 + p * 1.8);
+    g.stroke();
+    ring(g, n.x, n.y, 1.7, left / CLASH, '#3df08b');
+    tag(g, n.x, n.y - 2.4, t(S.markOpen).toUpperCase(), 0);
+    return;
+  }
+  const [x, y] = [0, 1].map((k) => (Traffic.pose(cars[0])[k] + Traffic.pose(cars[1])[k]) / 2);
+  // Glass on the road, steam from a bonnet.
+  for (let i = 0; i < 12; i++) {
+    const [a, r] = [i * 2.4, 0.35 + ((i * 7) % 5) * 0.16];
+    g.fillStyle = i % 3 ? 'rgba(230, 242, 245, .85)' : '#ffc531';
+    g.fillRect(x + Math.cos(a) * r, y + Math.sin(a) * r, 0.09, 0.06);
+  }
+  for (let i = 0; i < 4; i++) {
+    const p = (time * 0.35 + i / 4) % 1;
+    g.fillStyle = `rgba(226, 230, 228, ${0.5 * (1 - p)})`;
+    circle(g, x + 0.3 * Math.sin(i * 2 + time), y - p * 1.7, 0.18 + p * 0.5);
+    g.fill();
+  }
+  for (const [tx, ty] of [[-1.35, 0.5], [1.35, -0.5]]) {
+    g.fillStyle = '#ff4a36';
+    g.beginPath();
+    g.moveTo(n.x + tx, n.y + ty - 0.34);
+    g.lineTo(n.x + tx + 0.34, n.y + ty + 0.26);
+    g.lineTo(n.x + tx - 0.34, n.y + ty + 0.26);
+    g.fill();
+    g.fillStyle = '#fff';
+    g.beginPath();
+    g.moveTo(n.x + tx, n.y + ty - 0.1);
+    g.lineTo(n.x + tx + 0.14, n.y + ty + 0.15);
+    g.lineTo(n.x + tx - 0.14, n.y + ty + 0.15);
+    g.fill();
+  }
+  ring(g, n.x, n.y, 1.9, left / LASTS.crash, AMBER);
+  tag(g, n.x, n.y - 2.6, t(S.markCrash).toUpperCase(), 0);
+  // Who has been called away from the chase.
+  g.strokeStyle = 'rgba(156, 192, 255, .7)';
+  g.lineWidth = 0.1;
+  g.setLineDash([0.4, 0.4]);
+  for (const p of called) {
+    const [px, py] = Traffic.pose(p);
+    g.beginPath();
+    g.moveTo(px, py);
+    g.lineTo(n.x, n.y);
+    g.stroke();
+  }
+  g.setLineDash([]);
 }
 
 /** What a click would do. */
