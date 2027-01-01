@@ -2,6 +2,10 @@
 
 Every release has a tag and a section here. The number stands under the name of the game and leads to its release.
 
+## 2.16.1
+
+- After a reload nobody talks without a voice any more. Browsers keep a page silent until the first click or key, so the text waits in full and the character starts with the sound at that first touch.
+
 ## 2.16.0
 
 - The dark theme is dark all over: the task, the console form, the logs, the pages and the windows, and the town lies in the night with its lamps and windows lit.

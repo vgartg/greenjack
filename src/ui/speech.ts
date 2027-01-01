@@ -17,6 +17,8 @@ export interface Words {
 const PACE = 42;
 /** Longer than this nobody waits for a recording. */
 const WAIT = 1500;
+/** Does the browser let the page be heard? */
+const allowed = () => navigator.userActivation?.hasBeenActive !== false;
 const VOWEL = /[aeiouyаеёиоуыэюя]/i;
 
 /** How much time a letter takes compared to others: people breathe at the end of a sentence. */
@@ -91,8 +93,31 @@ export class Speech {
     // Who reads faster than people talk has the whole text at once.
     card.querySelector('p')!.addEventListener('click', () => this.stop());
     put(words.text.length);
-    if (talk) play(false);
+    if (talk && this.sound.on && !allowed()) this.holdOn(card, () => play(true));
+    else if (talk) play(false);
     return card;
+  }
+
+  /**
+   * After a reload the browser keeps the page silent until the first click or key. Nobody starts talking without a voice then:
+   * the text is there to read, and the first touch of the page lets them speak from the beginning.
+   */
+  private holdOn(card: HTMLElement, go: () => void) {
+    const events = ['click', 'keydown'] as const;
+    const leave = () => events.forEach((e) => removeEventListener(e, heard, true));
+    const heard = () =>
+      // First whatever the click was meant for: another mission, the loudspeaker or the key of this card.
+      setTimeout(() => {
+        if (over || !allowed()) return;
+        this.stop();
+        if (this.card === card && card.isConnected && this.sound.on && !card.classList.contains('talking')) go();
+      });
+    let over = false;
+    for (const e of events) addEventListener(e, heard, true);
+    this.stop = () => {
+      over = true;
+      leave();
+    };
   }
 
   /** Returns what ends it early: the whole text, a closed mouth, no voice. `asked`: the player has pressed the key. */
