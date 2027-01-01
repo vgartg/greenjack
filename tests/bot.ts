@@ -13,8 +13,8 @@ export function hand(game: Game): (id: string, axis: Axis) => void {
   return (id, axis) => {
     const was = last.get(id);
     if (was && was[1] === axis && game.now - was[0] < 76) return;
-    last.set(id, [game.now, axis]);
-    game.aim(id, axis);
+    // An order that was not taken is given again.
+    if (game.fire('light', id, axis) === 'done') last.set(id, [game.now, axis]);
   };
 }
 
