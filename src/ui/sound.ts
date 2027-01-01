@@ -295,6 +295,14 @@ export class Sound {
     }
   }
 
+  /** The computer goes off: the fan runs down. */
+  off() {
+    const v = this.voice('off', 1);
+    if (!v) return;
+    this.tone(180, v, 0.12, 0.01, 1.1, 'triangle', 30);
+    this.hiss(700, 1, v, 0.25, 0.01, 0.9);
+  }
+
   /** Over to another relay: the line goes dead, clicks, and hums again. */
   over() {
     const v = this.voice('over', 0.5);

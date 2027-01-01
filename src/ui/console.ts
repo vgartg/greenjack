@@ -1,3 +1,4 @@
+import { startOf } from '../city/nodes';
 import type { Game } from '../game';
 import type { Req } from '../net/http';
 import { common, complete, SLASH } from '../shell/complete';
@@ -8,7 +9,7 @@ import { answerBody, copyButton } from './answer';
 import { h, refs } from './dom';
 import { Field, paint } from './field';
 import { t } from './i18n';
-import { S } from './strings';
+import { fill, S } from './strings';
 
 const KEEP = 300;
 const OFFER = 8;
@@ -74,7 +75,7 @@ export class Console {
   /** A slash alone opens the list of commands, more letters narrow it down. */
   private offerSlash() {
     const { value } = this.field;
-    const about = { '/help': S.slashHelp, '/route': S.slashRoute, '/cookies': S.slashCookies, '/vars': S.slashVars, '/clear': S.slashClear } as const;
+    const about = { '/help': S.slashHelp, '/route': S.slashRoute, '/vpn': S.slashVpn, '/cookies': S.slashCookies, '/vars': S.slashVars, '/clear': S.slashClear } as const;
     const fit = /^\/\w*$/.test(value) ? SLASH.filter((x) => x.startsWith(value)) : [];
     this.choices.replaceChildren(
       ...fit.map((x) =>
@@ -94,6 +95,25 @@ export class Console {
         ),
       ),
     );
+  }
+
+  /** The machines as keys, for those without a keyboard. */
+  private offerNodes() {
+    const { nodes, nets } = this.game.world.watchers;
+    this.choices.replaceChildren(
+      ...(nodes.length ? [h('span', { class: 'nets' }, fill(t(S.wireSearch), { nets: nets.map((net) => `${startOf(net)}*`).join(', ') }))] : []),
+      ...nodes.filter((n) => !n.burnt).map((n) => h('button', { type: 'button', class: 'mini node', onclick: () => this.enter(`/vpn ${n.id}`) }, h('b', {}, n.id), ` ${n.ip}`)),
+    );
+    // The keys have taken some of the room.
+    this.out.scrollTop = this.out.scrollHeight;
+  }
+
+  /** Nothing can be typed and everything turns red, or back to normal. */
+  blocked(on: boolean) {
+    this.el.classList.toggle('blocked', on);
+    this.field.input.disabled = on;
+    this.choices.replaceChildren();
+    if (!on) this.out.replaceChildren();
   }
 
   /** Puts a command on the prompt without running it. */
@@ -145,6 +165,7 @@ export class Console {
     } catch (e) {
       this.print(e instanceof Error ? e.message : String(e), 'bad');
     }
+    if (/^\s*\/?vpn\b/.test(line)) this.offerNodes();
   }
 
   private entry(line: string): HTMLElement {
@@ -206,7 +227,7 @@ export class Console {
     if (input.selectionStart !== input.selectionEnd) return false;
     const caret = input.selectionStart;
     const urls = [...new Set([...this.game.history.map(({ req }) => `http://${req.host}${req.path}`), ...this.urls])];
-    const found = complete(value, caret, { urls, vars: Object.keys(this.game.vars) });
+    const found = complete(value, caret, { urls, vars: Object.keys(this.game.vars), nodes: this.game.world.watchers.nodes.map((n) => n.id) });
     if (!found) return false;
     const { from, options } = found;
     const put = (text: string) => this.field.insert(text, from, input.selectionStart);

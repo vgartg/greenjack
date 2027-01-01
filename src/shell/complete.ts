@@ -2,6 +2,8 @@
 export interface Known {
   urls: string[];
   vars: string[];
+  /** Machines the line can go through now. */
+  nodes?: string[];
 }
 
 export interface Completion {
@@ -12,7 +14,7 @@ export interface Completion {
 
 const COMMANDS = ['curl', 'fuzz', 'jwt', 'b64', 'url', 'crc', 'xor', 'sniff', 'bus send', 'echo'];
 /** Commands about the console itself. They work without the slash as well. */
-export const SLASH = ['/help', '/route', '/cookies', '/vars', '/clear'];
+export const SLASH = ['/help', '/route', '/vpn', '/cookies', '/vars', '/clear'];
 const SECOND: Record<string, string[]> = {
   jwt: ['decode', 'sign', 'crack'],
   b64: ['encode', 'decode'],
@@ -46,6 +48,8 @@ export function complete(text: string, caret: number, known: Known): Completion 
   const url = /(?:^|[\s"'])(https?:[^\s"']*)$/.exec(line);
   if (url) return offer(url[1], known.urls);
   if (/^\s*curl\s(.*\s)?["']?$/.test(line)) return offer('', known.urls);
+  const node = /^\s*\/?vpn\s+(\S*)$/.exec(line);
+  if (node) return offer(node[1], known.nodes ?? []);
   const word = /^\s*(\w*)$/.exec(line);
   if (word) return word[1] ? offer(word[1], COMMANDS) : null;
   const second = /^\s*(\w+)\s+(\S*)$/.exec(line);

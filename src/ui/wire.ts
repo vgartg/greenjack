@@ -1,16 +1,8 @@
+import { NODES, startOf } from '../city/nodes';
 import { KEYS, TRACE, type Watchers } from '../city/watchers';
 import { h } from './dom';
 import { t, type Text } from './i18n';
 import { S, fill } from './strings';
-
-/** Whose machines the line goes through. Another pair every time. */
-const RELAYS: [Text, Text][] = [
-  [{ en: 'laundry', ru: 'прачечная' }, { en: 'library', ru: 'библиотека' }],
-  [{ en: 'fish kiosk', ru: 'рыбный ларёк' }, { en: 'school no. 4', ru: 'школа № 4' }],
-  [{ en: 'aquarium shop', ru: 'магазин аквариумов' }, { en: 'bath house', ru: 'баня' }],
-  [{ en: 'dentist', ru: 'зубной кабинет' }, { en: 'planetarium', ru: 'планетарий' }],
-  [{ en: 'pawnshop', ru: 'ломбард' }, { en: 'music school', ru: 'музыкальная школа' }],
-];
 
 export type News = 'trace' | 'changing' | 'locked';
 
@@ -20,7 +12,7 @@ export class Wire {
   private shown = '';
 
   constructor(
-    private relay: () => void,
+    private leave: () => void,
     private again: () => void,
   ) {}
 
@@ -47,7 +39,7 @@ export class Wire {
     }
     this.el.replaceChildren(
       this.words(w, news, left),
-      ...(news === 'trace' ? [button(S.wireRelay, this.relay)] : news === 'locked' ? [button(S.wireAgain, this.again)] : []),
+      ...(news === 'trace' ? [button(S.wireConsole, this.leave)] : news === 'locked' ? [button(S.wireAgain, this.again)] : []),
     );
   }
 
@@ -56,9 +48,10 @@ export class Wire {
     if (news === 'changing') return h('p', { class: 'wire-text' }, h('b', {}, fill(t(S.wireChanging), { n: left })), h('span', {}, t(S.wireChangingHow)));
     if (news === 'locked') return h('p', { class: 'wire-text' }, h('b', {}, t(S.wireLocked)), h('span', {}, t(S.wireLockedHow)));
     const found = Math.floor((1 - w.trace! / TRACE.lasts) * 3);
-    const [a, b] = RELAYS[w.relays % RELAYS.length];
+    const [a, b] = w.line.map((id) => t(NODES[id]));
+    const nets = w.nets.map((net) => `${startOf(net)}*`).join(', ');
     const stop = (name: string, i: number) => h(i < found ? 's' : 'span', {}, name);
-    return h('p', { class: 'wire-text' }, h('b', {}, fill(t(S.wireTrace), { n: left })), h('span', { class: 'hops' }, stop(t(a), 0), ' → ', stop(t(b), 1), ' → ', stop(t(S.wireYou), 2)));
+    return h('p', { class: 'wire-text' }, h('b', {}, fill(t(S.wireTrace), { n: left })), h('span', { class: 'hops' }, stop(a, 0), ' → ', stop(b, 1), ' → ', stop(t(S.wireYou), 2)), h('span', {}, fill(t(S.wireSearch), { nets })));
   }
 }
 

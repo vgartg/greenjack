@@ -203,8 +203,8 @@ export const S = s({
   },
   watchers: { en: 'What the operators see', ru: 'На что смотрят операторы' },
   watchersText: {
-    en: 'They sit in the control room and watch the journal. A light that really changes adds {light}%, other devices 3 to 16%, a refused request 3%. Cars that have waited at a light for more than 14 seconds add a little every second. An order that changes nothing adds nothing. If a police car is just driving round the town, every light inside its blue circle counts half as much again. You hear their line: when they say which junction they are going to look at, a light there costs double for a few seconds and the others cost less. By itself it all goes down by about 1% a second. Up to the mark at {line}% they suspect nothing, past it you lose the second lamp, above 50% they look for your address, above 80% they change the keys, and at 100% they put all lights back to automatic and the run is over.',
-    ru: 'Они сидят в диспетчерской и смотрят журнал. Светофор, который действительно переключился, даёт {light}%, другие устройства от 3 до 16%, отказ сервера 3%. Машины, которые стоят на красном дольше 14 секунд, добавляют понемногу каждую секунду. Приказ, от которого ничего не поменялось, не считается. Если по городу просто катается патруль, то переключение внутри его синего круга обойдётся в полтора раза дороже. Их линию ты слышишь: если они собрались смотреть на перекрёсток, переключение там несколько секунд стоит вдвое дороже, а в других местах дешевле. Само внимание спадает примерно на 1% в секунду. До метки {line}% они ничего не подозревают, после неё пропадает вторая лампа, выше 50% они ищут твой адрес, выше 80% меняют ключи, а на 100% все светофоры возвращают на автомат, и поездка закончена.',
+    en: 'They sit in the control room and watch the journal. A light that really changes adds {light}%, other devices 3 to 16%, a refused request 3%. Cars that have waited at a light for more than 14 seconds add a little every second. An order that changes nothing adds nothing. If a police car is just driving round the town, every light inside its blue circle counts half as much again. You hear their line: when they say which junction they are going to look at, a light there costs double for a few seconds and the others cost less. By itself it all goes down by about 1% a second. Up to the mark at {line}% they suspect nothing, past it you lose the second lamp, above 50% they look for your address (/vpn in the console gets you away), above 80% they change the keys, and at 100% they put all lights back to automatic and the run is over.',
+    ru: 'Они сидят в диспетчерской и смотрят журнал. Светофор, который действительно переключился, даёт {light}%, другие устройства от 3 до 16%, отказ сервера 3%. Машины, которые стоят на красном дольше 14 секунд, добавляют понемногу каждую секунду. Приказ, от которого ничего не поменялось, не считается. Если по городу просто катается патруль, то переключение внутри его синего круга обойдётся в полтора раза дороже. Их линию ты слышишь: если они собрались смотреть на перекрёсток, переключение там несколько секунд стоит вдвое дороже, а в других местах дешевле. Само внимание спадает примерно на 1% в секунду. До метки {line}% они ничего не подозревают, после неё пропадает вторая лампа, выше 50% они ищут твой адрес (уйти помогает /vpn в консоли), выше 80% меняют ключи, а на 100% все светофоры возвращают на автомат, и поездка закончена.',
   },
   watchersLast: { en: 'Lately: {list}.', ru: 'Последнее: {list}.' },
   noteRefused: { en: 'a refusal', ru: 'отказ сервера' },
@@ -300,14 +300,64 @@ export const S = s({
     en: 'Too many changes, too many drivers waiting. Switch only what I am about to reach.',
     ru: 'Слишком много переключений, слишком много водителей ждут. Переключай только то, к чему я подъезжаю.',
   },
-  tracedYou: { en: 'They have found your address', ru: 'Твой адрес нашли' },
-  tracedText: {
-    en: 'The line is cut, we start again. When they follow it, go over to another relay: three seconds without control, and they begin from nothing.',
-    ru: 'Связь оборвали, начинаем заново. Когда идут по линии, переходи на другой узел: три секунды без управления, и они ищут с начала.',
+  raided: { en: 'They have found you', ru: 'Тебя раскрыли' },
+  raidedText: {
+    en: 'The computer is off and you are out through the back door, the police found a warm chair. I have put the passenger down and gone back to the start. Your notes are with me, so the requests you found still work. Everything else begins again.',
+    ru: 'Компьютер выключен, ты уходишь через чёрный ход, полиции достался тёплый стул. Пассажира я высадил и вернулся к началу. Записи у меня, так что найденные запросы ещё работают. Всё остальное начинаем заново.',
+  },
+  raidedNever: { en: 'They came along the line {line}. When they look for you, type /vpn in the console and leave through a machine outside the network they are searching.', ru: 'Они прошли по линии {line}. Когда тебя ищут, набери в консоли /vpn и уйди через машину, которая не входит в проверяемую сеть.' },
+  raidedWrong: { en: 'The machine {id} ({ip}) was inside {net}, and that is where they were searching.', ru: 'Машина {id} ({ip}) входила в сеть {net}, а искали как раз там.' },
+  raidedGo: { en: 'Start the level again', ru: 'Начать уровень заново' },
+  raidedBack: { en: 'Another cellar, another machine. Your notes are here.', ru: 'Другой подвал, другая машина. Записи на месте.' },
+  raidLog: {
+    en: `trace complete: {line}
+relay {node}: closed by the operator
+error: connection reset by peer
+error 401: session revoked, {host}
+error 401: key revoked, {host}
+error 403: {a} taken back
+error 403: {b} taken back
+error 403: {c} taken back
+ACCESS BLOCKED
+address found: cellar, entrance from the yard
+patrol 07 sent to the address, 2 minutes
+patrol 12 sent to the address, 3 minutes
+error: disk is being erased
+error: power`,
+    ru: `поиск завершён: {line}
+узел {node}: закрыт оператором
+ошибка: соединение разорвано
+ошибка 401: сессия отозвана, {host}
+ошибка 401: ключ отозван, {host}
+ошибка 403: {a} больше не слушается
+ошибка 403: {b} больше не слушается
+ошибка 403: {c} больше не слушается
+ДОСТУП ЗАБЛОКИРОВАН
+адрес найден: подвал, вход со двора
+патруль 07 выехал по адресу, 2 минуты
+патруль 12 выехал по адресу, 3 минуты
+ошибка: диск стирается
+ошибка: питание`,
+  },
+  vpnLine: { en: 'your line: {line}', ru: 'твоя линия: {line}' },
+  vpnQuiet: { en: 'Nobody is following it. Keep this for when they are.', ru: 'По ней никто не идёт. Пригодится, когда пойдут.' },
+  vpnSearch: { en: 'The operators are searching', ru: 'Операторы проверяют' },
+  vpnNet: { en: '   {net}   every address that begins with {start}', ru: '   {net}   все адреса, которые начинаются с {start}' },
+  vpnFree: { en: 'Machines you can leave through', ru: 'Машины, через которые можно уйти' },
+  vpnBurnt: { en: 'they are here', ru: 'они уже тут' },
+  vpnHow: { en: 'Take one they are not searching, by number or name: /vpn 1', ru: 'Возьми ту, которую не проверяют, по номеру или имени: /vpn 1' },
+  vpnUnknown: { en: 'vpn: no machine {id}, type /vpn to see them', ru: 'vpn: машины {id} нет, список покажет /vpn' },
+  vpnWatched: { en: 'vpn: {id} ({ip}) is in the network they are searching. They are {n} s closer.', ru: 'vpn: {id} ({ip}) входит в сеть, которую проверяют. Они ближе на {n} с.' },
+  vpnDone: { en: 'connected through {id} ({ip}), they have lost you. The lights obey again in 3 s.', ru: 'выход через {id} ({ip}), след потерян. Светофоры снова послушаются через 3 с.' },
+  slashVpn: { en: 'get away when they look for you', ru: 'уйти, когда тебя ищут' },
+  wireSearch: { en: 'searching {nets}', ru: 'проверяют {nets}' },
+  wireConsole: { en: 'Leave: /vpn', ru: 'Уйти: /vpn' },
+  learnTraceText: {
+    en: 'You work through other people’s machines, and the operators are going along that line to you. Type /vpn in the console: it shows which network they are searching and which machines are free. Leave through one that is not in that network. After that nothing obeys for three seconds, so wait until I have green ahead. I have stopped the clock while you read.',
+    ru: 'Ты работаешь через чужие машины, и операторы идут по этой линии к тебе. Набери в консоли /vpn: он покажет, какую сеть они проверяют и какие машины свободны. Уйди через ту, что в эту сеть не входит. После этого три секунды ничего не слушается, так что дождись, когда у меня впереди зелёный. Пока читаешь, время стоит.',
   },
   wireYou: { en: 'you', ru: 'ты' },
   wireTrace: { en: 'They are looking for you: {n} s', ru: 'Тебя ищут: {n} с' },
-  wireRelay: { en: 'Change the relay', ru: 'Сменить узел' },
   wireCut: { en: 'Going over to another relay, {n}', ru: 'Перехожу на другой узел, {n}' },
   wireChanging: { en: 'The operators change the keys in {n} s', ru: 'Операторы сменят ключи через {n} с' },
   wireChangingHow: { en: 'If it gets calmer, they will think better of it', ru: 'Если тревога спадёт, они передумают' },
@@ -317,10 +367,6 @@ export const S = s({
   wireSent: { en: 'the same request has gone out again, and it worked', ru: 'тот же запрос ушёл ещё раз и снова сработал' },
   wireBusy: { en: 'no line for a moment', ru: 'секунду нет связи' },
   learnTrace: { en: 'They are following your line', ru: 'Они идут по твоей линии' },
-  learnTraceText: {
-    en: 'You work through other people’s machines, and the operators go through them one by one. Change the relay before they get to you. For three seconds nothing will obey, so pick a moment when I have green ahead. I have stopped the clock while you read.',
-    ru: 'Ты работаешь через чужие машины, и операторы проверяют их одну за другой. Смени узел, пока не дошли до тебя. Три секунды ничего не будет слушаться, так что выбери момент, когда у меня впереди зелёный. Пока читаешь, время стоит.',
-  },
   learnChanging: { en: 'They want to change the keys', ru: 'Они хотят сменить ключи' },
   learnChangingText: {
     en: 'There was too much switching, and they are nervous. Leave the lights alone for a few seconds and they will calm down. If not, no harm done: the keys will be new and the hole will stay. I have stopped the clock while you read.',

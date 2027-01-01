@@ -22,6 +22,8 @@ import { answered, finished, hinted, opened, quietLine, type Mark } from '../mar
 import { Progress } from '../progress';
 import type { Pack } from '../chat';
 import { Radio } from '../radio';
+import { inside, NODES } from '../city/nodes';
+import { Breach } from './breach';
 import { Wire } from './wire';
 import { freeHash, freeMission, setupOf, townIn, type Setup } from '../sandbox';
 import { load, store } from '../storage';
@@ -215,10 +217,11 @@ export class App {
   private heard: Wreck | null = null;
   private bumped = false;
   private mood = h('button', { type: 'button', class: 'mood' });
-  private wire = new Wire(() => this.hop(), () => this.knock());
+  private wire = new Wire(() => this.leave(), () => this.knock());
   /** The town waits while something new is explained. */
   private paused = false;
   private alarmed = false;
+  private breach = new Breach();
 
   constructor(root: HTMLElement) {
     this.board = new Board((hit) => this.pick(hit), t(S.board));
@@ -462,12 +465,17 @@ export class App {
         this.hideVerdict();
       },
       runEnd: (run) => {
+        if (run.state === 'traced') return this.raid();
         this.finish(run);
         this.told((run.state === 'arrived' && this.game.earned && storyOf(mission)?.who) || 'rook');
       },
       tried: () => !mission.case && this.step('try'),
       replay: (what, answer) => this.console.print(`${what}: ${answer}`, 'echo'),
       refused: (host) => this.radio.refused(host),
+      relay: (ok) => {
+        if (this.paused) this.hideVerdict();
+        if (ok) this.sound.over();
+      },
     });
     this.board.show(this.game, siteOf(mission));
     this.tune();
@@ -479,6 +487,8 @@ export class App {
     this.look('map');
     this.follow(true);
     const urls = this.urls();
+    this.breach.stop();
+    this.console.blocked(false);
     this.console.start(this.game, urls);
     this.request.start(this.game, urls[0] ?? '');
     this.hideVerdict();
@@ -1087,8 +1097,6 @@ export class App {
       this.say(t(S.followed), fill(t(this.helpless(access) ?? S.followedText), { n: mission.chase!.unseen! }), again);
     } else if (run.state === 'crashed') {
       this.say(fill(t(S.crashed), { id: run.at }), t(S.crashedText), again);
-    } else if (run.state === 'traced') {
-      this.say(t(S.tracedYou), t(S.tracedText), again);
     } else if (run.state === 'noticed') {
       this.say(t(S.noticed), t(S.noticedText), again);
     } else if (!access) {
@@ -1228,9 +1236,53 @@ export class App {
     this.told('rook');
   }
 
-  private hop() {
+  /** To the console, with the list of machines on it. */
+  private leave() {
     if (this.paused) this.hideVerdict();
-    if (this.game.relay()) this.sound.over();
+    this.show('console');
+    this.console.enter('/vpn');
+    // A keyboard that covers half of a phone is no help here: the machines are keys.
+    if (matchMedia('(pointer: coarse)').matches) (document.activeElement as HTMLElement | null)?.blur();
+    this.console.el.scrollIntoView({ block: 'nearest' });
+  }
+
+  /** They have come to the end of the line. Nothing of this is left to chance or to a click: the computer goes off by itself. */
+  private raid() {
+    const { game, console } = this;
+    const { line, nets, nodes } = game.world.watchers.last;
+    const way = [...line.map((id) => t(NODES[id])), t(S.wireYou)].join(' → ');
+    const wrong = nodes.findLast((n) => n.burnt);
+    const why = wrong ? fill(t(S.raidedWrong), { id: wrong.id, ip: wrong.ip, net: nets.find((net) => inside(wrong.ip, [net]))! }) : fill(t(S.raidedNever), { line: way });
+    const [a, b = a, c = b] = game.needs.map((n) => n.id);
+    this.hideVerdict();
+    this.paused = true;
+    this.show('console');
+    console.blocked(true);
+    console.el.scrollIntoView({ block: 'center' });
+    this.breach.play({
+      lines: fill(t(S.raidLog), { line: way, node: line[0], host: game.hit?.host ?? 'bus', a, b, c }).split('\n'),
+      why,
+      print: (text) => {
+        console.print(text, 'bad');
+        this.sound.no();
+      },
+      dark: () => this.sound.off(),
+      again: () => this.anew(),
+    });
+  }
+
+  /** The level from its first second. What has been found out stays found out. */
+  private anew() {
+    this.hideVerdict();
+    this.game.anew();
+    this.console.blocked(false);
+    this.console.print(t(S.raidedBack), 'note');
+    this.strip.show(this.game);
+    this.gear.show(this.game);
+    this.wall.show(this.game);
+    this.look('map');
+    this.follow(true);
+    this.scroll.scrollIntoView({ block: 'nearest' });
   }
 
   private knock() {

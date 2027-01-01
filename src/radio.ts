@@ -353,7 +353,11 @@ export class Radio {
     } else if (run.state === 'crashed') this.say('driverCrashed');
     else if (run.state === 'late') this.say('driverLate');
     else if (run.state === 'noticed') this.say('controlNoticed');
-    else if (run.state === 'traced') this.say('controlFound');
+    else if (run.state === 'traced') {
+      this.queue = [];
+      this.say('policeRaid');
+      this.say('controlFound');
+    }
   }
 
   private watchPrey() {

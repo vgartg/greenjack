@@ -220,3 +220,8 @@ They are standing. He has given up the keys himself, he says it is his last week
 #crewMissed
 That was them, over there, in the other street. Well. We are packing up. | Вон они были, на соседней улице. Ну что. Собираемся.
 They drove past. Kesha is upset, he had a speech ready. | Проехали мимо. Кеша расстроился, он речь приготовил.
+#policeRaid
+Base to all: we have the address. A cellar, entrance from the yard. Go, go! | База всем: есть адрес. Подвал, вход со двора. Поехали!
+07: on my way to the cellar. I am taking the torch and the sandwiches. | 07: еду к подвалу. Беру фонарь и бутерброды.
+12: I am going in! It is dark, and the chair is still warm! | 12: захожу! Темно, и стул ещё тёплый!
+21. Cellar. Two minutes. | 21. Подвал. Две минуты.

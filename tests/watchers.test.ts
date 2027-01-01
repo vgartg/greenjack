@@ -1,7 +1,10 @@
 import { expect, test } from 'vitest';
 import { missions, siteOf } from '../src/cities';
+import { inside, offer } from '../src/city/nodes';
 import { greenAhead } from '../src/city/pilot';
 import { KEYS, LOOK, TRACE, Watchers } from '../src/city/watchers';
+import { rng } from '../src/city/rng';
+import { run as exec } from '../src/shell/shell';
 import { replay } from '../src/trace';
 import { drive } from './bot';
 import { byId, play, solutions } from './solutions';
@@ -31,16 +34,57 @@ test('they say where they look before they look, and only then it costs more', (
   expect(w.price('M-02')).toBe(1);
 });
 
-test('whoever does nothing is found, whoever changes the relay is not', () => {
+test('whoever does nothing is found, whoever leaves through a free machine is not', () => {
   const w = new Watchers(() => 0);
   expect(run(w, TRACE.lasts + 1, 60)).toContain('found');
+  expect(w.last.line).toEqual(w.line);
   w.reset();
-  expect(w.relay()).toBe(false);
+  expect(w.relay('bakery')).toBe('quiet');
   run(w, TRACE.lasts - 2, 60);
-  expect(w.relay()).toBe(true);
-  expect(w.cut).toBe(TRACE.cut);
+  expect(w.relay('moon')).toBe('unknown');
+  const free = w.nodes.find((n) => !inside(n.ip, w.nets))!;
+  expect(w.relay(free.id)).toBe('done');
+  expect([w.cut, w.line[0], w.nodes, w.nets]).toEqual([TRACE.cut, free.id, [], []]);
   expect(run(w, TRACE.rest - 1, 60)).toEqual([]);
   expect([w.trace, w.cut]).toEqual([null, 0]);
+});
+
+test('a machine in the network they are searching brings them closer', () => {
+  const w = new Watchers(() => 0);
+  run(w, 1, 60);
+  const before = w.trace!;
+  const bad = w.nodes.find((n) => inside(n.ip, w.nets))!;
+  expect(w.relay(bad.id)).toBe('watched');
+  expect([w.trace, bad.burnt, w.cut]).toEqual([before - TRACE.wrong, true, 0]);
+});
+
+test('there is always a way out, and never only ways out', () => {
+  const random = rng(5);
+  for (let i = 0; i < 800; i++) {
+    const [later, sharp] = [i % 2 > 0, i % 4 > 1];
+    const { nodes, nets } = offer(random, ['laundry', 'library'], later, sharp);
+    expect(new Set(nodes.map((n) => n.id)).size).toBe(4);
+    expect(nodes.filter((n) => !inside(n.ip, nets)).length).toBe(later ? 1 : 2);
+    expect(nets.length).toBe(later ? 2 : 1);
+    for (const n of nodes) expect(n.ip.split('.').every((x) => Number(x) < 256), n.ip).toBe(true);
+    for (const n of nodes) expect(n.id === 'laundry' || n.id === 'library').toBe(false);
+  }
+  expect(inside('10.20.14.7', ['10.2.0.0/16'])).toBe(false);
+});
+
+test('/vpn in the console shows the machines and leaves through one', () => {
+  const game = play(byId('customs'));
+  solutions.customs(game);
+  expect(exec(game, '/vpn')).toContain('Nobody is following it');
+  game.world.watchers.step(DT, 60, AHEAD);
+  const { nodes, nets } = game.world.watchers;
+  const list = exec(game, '/vpn');
+  for (const x of [...nodes.map((n) => n.ip), ...nets]) expect(list).toContain(x);
+  expect(() => exec(game, '/vpn moon')).toThrow('no machine');
+  const bad = nodes.find((n) => inside(n.ip, nets))!;
+  expect(() => exec(game, `vpn ${bad.id}`)).toThrow('closer');
+  expect(exec(game, '/vpn')).toContain('they are here');
+  expect(exec(game, `/vpn ${nodes.findIndex((n) => !inside(n.ip, nets)) + 1}`)).toContain('they have lost you');
 });
 
 test('it gets calm again, and they give it up', () => {
@@ -63,7 +107,7 @@ test('keys are changed once in a run, and that calms them down', () => {
       if (heat) world.heat = heat;
       world.step(DT);
       // The relay is changed in time, this is about the keys.
-      if (world.watchers.trace !== null && world.watchers.trace < 20) game.relay();
+      if (world.watchers.trace !== null && world.watchers.trace < 20) game.relay(world.watchers.nodes.find((n) => !inside(n.ip, world.watchers.nets))!.id);
       if (i % 8 === 0) greenAhead(world, lanes, 9, game.aim);
     }
   };

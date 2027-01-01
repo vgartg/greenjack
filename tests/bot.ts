@@ -1,5 +1,6 @@
 import type { Run } from '../src/city/world';
 import type { Tool } from '../src/city/gear';
+import { inside } from '../src/city/nodes';
 import { greenAhead } from '../src/city/pilot';
 import type { Game } from '../src/game';
 
@@ -41,7 +42,7 @@ export function follow(game: Game, plan: Step[], lead = 0, lure: Step[] = []): R
 /** What anybody would do who reads what is on the map. */
 function mind(game: Game) {
   const { watchers } = game.world;
-  if (watchers.trace !== null && watchers.trace < 20) game.relay();
+  if (watchers.trace !== null && watchers.trace < 20) game.relay(watchers.nodes.find((n) => !inside(n.ip, watchers.nets))!.id);
   if (watchers.locked) game.again();
 }
 

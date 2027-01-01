@@ -2,6 +2,12 @@
 
 Every release has a tag and a section here. The number stands under the name of the game and leads to its release.
 
+## 2.15.0
+
+- Getting away from the operators takes the console now. `/vpn` shows which network they are searching and which machines are free, and one outside that network has to be picked. A wrong one brings them eight seconds closer. Later towns tell networks apart by the third number, and the second search in a run covers two networks.
+- Whoever is found sees it: the console turns red and fills with errors, the patrols leave for the address and the computer goes off. Then the level begins from its first second, with the requests already found still working.
+- Russian voices are new, recorded with another model that reads stress from a dictionary.
+
 ## 2.14.0
 
 - The operators defend themselves. You hear on their own line which junction they are about to look at, and a light costs double there. Past 50% they follow your line from relay to relay until you change it. Past 80% a red lamp turns, the horn sounds and they want new keys, which does not close the hole.

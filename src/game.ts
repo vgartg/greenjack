@@ -27,6 +27,8 @@ export interface Events {
   replay(what: string, answer: string): void;
   /** A service has turned a request down. */
   refused(host: string, status: number): void;
+  /** The line goes another way now, or that way was watched. */
+  relay(ok: boolean): void;
 }
 
 export interface Sent {
@@ -42,6 +44,9 @@ const GUESSED = 0.5;
 const isRefusal = (status: number) => status === 401 || status === 403 || status === 429 || status >= 500;
 
 /** One attempt at one mission: the city, the servers and what the player has so far. */
+/** Towns where the networks are told apart by the third number. */
+const SHARP = ['zarnitsa', 'polyn', 'yasen', 'gromada'];
+
 export class Game {
   world: World;
   readonly map: CityMap;
@@ -126,6 +131,7 @@ export class Game {
     };
     const world = new World(site.map, this.route, mission.seed, mission.chase ?? null, places, devices, mission.limit, mission.traffic, !!mission.free, this.past, mission.ambush ?? null);
     world.nerve = mission.case || mission.free ? 0 : site.id === 'veresk' ? 1 : 2;
+    world.watchers.sharp = SHARP.includes(site.id);
     world.onRunEnd = (run) => this.events.runEnd?.(run);
     return world;
   }
@@ -269,11 +275,15 @@ export class Game {
     return this.takeForced() ? 'done' : 'busy';
   }
 
-  /** Over to another relay, so that those who follow the line lose it. */
-  relay(): boolean {
-    if (!this.world.watchers.relay()) return false;
-    this.trace.add([this.now, 'relay']);
-    return true;
+  /** Out through another machine, so that those who follow the line lose it. */
+  relay(id: string) {
+    const at = this.now;
+    const outcome = this.world.watchers.relay(id);
+    if (outcome === 'done' || outcome === 'watched') {
+      this.trace.add([at, 'relay', id]);
+      this.events.relay?.(outcome === 'done');
+    }
+    return outcome;
   }
 
   /** The keys are new, the hole is not: the request that opened the door opens it once more. */

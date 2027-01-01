@@ -1,3 +1,5 @@
+import { NODES, startOf } from '../city/nodes';
+import { TRACE } from '../city/watchers';
 import type { Game } from '../game';
 import { b64decode, b64encode } from '../net/b64';
 import { crc16, fromHex, toHex, xor } from '../net/crc';
@@ -5,6 +7,7 @@ import { makeReq, reason, type Res } from '../net/http';
 import { decodeJwt, hs256, signJwt } from '../net/jwt';
 import { PATHS, WORDS } from '../net/lists';
 import { t, type Text } from '../ui/i18n';
+import { fill, S } from '../ui/strings';
 import { parseCurl } from './curl';
 import { words } from './words';
 
@@ -36,6 +39,7 @@ Shell
 
 This console
   /route                         junctions ahead and the green they need
+  /vpn   /vpn NODE               when they look for you: free machines, and out through one
   /cookies   /vars   /clear   /help
 
 Shift+Enter starts a new line, Tab completes, arrows walk the history.
@@ -67,6 +71,7 @@ Everything runs inside this page. Nothing is sent anywhere.`,
 
 Сама консоль
   /route                         перекрёстки на пути и нужный зелёный
+  /vpn   /vpn УЗЕЛ               когда тебя ищут: свободные машины и выход через одну из них
   /cookies   /vars   /clear   /help
 
 Shift+Enter — новая строка, Tab дополняет, стрелки листают историю.
@@ -163,6 +168,23 @@ function together(game: Game, args: string[]): string {
     .join('\n');
 }
 
+/** The line of the player: where it goes, where it could go and what the operators are searching. */
+function vpn(game: Game, wanted?: string): string {
+  const { watchers } = game.world;
+  const line = () => `${[...watchers.line.map((id) => t(NODES[id])), t(S.wireYou)].join(' → ')}`;
+  if (watchers.trace === null) return `${fill(t(S.vpnLine), { line: line() })}\n${t(S.vpnQuiet)}`;
+  if (!wanted) {
+    const width = Math.max(...watchers.nodes.map((n) => n.id.length));
+    const rows = watchers.nodes.map((n, i) => `${i + 1}  ${n.id.padEnd(width)}  ${n.ip.padEnd(14)}${n.burnt ? `  ${t(S.vpnBurnt)}` : ''}`);
+    const nets = watchers.nets.map((net) => fill(t(S.vpnNet), { net, start: startOf(net) }));
+    return [t(S.vpnSearch), ...nets, '', t(S.vpnFree), ...rows, '', t(S.vpnHow)].join('\n');
+  }
+  const node = watchers.nodes[Number(wanted) - 1] ?? watchers.nodes.find((n) => n.id === wanted.toLowerCase());
+  if (!node) throw new Error(fill(t(S.vpnUnknown), { id: wanted }));
+  if (game.relay(node.id) === 'watched') throw new Error(fill(t(S.vpnWatched), { id: node.id, ip: node.ip, n: TRACE.wrong }));
+  return `${fill(t(S.vpnDone), { id: node.id, ip: node.ip })}\n${fill(t(S.vpnLine), { line: line() })}`;
+}
+
 function each(args: string[]): string {
   const [list, ...rest] = args;
   const text = rest.join(' ');
@@ -243,6 +265,8 @@ function exec(game: Game, line: string, nested: boolean): string {
       return jwt(args);
     case 'route':
       return game.needs.map((n) => `${n.id}  ${n.axis}`).join('\n');
+    case 'vpn':
+      return vpn(game, args[0]);
     case 'cookies':
       return Object.entries(game.jar).map(([k, v]) => `${k}=${v}`).join('\n') || t(NO_COOKIES);
     case 'vars':

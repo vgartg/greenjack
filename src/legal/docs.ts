@@ -75,7 +75,7 @@ export const docs: Record<DocId, Doc> = {
       ],
       [
         e('The voices', 'Голоса'),
-        e('The characters are invented, and their voices are made by a neural network (Supertonic 3 by Supertone). No real person is speaking.', 'Персонажи выдуманы, а их голоса созданы нейросетью (Supertonic 3 от Supertone). Реальных людей в записях нет.'),
+        e('The characters are invented, and their voices are made by neural networks (ESpeech, Qwen3-TTS and Supertonic 3 by Supertone). No real person is speaking.', 'Персонажи выдуманы, а их голоса созданы нейросетями (ESpeech, Qwen3-TTS и Supertonic 3 от Supertone). Реальных людей в записях нет.'),
       ],
       [
         e('No promises', 'Без гарантий'),
