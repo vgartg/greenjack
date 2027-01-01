@@ -1,5 +1,6 @@
 import pg from 'pg';
 import { merge, type Marks } from '../src/marks';
+import { countLamps } from './lamps';
 
 export interface Github {
   id: string;
@@ -17,7 +18,7 @@ export interface User {
   githubId: string | null;
   githubName: string | null;
   created: Date;
-  /** Wants to be named in the table of the day. */
+  /** Wants to be named in the rating and in the table of the day. */
   listed: boolean;
 }
 
@@ -36,6 +37,13 @@ export interface Place {
   name: string | null;
   seconds: number;
   hints: number;
+}
+
+export interface Rated {
+  userId: string;
+  /** Null if the player would rather not be named. */
+  name: string | null;
+  lamps: number;
 }
 
 export interface Store {
@@ -65,6 +73,8 @@ export interface Store {
   endShift(day: number, id: string, seconds: number, hints: number): Promise<void>;
   /** The fastest of a day, how many there are, and the place of one of them. */
   table(day: number, size: number, id: string | null): Promise<{ top: Place[]; total: number; place: number | null }>;
+  /** Players with the most lamps, and the place of one of them. Of two equals the one who got there first is higher. */
+  rating(size: number, id: string | null): Promise<{ top: Rated[]; place: number | null; lamps: number }>;
   /** Finished days of a player, the latest first. */
   daysOf(id: string): Promise<number[]>;
 }
@@ -75,14 +85,15 @@ export const MAX_SESSIONS = 20;
 
 /** For development and tests: forgets everything on exit. */
 export class MemoryStore implements Store {
-  private users = new Map<string, User & { key: string }>();
+  private users = new Map<string, User & { key: string; lamps: number; since: number }>();
+  private ticks = 0;
   private sessions = new Map<string, { id: string; expires: number }>();
   private last = 0;
   private shifts = new Map<string, Shift & { day: number }>();
 
   async create(name: string, key: string, pass: string, recovery: string, marks: Marks, github?: Github) {
     if ((await this.byKey(key)) || (github && (await this.byGithub(github.id)))) return null;
-    const user = { id: String(++this.last), name, key, pass, recovery, marks, githubId: github?.id ?? null, githubName: github?.login ?? null, created: new Date(), listed: false };
+    const user = { id: String(++this.last), name, key, pass, recovery, marks, githubId: github?.id ?? null, githubName: github?.login ?? null, created: new Date(), listed: false, lamps: countLamps(marks), since: ++this.ticks };
     this.users.set(user.id, user);
     return user;
   }
@@ -109,7 +120,10 @@ export class MemoryStore implements Store {
   }
   async addMarks(id: string, marks: Marks) {
     const user = this.users.get(id)!;
-    return (user.marks = merge(user.marks, marks));
+    user.marks = merge(user.marks, marks);
+    const lamps = countLamps(user.marks);
+    if (lamps !== user.lamps) Object.assign(user, { lamps, since: ++this.ticks });
+    return user.marks;
   }
   async remove(id: string) {
     this.users.delete(id);
@@ -164,6 +178,15 @@ export class MemoryStore implements Store {
     const at = all.findIndex((s) => s.userId === id);
     return { top, total: all.length, place: at < 0 ? null : at + 1 };
   }
+  async rating(size: number, id: string | null) {
+    const all = [...this.users.values()].filter((u) => u.lamps > 0).sort((a, b) => b.lamps - a.lamps || a.since - b.since);
+    const at = all.findIndex((u) => u.id === id);
+    return {
+      top: all.slice(0, size).map(({ id: userId, name, listed, lamps }) => ({ userId, name: listed ? name : null, lamps })),
+      place: at < 0 ? null : at + 1,
+      lamps: all[at]?.lamps ?? 0,
+    };
+  }
   async daysOf(id: string) {
     return [...this.shifts.values()].filter((s) => s.userId === id && s.seconds !== null).map((s) => s.day).sort((a, b) => b - a);
   }
@@ -198,6 +221,9 @@ const SCHEMA = `
   );
   CREATE INDEX IF NOT EXISTS shifts_table ON shifts (day, seconds);
   CREATE INDEX IF NOT EXISTS shifts_user ON shifts (user_id);
+  ALTER TABLE users ADD COLUMN IF NOT EXISTS lamps integer;
+  ALTER TABLE users ADD COLUMN IF NOT EXISTS lamps_at timestamptz NOT NULL DEFAULT now();
+  CREATE INDEX IF NOT EXISTS users_rating ON users (lamps DESC, lamps_at, id) WHERE lamps > 0;
 `;
 
 const COLUMNS = 'users.id::text, name, pass, recovery, marks, github_id AS "githubId", github_name AS "githubName", created, listed';
@@ -230,7 +256,7 @@ export class PgStore implements Store {
 
   private async query<T extends pg.QueryResultRow>(sql: string, args: unknown[] = []) {
     // The first request creates the tables. If the database was down, the next one tries again.
-    this.ready ??= this.pool.query(SCHEMA).catch((e) => {
+    this.ready ??= this.prepare().catch((e) => {
       this.ready = null;
       throw e;
     });
@@ -238,11 +264,18 @@ export class PgStore implements Store {
     return this.pool.query<T>(sql, args);
   }
 
+  private async prepare() {
+    await this.pool.query(SCHEMA);
+    // Players from before there was a rating.
+    const { rows } = await this.pool.query<{ id: string; marks: Marks }>('SELECT id::text, marks FROM users WHERE lamps IS NULL');
+    for (const { id, marks } of rows) await this.pool.query('UPDATE users SET lamps = $2, lamps_at = created WHERE id = $1 AND lamps IS NULL', [id, countLamps(marks)]);
+  }
+
   async create(name: string, key: string, pass: string, recovery: string, marks: Marks, github?: Github) {
     const { rows } = await this.query<User>(
-      `INSERT INTO users (name, key, pass, recovery, marks, github_id, github_name) VALUES ($1, $2, $3, $4, $5, $6, $7)
+      `INSERT INTO users (name, key, pass, recovery, marks, github_id, github_name, lamps) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
        ON CONFLICT DO NOTHING RETURNING ${COLUMNS}`,
-      [name, key, pass, recovery, JSON.stringify(marks), github?.id ?? null, github?.login ?? null],
+      [name, key, pass, recovery, JSON.stringify(marks), github?.id ?? null, github?.login ?? null, countLamps(marks)],
     );
     return rows[0] ?? null;
   }
@@ -281,7 +314,7 @@ export class PgStore implements Store {
       // Two devices may save at once: the row stays locked while the marks are joined.
       const { rows } = await client.query<{ marks: Marks }>('SELECT marks FROM users WHERE id = $1 FOR UPDATE', [id]);
       const joined = merge(rows[0]?.marks ?? {}, marks);
-      await client.query('UPDATE users SET marks = $2 WHERE id = $1', [id, JSON.stringify(joined)]);
+      await client.query('UPDATE users SET marks = $2, lamps = $3, lamps_at = CASE WHEN lamps = $3 THEN lamps_at ELSE now() END WHERE id = $1', [id, JSON.stringify(joined), countLamps(joined)]);
       await client.query('COMMIT');
       return joined;
     } catch (e) {
@@ -355,6 +388,17 @@ export class PgStore implements Store {
     );
     const top = rows.filter((r) => r.place <= size).map(({ userId, name, seconds, hints }) => ({ userId, name, seconds, hints }));
     return { top, total: rows[0]?.total ?? 0, place: rows.find((r) => r.userId === id)?.place ?? null };
+  }
+  async rating(size: number, id: string | null) {
+    const { rows } = await this.query<Rated & { place: number }>(
+      `SELECT * FROM (
+         SELECT id::text AS "userId", CASE WHEN listed THEN name END AS name, lamps, (row_number() OVER (ORDER BY lamps DESC, lamps_at, id))::int AS place
+         FROM users WHERE lamps > 0
+       ) t WHERE place <= $1 OR "userId" = $2 ORDER BY place`,
+      [size, id],
+    );
+    const own = rows.find((r) => r.userId === id);
+    return { top: rows.filter((r) => r.place <= size).map(({ userId, name, lamps }) => ({ userId, name, lamps })), place: own?.place ?? null, lamps: own?.lamps ?? 0 };
   }
   async daysOf(id: string) {
     const { rows } = await this.query<{ day: number }>('SELECT day FROM shifts WHERE user_id = $1 AND seconds IS NOT NULL ORDER BY day DESC LIMIT 400', [id]);

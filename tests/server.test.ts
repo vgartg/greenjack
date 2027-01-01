@@ -4,6 +4,7 @@ import { createApp, household } from '../server/app';
 import type { GithubApp } from '../server/github';
 import { Limit } from '../server/limits';
 import { isObvious } from '../src/passwords';
+import { countLamps } from '../server/lamps';
 import { MAX_SESSIONS, MemoryStore, PgStore, secured, type Store } from '../server/store';
 import { missions } from '../src/cities';
 import { dayId, today } from '../src/daily/days';
@@ -464,7 +465,56 @@ describe.each(stores)('accounts in %s', (_, makeStore) => {
       await a.go('POST', '/api/delete', { password: 'long enough' });
     });
 
+    test('rating: the most lamps first, the earlier of two equals, names on request', async () => {
+      await restart();
+      const full = (n: number) => Object.fromEntries(missions.slice(0, n).map((m) => [m.id, mark({ solved: true, fixed: true, alone: true })]));
+      const count = (n: number) => countLamps(full(n));
+      // More than anybody else in this database can have.
+      const all = missions.length;
+      const save = (p: { go: ReturnType<typeof browser> }, marks: object) => p.go('PUT', '/api/marks', { marks });
+      const own = async (p: { go: ReturnType<typeof browser> }) => (await p.go('GET', '/api/rating')).data;
+      const [a, b, c] = [await join('r1'), await join('r2'), await join('r3')];
+      expect((await own(a)).me).toEqual({ listed: false, place: null, lamps: 0 });
+      // Shifts of the day and made-up missions count for nothing.
+      await save(c, { [dayId(day)]: mark({ solved: true }), nonsense: mark({ solved: true }) });
+      expect((await own(c)).me.lamps).toBe(0);
+
+      await save(a, full(all - 1));
+      await save(b, full(all));
+      await save(c, full(all - 1));
+      const places = async () => [(await own(a)).me.place, (await own(b)).me.place, (await own(c)).me.place];
+      expect(await places()).toEqual([2, 1, 3]);
+      expect((await own(b)).me.lamps).toBe(count(all));
+      // Saving the same again does not cost the place, a smaller save takes nothing away.
+      await save(a, full(all - 1));
+      await save(a, full(1));
+      expect(await places()).toEqual([2, 1, 3]);
+      await save(c, full(all));
+      expect(await places()).toEqual([3, 1, 2]);
+
+      const guest = async () => (await browser()('GET', '/api/rating')).data;
+      expect(await guest()).toMatchObject({ me: null });
+      expect((await guest()).top[0]).toEqual({ name: null, lamps: count(all), me: false });
+      await b.go('POST', '/api/daily/listed', { on: true });
+      expect((await guest()).top[0].name).toBe(b.name);
+      expect((await own(b)).top[0].me).toBe(true);
+
+      // Twenty and nobody else.
+      const crowd = await Promise.all(Array.from({ length: 20 }, (_, i) => store.create(`${unique}_c${i}`, `${unique}_c${i}`.toLowerCase(), '', '', full(all - 1) as never)));
+      const d = await join('r4');
+      await save(d, full(1));
+      const far = await own(d);
+      expect(far.top).toHaveLength(20);
+      expect(far.top.some((r: { me: boolean }) => r.me)).toBe(false);
+      expect(far.me.place).toBeGreaterThan(20);
+      expect(JSON.stringify(far)).not.toContain('userId');
+      for (const u of crowd) await store.remove(u!.id);
+      for (const p of [a, b, c, d]) await p.go('POST', '/api/delete', { password: 'long enough' });
+      if (store instanceof PgStore) expect((await store['query']('SELECT 1 FROM users WHERE lamps IS NULL')).rows).toEqual([]);
+    });
+
     test('only for players, and marks of recent days are kept', async () => {
+      await restart();
       for (const path of ['start', 'finish', 'listed']) expect((await browser()('POST', `/api/daily/${path}`, { day, on: true })).status).toBe(401);
       const a = await join('d4');
       const marks = { [dayId(day)]: mark({ solved: true }), [dayId(day - 30)]: mark({ solved: true }), [dayId(day + 9)]: mark({ solved: true }) };

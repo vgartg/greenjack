@@ -1,7 +1,7 @@
 import { lamps, type Mark } from '../marks';
 import type { Mission } from '../missions/types';
 import { h } from './dom';
-import { t } from './i18n';
+import { getLang, t } from './i18n';
 import { S } from './strings';
 
 const NAMES = [S.lampDriven, S.lampFixed, S.lampAlone] as const;
@@ -18,6 +18,9 @@ export const lampList = (mission: Mission, mark: Mark) =>
     { class: 'lamp-list' },
     ...lamps(mark, !!(mission.fix || mission.case)).map((on, i) => h('li', { class: on ? 'on' : '' }, h('i', {}), t((mission.case ? CASE_NAMES : NAMES)[i]))),
   );
+
+/** 1 lamp, 2 lamps. */
+export const lampWord = (n: number) => `${n} ${{ one: t(S.lampOne), few: t(S.lampFew), many: t(S.lampMany), zero: '', two: '', other: t(S.lampMany) }[new Intl.PluralRules(getLang()).select(n)]}`;
 
 let last = 0;
 

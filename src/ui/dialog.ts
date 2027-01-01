@@ -12,7 +12,7 @@ export class Dialog {
     document.body.append(this.el);
   }
 
-  show(title: string, ...content: (Node | null)[]) {
+  show(title: string, ...content: (Node | null | false)[]) {
     const close = h('button', { type: 'button', class: 'close', 'aria-label': t(S.close), onclick: () => this.close() }, '×');
     const scroll = this.el.querySelector('.sheet')?.scrollTop ?? 0;
     this.el.setAttribute('aria-label', title);

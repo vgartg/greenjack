@@ -26,6 +26,8 @@ const ids = new Set(missions.map((m) => m.id));
 const marksFrom = (raw: unknown) => clean(raw, (id) => ids.has(id) || isRecent(id));
 
 const TOP = 10;
+/** Nobody below this place is shown to others. */
+const RATED = 20;
 /** What a hint costs in the table, in seconds. */
 const HINT = 300;
 /** A shift begun before midnight may still be finished after it. */
@@ -189,6 +191,16 @@ export function createApp({ store, production, github, files }: Options): Server
     };
   }
 
+  /** The rating: who has the most lamps. The player's own place is told to nobody else. */
+  async function ratingFor(user: User | null) {
+    const { top, place, lamps } = await store.rating(RATED, user?.id ?? null);
+    return { top: top.map(({ userId, ...row }) => ({ ...row, me: userId === user?.id })), me: user && { listed: user.listed, place, lamps } };
+  }
+
+  /** Whoever looks at a table, or null for a guest. */
+  const viewer = (req: IncomingMessage, res: ServerResponse): Promise<User | null> =>
+    tokenOf(req) ? need(req, res).catch((e) => (e instanceof Refuse ? null : Promise.reject(e))) : Promise.resolve(null);
+
   type Handler = (req: IncomingMessage, res: ServerResponse) => Promise<unknown>;
   const routes: Record<string, Handler> = {
     'GET /api/me': async (req, res) => {
@@ -296,11 +308,8 @@ export function createApp({ store, production, github, files }: Options): Server
       await store.closeOthers(user.id, sha256(tokenOf(req)));
       return { user: await profile(user) };
     },
-    'GET /api/daily': async (req, res) => {
-      let user: User | null = null;
-      if (tokenOf(req)) user = await need(req, res).catch((e) => (e instanceof Refuse ? null : Promise.reject(e)));
-      return tableFor(user);
-    },
+    'GET /api/rating': async (req, res) => ratingFor(await viewer(req, res)),
+    'GET /api/daily': async (req, res) => tableFor(await viewer(req, res)),
     'POST /api/daily/start': async (req, res) => {
       const user = await need(req, res);
       allow(limits.shift, user.id);

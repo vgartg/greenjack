@@ -35,6 +35,12 @@ export interface Table {
   me: { listed: boolean; place: number | null; seconds: number | null; hints: number; running: number | null; streak: number } | null;
 }
 
+/** Players with the most lamps. Only those in it and the player at the keyboard are known here. */
+export interface Rating {
+  top: { name: string | null; lamps: number; me: boolean }[];
+  me: { listed: boolean; place: number | null; lamps: number } | null;
+}
+
 interface Reply {
   user?: Profile | null;
   /** Is there a way in through GitHub? */
@@ -78,6 +84,8 @@ export class Account {
   github = false;
   table: Table | null = null;
   tableFailed = false;
+  rating: Rating | null = null;
+  ratingFailed = false;
   /** When the shift of today began, by the clock of this computer. */
   private began = 0;
   private timer = 0;
@@ -130,6 +138,20 @@ export class Account {
     void this.askTable('GET', 'daily').catch(() => {});
   }
 
+  async loadRating() {
+    if (this.state === 'none') return;
+    const { state } = this;
+    try {
+      const rating = await api<Rating>('GET', 'rating');
+      if (state !== this.state) return;
+      this.rating = rating;
+      this.ratingFailed = false;
+    } catch {
+      this.ratingFailed = true;
+    }
+    this.onChange();
+  }
+
   /** The clock belongs to the server. If it sleeps, try until it wakes up. */
   async startShift(still: () => boolean) {
     while (this.state === 'in' && still() && !(this.table?.day === today() && this.table.me && (this.table.me.running !== null || this.table.me.seconds !== null))) {
@@ -158,6 +180,7 @@ export class Account {
 
   async setListed(on: boolean) {
     await this.askTable('POST', 'daily/listed', { on }).catch(() => {});
+    if (this.rating) await this.loadRating();
   }
 
   get name() {
@@ -182,6 +205,8 @@ export class Account {
     this.me = me;
     this.state = 'in';
     this.table = null;
+    this.rating = null;
+    this.ratingFailed = false;
     if (JSON.stringify(this.progress.marks) !== before) this.later(0);
     this.onChange();
   }
@@ -275,6 +300,8 @@ export class Account {
     this.dirty = false;
     this.me = null;
     this.table = null;
+    this.rating = null;
+    this.ratingFailed = false;
     this.onChange();
   }
 

@@ -25,6 +25,7 @@ import { lampList, lampRow } from './lamps';
 import { Logs } from './logs';
 import { patchView } from './patch';
 import { countLamps, lampsOf, lampWords, numberOf, Region, townOf } from './region';
+import { RatingView } from './rating';
 import { RequestForm } from './request';
 import { SignDialog } from './sign';
 import { splitter } from './splitter';
@@ -99,6 +100,8 @@ export class App {
     this.account,
     () => this.sign.show(),
   );
+  private rating = new RatingView(this.account, () => this.sign.show());
+  private main!: HTMLElement;
   /** Ticks above the task while a shift of the day is open. */
   private timer = h('p', { class: 'timer' });
 
@@ -116,41 +119,41 @@ export class App {
     this.board = new Board((hit) => this.pick(hit), t(S.board));
     this.scroll.append(this.board.el);
     for (let i = 0; i < CELLS; i++) this.gauge.append(h('i', {}));
-    root.append(
-      this.head,
+    this.main = h(
+      'main',
+      {},
       h(
-        'main',
-        {},
+        'section',
+        { class: 'panel' },
+        h('div', { class: 'frame' }, this.scroll),
+        // The verdict takes the place of the keys, never of the map: the car is still driving up to its door.
         h(
-          'section',
-          { class: 'panel' },
-          h('div', { class: 'frame' }, this.scroll),
-          // The verdict takes the place of the keys, never of the map: the car is still driving up to its door.
+          'div',
+          { class: 'under' },
           h(
             'div',
-            { class: 'under' },
+            { class: 'keys' },
+            this.strip.el,
+            this.gear.el,
             h(
               'div',
-              { class: 'keys' },
-              this.strip.el,
-              this.gear.el,
-              h(
-                'div',
-                { class: 'controls' },
-                this.launch,
-                this.status,
-                h('div', { class: 'attention' }, this.mood, this.gauge),
-                this.pace,
-              ),
+              { class: 'controls' },
+              this.launch,
+              this.status,
+              h('div', { class: 'attention' }, this.mood, this.gauge),
+              this.pace,
             ),
-            this.verdict,
           ),
+          this.verdict,
         ),
-        splitter(),
-        h('section', { class: 'desk' }, this.tabs, this.pane),
       ),
+      splitter(),
+      h('section', { class: 'desk' }, this.tabs, this.pane),
     );
+    root.append(this.head, this.main, this.rating.page);
+    addEventListener('hashchange', () => this.route());
     this.open(this.unsolved() ?? missions[0]);
+    this.route(true);
     this.watchRefs(root);
     document.fonts.addEventListener('loadingdone', () => this.board.paintBase());
     requestAnimationFrame((now) => {
@@ -158,6 +161,26 @@ export class App {
       this.frame(now);
     });
     if (import.meta.env.DEV) Object.assign(window, { app: this });
+  }
+
+  /** The rating is a page of its own, so the browser's Back leads out of it. */
+  private route(first = false) {
+    const away = this.rating.open && this.account.state !== 'none';
+    const was = this.main.hidden;
+    this.main.hidden = away;
+    this.rating.page.hidden = !away;
+    if (away === was && !first) return;
+    this.renderHead();
+    if (away) {
+      this.rating.close();
+      void this.account.loadRating();
+      this.rating.fillPage();
+      scrollTo(0, 0);
+      if (!first) this.rating.page.querySelector('h2')!.focus();
+    } else if (!first) {
+      this.rating.left();
+      this.head.querySelector<HTMLElement>('.top-key')?.focus();
+    }
   }
 
   private get city() {
@@ -182,6 +205,7 @@ export class App {
     this.renderHead();
     if (this.sign.open) this.sign.refresh();
     if (this.region.open) this.region.refresh();
+    this.rating.refresh();
     // Marks from another device change the hints and the fix, but the console stays as it is.
     if (this.tab === 'task' || this.tab === 'fix') this.show(this.tab);
   }
@@ -376,29 +400,9 @@ export class App {
     return this.mission.known.flatMap((k) => k.en.match(/http:\/\/[^}\s"']+/g) ?? []);
   }
 
-  private renderHead() {
-    const active = document.activeElement;
-    const refocus = !this.head.contains(active)
-      ? ''
-      : active!.closest('.lang')
-        ? '[aria-pressed=true]'
-        : active!.closest('.town')
-          ? '.town'
-          : active!.closest('.leaf')
-            ? '.leaf'
-          : active!.closest('.me')
-            ? '.me'
-            : '[aria-current]';
-    document.documentElement.lang = getLang();
-    document.title = t(S.title);
-    this.board.el.setAttribute('aria-label', t(S.board));
-    this.pace.textContent = '½×';
-    this.pace.title = t(S.slow);
-    this.pace.setAttribute('aria-label', t(S.slow));
-    this.pace.setAttribute('aria-pressed', String(this.slow));
-    this.gauge.setAttribute('aria-label', t(S.attention));
-    this.head.replaceChildren(
-      h('div', { class: 'name' }, h('h1', {}, t(S.title)), h('p', {}, t(S.subtitle))),
+  /** Everything in the header that belongs to the city on the board. */
+  private cityKeys() {
+    return [
       h(
         'button',
         { type: 'button', class: 'town', title: t(S.toRegion), onclick: () => this.region.show(this.mission) },
@@ -429,6 +433,38 @@ export class App {
           );
         }),
       ),
+      ...(this.account.state === 'none'
+        ? []
+        : [h('button', { type: 'button', class: 'me top-key', title: t(S.rating), onclick: () => this.rating.show() }, t(S.ratingKey))]),
+    ];
+  }
+
+  private renderHead() {
+    const active = document.activeElement;
+    const refocus = !this.head.contains(active)
+      ? ''
+      : active!.closest('.lang')
+        ? '[aria-pressed=true]'
+        : active!.closest('.town')
+          ? '.town'
+          : active!.closest('.leaf')
+            ? '.leaf'
+          : active!.closest('.top-key')
+            ? '.top-key'
+          : active!.closest('.me')
+            ? '.me'
+            : '[aria-current]';
+    document.documentElement.lang = getLang();
+    document.title = t(S.title);
+    this.board.el.setAttribute('aria-label', t(S.board));
+    this.pace.textContent = '½×';
+    this.pace.title = t(S.slow);
+    this.pace.setAttribute('aria-label', t(S.slow));
+    this.pace.setAttribute('aria-pressed', String(this.slow));
+    this.gauge.setAttribute('aria-label', t(S.attention));
+    this.head.replaceChildren(
+      h('div', { class: 'name' }, h('h1', {}, t(S.title)), h('p', {}, t(S.subtitle))),
+      ...(this.main.hidden ? [] : this.cityKeys()),
       ...(this.account.state === 'none' ? [] : [this.accountKey()]),
       h(
         'div',
@@ -479,6 +515,7 @@ export class App {
     this.shown = '';
     this.renderHead();
     this.show(this.tab);
+    this.rating.refresh();
   }
 
   private show(tab: Tab) {
@@ -707,6 +744,12 @@ export class App {
     const dt = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
     this.clock += this.slow ? dt / 2 : dt;
+    if (this.main.hidden) {
+      // Nobody sees the city: it waits.
+      this.clock = 0;
+      requestAnimationFrame((next) => this.frame(next));
+      return;
+    }
     while (this.clock >= STEP) {
       this.replay?.step();
       this.game.world.step(STEP);
