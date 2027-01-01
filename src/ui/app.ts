@@ -63,6 +63,7 @@ import { Sound } from './sound';
 import { Speech } from './speech';
 import { splitter } from './splitter';
 import { fill, S } from './strings';
+import { advice } from './advice';
 import { Fit } from './fit';
 import { Strip } from './strip';
 import { timeOf } from './table';
@@ -778,7 +779,7 @@ export class App {
 
   private themeKey() {
     const label = t(isLight() ? S.toDark : S.toLight);
-    return h('button', { type: 'button', class: 'theme', 'aria-label': label, title: label, onclick: () => (switchTheme(), this.renderHead()) });
+    return h('button', { type: 'button', class: 'theme', 'aria-label': label, title: label, onclick: () => (switchTheme(), this.board.paintBase(), this.renderHead()) });
   }
 
   private accountKey() {
@@ -1031,6 +1032,7 @@ export class App {
     else if (outcome === 'locked') {
       const { gear, own } = this.game.mission;
       if (tool === 'light' && own?.includes(id)) return this.say(id, fill(t(S.ownFirst), { id }));
+      if (tool === 'camera' && this.game.world.gear.cameras.some((c) => c.id === id && c.sealed)) return this.say(`${t(S.camera)} ${id}: ${t(S.sealed).toLowerCase()}`, t(S.seenAround));
       const plain = !gear;
       this.say(plain ? t(S.locked) : `${t(S[tool])}: ${t(S.gearLocked)}`, t(plain ? S.noAccess : S.notHere));
     }
@@ -1108,6 +1110,7 @@ export class App {
 
   private finish(run: Run) {
     const { access, mission } = this.game;
+    const tip = advice(this.game, run.state, run.at);
     const again = h('button', { type: 'button', class: 'key', onclick: () => this.toStart() }, t(S.again));
     if (run.state !== 'arrived') this.sound.fail();
     if (this.coach) {
@@ -1121,26 +1124,26 @@ export class App {
       return this.say(t(S.freeHome), fill(t(S.freeHomeText), { t: Math.round(run.t) }), again);
     }
     if (run.state === 'stopped') {
-      this.say(fill(t(S.stopped), { id: run.at }), t(access ? S.stoppedText : S.stoppedLocked), again);
+      this.say(fill(t(S.stopped), { id: run.at }), t(tip), again);
     } else if (run.state === 'caught') {
-      this.say(fill(t(S.caught), { id: run.at.startsWith('M-') ? run.at : this.goal }), t(this.helpless(access) ?? (mission.gear ? S.gearCaught : S.caughtText)), again);
+      this.say(fill(t(S.caught), { id: run.at.startsWith('M-') ? run.at : this.goal }), t(tip), again);
     } else if (run.state === 'missed') {
-      this.say(t(S.missed), t(this.helpless(access) ?? S.missedText), again);
+      this.say(t(S.missed), t(tip), again);
     } else if (run.state === 'late') {
-      this.say(t(S.late), fill(t(this.helpless(access) ?? S.lateText), { id: run.at }), again);
+      this.say(t(S.late), fill(t(tip), { id: run.at }), again);
     } else if (run.state === 'seen') {
       this.wall.freeze(run.at);
-      this.say(fill(t(S.seen), { id: run.at }), t(this.helpless(access) ?? S.seenText), again);
+      this.say(fill(t(S.seen), { id: run.at }), t(tip), again);
     } else if (run.state === 'followed') {
-      this.say(t(S.followed), fill(t(this.helpless(access) ?? S.followedText), { n: mission.chase!.unseen! }), again);
+      this.say(t(S.followed), fill(t(tip), { n: mission.chase!.unseen! }), again);
     } else if (run.state === 'crashed') {
-      this.say(fill(t(S.crashed), { id: run.at }), t(S.crashedText), again);
+      this.say(fill(t(S.crashed), { id: run.at }), t(tip), again);
     } else if (run.state === 'noticed') {
-      this.say(t(S.noticed), t(S.noticedText), again);
+      this.say(t(S.noticed), t(tip), again);
     } else if (!access) {
-      this.say(t(S.lucky), t(S.luckyText));
+      this.say(t(S.lucky), t(tip));
     } else if (!this.game.earned) {
-      this.say(t(S.lucky), t(S.luckyIdle), again);
+      this.say(t(S.lucky), t(tip), again);
     } else {
       const peak = Math.round(run.peak);
       const mark = this.progress.get(mission.id);
@@ -1187,12 +1190,6 @@ export class App {
       const { table } = account;
       if (ok && table?.me?.seconds != null && table.day === mission.day) line.textContent = fill(t(S.placed), { place: table.me.place ?? '', all: table.total, time: timeOf(table.me.seconds) });
     });
-  }
-
-  /** Nothing was hacked yet, so advice about driving would not help. */
-  private helpless(access: boolean) {
-    if (access) return null;
-    return this.mission.gear ? S.gearHelpless : S.stoppedLocked;
   }
 
   /** Hints opened before the server kept count are told along, or an old run with hints would pass for one without. */

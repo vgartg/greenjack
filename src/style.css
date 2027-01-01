@@ -54,28 +54,36 @@
   --dim: #a3aea9;
   --alarm: #ffb3a8;
   --focus: #ffc531;
-  /* On paper */
-  --plate: #eceeea;
-  --tile: #b6bdb8;
-  --ink: #26302c;
-  --soft: #4d5a52;
-  --hair: #c6ccc7;
-  --edge: #87938a;
-  --chip: #d2d7d2;
-  --over: #dfe3df;
-  --input: #fafbf9;
-  --pick: #ffcf9e;
-  --link: #8f3a00;
-  --off: #aab4a6;
+  /* On a sheet: at night it is a shade lighter than the desk and no more */
+  --plate: #2a3337;
+  --tile: #3d484c;
+  --ink: #e2e6e2;
+  --soft: #a9b5af;
+  --hair: #435055;
+  --edge: #7d8b86;
+  --chip: #3b464a;
+  --over: #333d41;
+  --input: #1b2224;
+  --pick: #5d3a1b;
+  --link: #ffae70;
+  --off: #5d6b67;
   --lit: #19a65b;
-  --ok: #0b7a43;
-  --ok-tint: #c4ecd3;
-  --bad: #a3241c;
-  --bad-tint: #fff3f0;
+  --ok: #5fdc98;
+  --ok-tint: #1e4431;
+  --bad: #ff9c8e;
+  --bad-tint: #45231f;
+  /* The key to press and the chosen one of several */
+  --strong: #4d5c63;
+  --strong-ink: #fff;
+  --key-over: #5d6e76;
+  /* A list from the printer, a leaf of the calendar, a place on a map */
+  --sheet: #20282b;
+  --sheet-band: #27322f;
+  --field: #1b2224;
   --orange: #ff7a1a;
   /* The chosen one of several */
-  --here: #fff;
-  --here-ink: #26302c;
+  --here: #d5dbd6;
+  --here-ink: #1b2224;
   --green: #3df08b;
   --red: #ff6a57;
   --yellow: #ffc531;
@@ -100,6 +108,27 @@
   --focus: #8f3a00;
   --plate: #f7f8f5;
   --tile: #e3e6e2;
+  --ink: #26302c;
+  --soft: #4d5a52;
+  --hair: #c6ccc7;
+  --edge: #87938a;
+  --chip: #d2d7d2;
+  --over: #dfe3df;
+  --input: #fafbf9;
+  --pick: #ffcf9e;
+  --link: #8f3a00;
+  --off: #aab4a6;
+  --lit: #19a65b;
+  --ok: #0b7a43;
+  --ok-tint: #c4ecd3;
+  --bad: #a3241c;
+  --bad-tint: #fff3f0;
+  --strong: #26302c;
+  --strong-ink: #f7f8f5;
+  --key-over: #3f4c46;
+  --sheet: #fffef8;
+  --sheet-band: #e7f1e2;
+  --field: #fff;
   --here: #26302c;
   --here-ink: #f7f8f5;
   color-scheme: light;
@@ -283,7 +312,7 @@ nav {
 }
 
 .town:hover {
-  background: #fff;
+  background: var(--over);
 }
 
 .town:active {
@@ -329,7 +358,7 @@ nav {
 }
 
 .pick:hover {
-  background: #c6cec1;
+  background: var(--chip);
 }
 
 .pick:active,
@@ -923,8 +952,8 @@ main {
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: var(--ink);
-  color: var(--plate);
+  background: var(--strong);
+  color: var(--strong-ink);
   font: 700 15px/24px var(--sans);
   cursor: help;
 }
@@ -1052,7 +1081,7 @@ main {
 .memo {
   margin: 0 0 14px;
   padding: 10px 14px 12px;
-  background: #ffdcb8;
+  background: var(--pick);
   font-size: 15px;
   line-height: 1.4;
 }
@@ -1333,13 +1362,13 @@ main {
 }
 
 .gear [aria-pressed='true'] {
-  background: var(--ink);
-  color: var(--plate);
+  background: var(--strong);
+  color: var(--strong-ink);
   box-shadow: none;
 }
 
 .gear [aria-pressed='true'] small {
-  color: var(--soft);
+  color: inherit;
 }
 
 .controls {
@@ -1606,8 +1635,8 @@ h3 {
   display: flex;
   align-items: center;
   margin: 0;
-  background: #fff;
-  color: #1c2422;
+  background: var(--field);
+  color: var(--ink);
   font: 600 15px/28px var(--head);
   letter-spacing: 0.02em;
   padding-right: 10px;
@@ -1780,8 +1809,8 @@ code,
   padding: 11px 18px 10px;
   border: 0;
   border-radius: 4px;
-  background: var(--ink);
-  color: var(--plate);
+  background: var(--strong);
+  color: var(--strong-ink);
   font: 600 17px/1.1 var(--head);
 }
 
@@ -1797,7 +1826,7 @@ code,
 }
 
 .key:not(.quiet):hover {
-  background: #3f4c46;
+  background: var(--key-over);
 }
 
 .verdict .key {
@@ -2107,7 +2136,7 @@ pre {
 .request .mini,
 .sign .mini {
   color: var(--soft);
-  text-decoration-color: #0003;
+  text-decoration-color: var(--edge);
 }
 
 .request .mini:hover,
@@ -2140,7 +2169,7 @@ pre {
   border-radius: 3px 0 0 3px;
   background: none;
   font: 600 16px/1.1 var(--head);
-  color: #1d6b45;
+  color: var(--ok);
 }
 
 .address select:not([data-method='GET']) {
@@ -2577,8 +2606,8 @@ progress::-moz-progress-bar {
 }
 
 .stop[aria-pressed='true'] {
-  background: var(--ink);
-  color: var(--plate);
+  background: var(--strong);
+  color: var(--strong-ink);
 }
 
 .stop[aria-pressed='true']::after {
@@ -3108,8 +3137,8 @@ progress::-moz-progress-bar {
   max-width: calc(100% + 32px);
   margin: 0 0 14px -16px;
   padding: 6px 14px 5px;
-  background: var(--ink);
-  color: var(--plate);
+  background: var(--strong);
+  color: var(--strong-ink);
   font: 600 17px/1.1 var(--head);
 }
 
@@ -3443,8 +3472,8 @@ progress::-moz-progress-bar {
   top: 0;
   z-index: 2;
   padding: 16px 20px 14px;
-  background: var(--ink);
-  color: var(--plate);
+  background: var(--strong);
+  color: var(--strong-ink);
 }
 
 .asked.fresh {
@@ -3572,7 +3601,7 @@ progress::-moz-progress-bar {
   padding: 9px 84px 9px 11px;
   border: 1px solid var(--edge);
   border-radius: 3px;
-  background: #fff;
+  background: var(--field);
   font: 500 12.5px/1.5 var(--mono);
 }
 
@@ -3669,7 +3698,7 @@ progress::-moz-progress-bar {
 
 /* Holes on both edges, a band on every other line. */
 .paper {
-  --hole: radial-gradient(circle at 50% 50%, #ccd2c3 3.5px, #0000 4px);
+  --hole: radial-gradient(circle at 50% 50%, var(--hair) 3.5px, #0000 4px);
   position: relative;
   margin: 0;
   padding: 6px 20px 14px;
@@ -3677,16 +3706,16 @@ progress::-moz-progress-bar {
   background:
     var(--hole) 0 3px / 20px 20px repeat-y,
     var(--hole) 100% 3px / 20px 20px repeat-y,
-    #fffef8;
+    var(--sheet);
   box-shadow: 0 2px 6px #0003;
 }
 
 .paper li {
-  border-inline: 1px dashed #d5d9cb;
+  border-inline: 1px dashed var(--hair);
 }
 
 .paper li:nth-child(even) {
-  background: #e7f1e2;
+  background: var(--sheet-band);
 }
 
 .row {
@@ -3703,7 +3732,7 @@ progress::-moz-progress-bar {
 }
 
 .row:hover {
-  background: #ffe2c4;
+  background: var(--pick);
 }
 
 .row:focus-visible {
@@ -3772,7 +3801,7 @@ mark {
 
 .paper .open {
   position: relative;
-  background: #fff;
+  background: var(--field);
   box-shadow: inset 4px 0 0 var(--orange), 0 1px 5px #0003;
 }
 
@@ -3782,7 +3811,7 @@ mark {
 
 .unfolded pre {
   padding: 8px 10px;
-  background: #eef0e6;
+  background: var(--input);
   font-size: 11.5px;
 }
 
@@ -3953,7 +3982,7 @@ mark {
   padding: 12px 6px 0;
   border: 0;
   border-radius: 4px;
-  background: linear-gradient(#d5402f 11px, #57150d 11px 12px, #fff 12px);
+  background: linear-gradient(#d5402f 11px, #57150d 11px 12px, var(--tile) 12px);
   color: var(--ink);
   font: 700 21px/1.1 var(--head);
   text-align: center;
@@ -3988,7 +4017,7 @@ mark {
 }
 
 .today:hover .leaf {
-  background: linear-gradient(#e8604f 11px, #57150d 11px 12px, #fff 12px);
+  background: linear-gradient(#e8604f 11px, #57150d 11px 12px, var(--tile) 12px);
 }
 
 .today:active .leaf {
@@ -3997,7 +4026,7 @@ mark {
 }
 
 .leaf.done {
-  background: linear-gradient(var(--lit) 11px, #0b3d23 11px 12px, #fff 12px);
+  background: linear-gradient(var(--lit) 11px, #0b3d23 11px 12px, var(--tile) 12px);
 }
 
 .cities.wide {
@@ -4629,8 +4658,8 @@ a.key {
 
 .votes .like[aria-pressed='true'] {
   border-color: var(--ink);
-  background: var(--ink);
-  color: var(--plate);
+  background: var(--strong);
+  color: var(--strong-ink);
 }
 
 .sorts {
@@ -5547,8 +5576,8 @@ a.key {
 
 .setup button[aria-pressed='true'],
 .order[aria-pressed='true'] {
-  background: var(--ink);
-  color: var(--plate);
+  background: var(--strong);
+  color: var(--strong-ink);
 }
 
 .orders {
@@ -6106,5 +6135,64 @@ dialog.raid.off:not(.told)::before {
     min-height: 100%;
     margin-top: -140px;
     z-index: 2;
+  }
+}
+
+/* What has a colour of its own by day and would shine at night */
+:root:not([data-theme='light']) {
+  .pick,
+  .leaf {
+    box-shadow: inset 0 1px 0 #55625f, 0 3px 0 #141a1c;
+  }
+
+  .pick[aria-current] {
+    box-shadow: inset 0 1px 0 #ffb27a;
+  }
+
+  .frame {
+    background: #364044;
+    box-shadow: inset 0 1px 0 #55625f, inset 0 -2px 0 #1b2224, 0 10px 24px #0007;
+  }
+
+  .views button {
+    background: #2d3639;
+  }
+
+  .views button:hover {
+    background: #465156;
+  }
+
+  .views [aria-pressed='true'],
+  .views [aria-pressed='true']:hover {
+    background: #11171a;
+  }
+
+  .asked {
+    background: #161b1d;
+    color: var(--text);
+  }
+
+  .option p {
+    background: var(--bad-tint);
+    color: #ffd9d2;
+  }
+
+  .option.right p {
+    background: var(--ok-tint);
+    color: #cdf3dc;
+  }
+
+  .face,
+  .page .sheet {
+    filter: brightness(0.86);
+  }
+
+  .ed-map canvas,
+  .stop:not(.shut) canvas {
+    filter: brightness(0.72);
+  }
+
+  .stop.shut canvas {
+    filter: grayscale(1) contrast(0.6) brightness(0.7);
   }
 }

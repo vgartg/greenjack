@@ -141,6 +141,8 @@ export const S = s({
   viewWall: { en: 'Cameras', ru: 'Камеры' },
   wallNote: { en: 'The operators see only this. Press a picture to put its camera on a recording.', ru: 'Операторы видят только это. Нажми на картинку, чтобы включить камере запись.' },
   wallLocked: { en: 'The operators see only this. The cameras are not yours yet.', ru: 'Операторы видят только это. Камеры пока не твои.' },
+  wallSealed: { en: 'The operators see only this. The camera is on no network and cannot be switched: drive round it.', ru: 'Операторы видят только это. Камера ни к какой сети не подключена, её не переключить: объезжай.' },
+  sealed: { en: 'On no network', ru: 'Не подключена к сети' },
   wallPlace: { en: 'Camera {id}, junction {at}', ru: 'Камера {id}, перекрёсток {at}' },
   wallNowhere: { en: 'Camera {id}, place not on the plan', ru: 'Камера {id}, на плане не отмечена' },
   live: { en: 'LIVE', ru: 'ЭФИР' },
@@ -164,6 +166,14 @@ export const S = s({
   seenText: {
     en: 'Put the camera on a recording shortly before I get there. It lasts 16 seconds, and a red light eats some of them.',
     ru: 'Включай камере запись незадолго до того, как я подъеду. Её хватает на 16 секунд, и часть съест красный свет.',
+  },
+  seenAround: {
+    en: 'That camera is on no network, so there is nothing to switch off. Before I leave, click a street on the map to close it, and I will go round the camera.',
+    ru: 'Эта камера ни к какой сети не подключена, её не отключить. Пока я не выехал, нажми на улицу на карте: она закроется, и я объеду камеру стороной.',
+  },
+  seenLocked: {
+    en: 'The cameras are not yours yet. Find a way to them through the console, or close the street on the map before I leave, and I will go round.',
+    ru: 'Камеры пока не твои. Найди к ним путь через консоль или закрой улицу на карте, пока я не выехал, и я объеду.',
   },
   followed: { en: 'They know the house now', ru: 'Теперь они знают дом' },
   followedText: {
@@ -241,6 +251,10 @@ export const S = s({
     en: 'I stood in the queue before {id}. Clear the street before I get there, even before I leave.',
     ru: 'Я застрял в очереди перед {id}. Освобождай улицу заранее, можно ещё до выезда.',
   },
+  lateWaiting: {
+    en: 'I stood at red for too long, and these lights are not ours. Send me at another moment: the lights will change differently.',
+    ru: 'Я слишком долго стоял на красном, а светофоры здесь не наши. Пусти меня в другой момент, и светофоры сложатся иначе.',
+  },
   goalLimit: {
     en: 'Goal: Rook gets the orange car from {a} to {z} within {n} seconds. It may stop.',
     ru: 'Цель: Грач на оранжевой машине доезжает от {a} до {z} за {n} секунд. Останавливаться можно.',
@@ -286,6 +300,8 @@ export const S = s({
   lucky: { en: 'Lucky, but it does not count', ru: 'Повезло, но не считается' },
   luckyText: { en: 'I got through by chance. Get control of the lights first.', ru: 'Проскочил случайно. Сначала получи управление светофорами.' },
   luckyIdle: { en: 'You have switched nothing, I got through by myself. Switch a light first, then send me again.', ru: 'Светофоры никто не трогал, я сам проскочил. Пусти меня ещё раз и помоги.' },
+  luckyGear: { en: 'I got through by chance. Get control of a device first.', ru: 'Проскочил случайно. Сначала получи управление хотя бы одним устройством.' },
+  luckyIdleGear: { en: 'You have not used anything, I got through by myself. Use a device first, then send me again.', ru: 'Ни одно устройство не сработало, я сам проскочил. Пусти меня ещё раз и помоги.' },
   waitGap: { en: 'Letting the traffic pass, the car leaves in {n}', ru: 'Пропускаем поток, машина выезжает через {n}' },
   stopped: { en: 'Stopped before {id}', ru: 'Остановка перед {id}' },
   stoppedText: {
@@ -300,6 +316,10 @@ export const S = s({
   noticedText: {
     en: 'Too many changes, too many drivers waiting. Switch only what I am about to reach.',
     ru: 'Слишком много переключений, слишком много водителей ждут. Переключай только то, к чему я подъезжаю.',
+  },
+  noticedGear: {
+    en: 'Too much has moved by itself in too short a time. Use a device only when it really helps, and do not collect refusals.',
+    ru: 'Слишком многое двигалось само и слишком часто. Трогай устройство, только когда оно правда поможет, и не собирай отказы серверов.',
   },
   raided: { en: 'They have found you', ru: 'Тебя раскрыли' },
   raidedText: {
@@ -370,8 +390,8 @@ error: power`,
   learnTrace: { en: 'They are following your line', ru: 'Они идут по твоей линии' },
   learnChanging: { en: 'They want to change the keys', ru: 'Они хотят сменить ключи' },
   learnChangingText: {
-    en: 'There was too much switching, and they are nervous. Leave the lights alone for a few seconds and they will calm down. If not, no harm done: the keys will be new and the hole will stay. I have stopped the clock while you read.',
-    ru: 'Слишком много переключений, они занервничали. Не трогай светофоры несколько секунд, и они успокоятся. Не успокоятся, тоже не беда: ключи будут новые, а дыра останется. Пока читаешь, время стоит.',
+    en: 'Too much has changed by itself, and they are nervous. Touch nothing for a few seconds and they will calm down. If not, no harm done: the keys will be new and the hole will stay. I have stopped the clock while you read.',
+    ru: 'Слишком многое переключалось само, они занервничали. Ничего не трогай несколько секунд, и они успокоятся. Не успокоятся, тоже не беда: ключи будут новые, а дыра останется. Пока читаешь, время стоит.',
   },
   learnLocked: { en: 'The keys are new, the hole is not', ru: 'Ключи сменили, дыру не закрыли' },
   learnLockedText: {

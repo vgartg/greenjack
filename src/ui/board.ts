@@ -16,6 +16,7 @@ import { LABEL_HEIGHT, placeLabels } from './labels';
 import { drawTram } from './oldtown';
 import { ESCORT, type Ambush } from '../city/prey';
 import { Fleet } from './ships';
+import { isLight } from './theme';
 
 const C = {
   ink: '#39423d',
@@ -58,6 +59,7 @@ export class Board {
   private pings: { id: string; t: number }[] = [];
   private calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   private game!: Game;
+  private place!: Site;
   private site!: Site;
   private mission: Game['mission'] | null = null;
   /** Seconds since the car has turned into the yard of its goal. */
@@ -92,10 +94,20 @@ export class Board {
     this.hover = null;
     this.homing = 0;
     // A second attempt at the same mission looks the same.
-    if (site === this.site && game.mission === this.mission) return;
-    this.site = site;
+    if (site === this.place && game.mission === this.mission) return;
+    this.place = site;
     this.mission = game.mission;
     this.paintBase();
+  }
+
+  /** In the sandbox and in missions of players somebody has picked the time of day. */
+  private get chosen() {
+    return !!this.mission?.free || !!this.mission?.level;
+  }
+
+  /** A sunny town is too bright for a dark room: there its lamps and windows are lit. */
+  private byNight(site: Site): Site {
+    return isLight() || this.chosen || site.look.light === 'night' ? site : { ...site, look: { ...site.look, light: 'night' } };
   }
 
   /** What earlier missions have left in these streets. */
@@ -176,7 +188,8 @@ export class Board {
 
   /** Repaints everything that does not move. Call after fonts or language change. */
   paintBase() {
-    if (!this.unit || !this.site) return;
+    if (!this.unit || !this.place) return;
+    this.site = this.byNight(this.place);
     const g = this.base.getContext('2d')!;
     g.setTransform(this.unit, 0, 0, this.unit, 0, 0);
     const { places, world } = this.game;
@@ -185,6 +198,11 @@ export class Board {
     paintLabels(g, freeLabels(this.site, [...places, ...extra]), this.site);
     for (const m of this.memories) drawMemory(g, m);
     for (const j of this.game.map.junctions) this.drawPlate(g, j);
+    // The white plates as well, so that the lights are the brightest thing on the board.
+    if (!isLight()) {
+      g.fillStyle = `rgba(12, 18, 28, ${this.site.look.light === 'night' ? 0.16 : 0.42})`;
+      g.fillRect(0, 0, WIDTH, HEIGHT);
+    }
     const copy = this.stage.getContext('2d')!;
     copy.setTransform(1, 0, 0, 1, 0, 0);
     copy.clearRect(0, 0, this.stage.width, this.stage.height);

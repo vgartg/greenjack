@@ -95,7 +95,7 @@ export class Wall {
       for (const m of this.monitors) this.tick(m, time, visible);
     }
     if (!visible) return;
-    const text = t(this.game.owns('camera') ? S.wallNote : S.wallLocked);
+    const text = t(this.game.owns('camera') ? S.wallNote : this.game.world.gear.cameras.every((c) => c.sealed) ? S.wallSealed : S.wallLocked);
     if (this.note.textContent !== text) this.note.textContent = text;
   }
 

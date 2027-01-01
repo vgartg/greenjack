@@ -2,6 +2,11 @@
 
 Every release has a tag and a section here. The number stands under the name of the game and leads to its release.
 
+## 2.16.0
+
+- The dark theme is dark all over: the task, the console form, the logs, the pages and the windows, and the town lies in the night with its lamps and windows lit.
+- Tips after a failed run name only what the mission lets you use. In “The long way round” the camera is on no network, and now the tip says to drive round it.
+
 ## 2.15.2
 
 - After a stop the key leads back to the start and no longer sends the car by itself: there is time to look round and set the lights.
