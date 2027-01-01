@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { cities, drives, isOpen, kremen, missions, solonets, watch } from '../src/cities';
+import { cities, drives, grades, isOpen, missions, watch } from '../src/cities';
 import { CODE, RUNNABLE } from '../src/ui/dom';
 import { run } from '../src/shell/shell';
 import { byId, play } from './solutions';
@@ -241,29 +241,26 @@ describe('polyn: the front door stays shut', () => {
   });
 });
 
-test('a city opens after five missions of the one before, and stays open', () => {
-  const after = (ids: string[]) => cities.filter((c) => c !== watch).map((c) => isOpen(c, (id) => ids.includes(id)));
-  const ids = missions.map((m) => m.id);
-  expect(after([])).toEqual([true, false, false, false, false, false, false, false, false]);
-  expect(after(ids.slice(0, 4))).toEqual([true, false, false, false, false, false, false, false, false]);
-  expect(after(ids.slice(0, 5))).toEqual([true, true, false, false, false, false, false, false, false]);
-  expect(after(solonets.missions.slice(0, 5).map((m) => m.id))).toEqual([true, true, true, true, false, true, false, false, false]);
-  // Zlatov has eight missions: five of them are enough.
-  const zlatov = cities.find((c) => c.id === 'zlatov')!;
-  expect(after(zlatov.missions.slice(0, 4).map((m) => m.id)).at(-5)).toBe(false);
-  expect(after(zlatov.missions.slice(0, 5).map((m) => m.id)).at(-5)).toBe(true);
+test('the first town of every level is open, the others open after five missions of the one before', () => {
+  const open = (ids: string[]) => cities.filter((c) => c !== watch && isOpen(c, (id) => ids.includes(id))).map((c) => c.id);
+  const first = ['veresk', 'solonets', 'zlatov', 'zarnitsa'];
+  const five = (id: string, n = 5) => cities.find((c) => c.id === id)!.missions.slice(0, n).map((m) => m.id);
+  const sorted = (ids: string[]) => cities.map((c) => c.id).filter((id) => ids.includes(id));
+  expect(open([])).toEqual(first);
+  expect(grades.map((g) => g.cities[0].id)).toEqual(first);
+  expect(grades.flatMap((g) => g.cities)).toEqual(cities.filter((c) => c !== watch));
+  for (const [one, next] of [['solonets', 'kremen'], ['zlatov', 'zaton'], ['zarnitsa', 'polyn']]) {
+    expect(open(five(one, 4)), one).toEqual(first);
+    expect(open(five(one)), one).toEqual(sorted([...first, next]));
+  }
+  expect(open(five('polyn'))).toContain('yasen');
+  expect(open(five('yasen', 4))).not.toContain('gromada');
+  expect(open(five('yasen'))).toContain('gromada');
   // The other side waits for the first city only.
-  expect(isOpen(watch, (id) => ids.slice(0, 4).includes(id))).toBe(false);
-  expect(isOpen(watch, (id) => ids.slice(0, 5).includes(id))).toBe(true);
-  // The old town comes after the steppe.
-  const polyn = cities.find((c) => c.id === 'polyn')!;
-  expect(after(polyn.missions.slice(0, 5).map((m) => m.id)).at(-2)).toBe(true);
-  // And the big city after the old one.
-  const yasen = cities.find((c) => c.id === 'yasen')!;
-  expect(after(yasen.missions.slice(0, 4).map((m) => m.id)).at(-1)).toBe(false);
-  expect(after(yasen.missions.slice(0, 5).map((m) => m.id)).at(-1)).toBe(true);
-  // Solonets opens both the mountains and the capital.
-  expect(after([kremen.missions[0].id])).toEqual([true, false, true, false, false, false, false, false, false]);
+  expect(isOpen(watch, (id) => five('veresk', 4).includes(id))).toBe(false);
+  expect(isOpen(watch, (id) => five('veresk').includes(id))).toBe(true);
+  // One mission done in a closed city, and it stays open.
+  expect(open(five('kremen', 1))).toEqual(sorted([...first, 'kremen']));
 });
 
 describe('yasen: the front door stays shut', () => {

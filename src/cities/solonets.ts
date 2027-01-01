@@ -19,7 +19,6 @@ export const solonets: City = {
     en: 'A port by the salt lakes. Still one hole at a time, but quieter ones: you will need new tools.',
     ru: 'Порт у солёных озёр. Дыра по-прежнему одна, но не на виду: понадобятся новые инструменты.',
   },
-  after: 'veresk',
   map: new CityMap({
     lorries: true,
     cols: [4, 10, 17, 24, 31, 38, 46],

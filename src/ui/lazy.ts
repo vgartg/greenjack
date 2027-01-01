@@ -1,4 +1,6 @@
 import { h } from './dom';
+import { t } from './i18n';
+import { S } from './strings';
 
 interface Shown {
   readonly el: HTMLElement;
@@ -61,9 +63,12 @@ export class LazyPage<T extends Shown = Shown> {
   }
 }
 
-/** A part of a page that comes a moment after the rest. */
+/** A part of a page that comes a moment after the rest. The player may be in the middle of a run, so the page is never loaded again for it: there is a key instead. */
 export function partLater(load: () => Promise<HTMLElement | null>): HTMLElement {
   const box = h('div', { class: 'later' });
-  void later(load).then((el) => el && box.replaceWith(el));
+  load().then(
+    (el) => el && box.replaceWith(el),
+    () => box.replaceChildren(h('p', { class: 'note' }, `${t(S.partGone)} `, h('button', { type: 'button', class: 'mini', onclick: () => location.reload() }, t(S.partReload)))),
+  );
   return box;
 }

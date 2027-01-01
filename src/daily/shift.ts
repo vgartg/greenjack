@@ -32,7 +32,7 @@ export const PLACES: [PlaceKind, Text][] = [
 ];
 
 /** Somebody has put a page on the net again. */
-const OWNERS: { sub: string; brief: Text }[] = [
+export const OWNERS: { sub: string; brief: Text }[] = [
   {
     sub: 'works',
     brief: {
@@ -112,7 +112,7 @@ function way(map: CityMap, d: Dice, from: string, to: string): string[] | null {
 }
 
 /** Not too short, not too long, with a corner or two and room for both buildings. */
-function findRoute(site: Site, d: Dice, from: Place, to: Place): string[] {
+export function findRoute(site: Site, d: Dice, from: Place, to: Place): string[] {
   for (let i = 0; i < 400; i++) {
     const [a, b] = d.shuffle(site.map.gates.map((g) => g.id));
     const route = way(site.map, d, a, b);

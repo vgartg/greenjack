@@ -4,11 +4,15 @@ A browser game for practising web security. You get a live map of an imaginary c
 
 Play it: https://greenjack.onrender.com (with accounts) or https://vgartg.github.io/greenjack/ (without).
 
-![A chase in Zaton](docs/screenshots/board.png)
+![Twenty seconds of it: a request for one's own light, the same request for somebody else's, green all the way, and the fix](docs/greenjack.gif)
+
+The same clip as a video: [greenjack.mp4](docs/greenjack.mp4).
 
 The cities, their servers and the radio bus are simulated inside the page. `curl` in the game console never touches the network, and the hosts end in `.test`, which does not exist on the internet. The interface is in English and Russian, dark by default, with a light theme a click away.
 
 ## How a mission goes
+
+![A chase in Zaton](docs/screenshots/board.png)
 
 1. Read the task. It gives you an address or two and no more than that.
 2. Look around with the console (`curl`, `fuzz`, `jwt`, `crc`, `sniff`) or the request form, and find the hole.
@@ -16,9 +20,11 @@ The cities, their servers and the radio bus are simulated inside the page. `curl
 4. Send the car. In most missions it must not stop, in a chase it may stop but must not be caught.
 5. Choose the right fix out of three and read why the other two leave the hole open.
 
-A mission has three lamps: the car has arrived, the operators have not noticed, no hints were used. The operators watch a gauge. Every switched light and every refused request moves it up, and past its mark they have noticed. Pointing at the gauge tells what its marks mean and what has moved it lately. The operators also act. They say on the radio which junction they are going to look at, and a light costs double there. Past 50% they follow the player's line from relay to relay, and the player gets away with `/vpn` in the console: it lists the networks they are searching and four machines, and the way out is a machine outside those networks. Three seconds without control follow. Whoever is found loses the computer and starts the level again. Past 80% they change the keys, and the same request opens everything again, because nobody has closed the hole. The first town has only the looking. Choosing the fix costs and earns nothing. On the other side, where you defend, the second lamp is for closing the hole at the first try. A lost lamp can be earned back by playing the mission again from memory. Lamps give ranks, and enough finished missions open the next city. "Top" in the header shows the five players with the most lamps, and a page with the first twenty; everybody below sees only their own count. Names appear there, as in the table of the day, unless their owner has hidden them in the account.
+A mission has three lamps: the car has arrived, the operators have not noticed, no hints were used. The operators watch a gauge. Every switched light and every refused request moves it up, and past its mark they have noticed. Pointing at the gauge tells what its marks mean and what has moved it lately. The operators also act. They say on the radio which junction they are going to look at, and a light costs double there. Past 50% they follow the player's line from relay to relay, and the player gets away with `/vpn` in the console: it lists the networks they are searching and four machines, and the way out is a machine outside those networks. Three seconds without control follow. Whoever is found loses the computer and starts the level again. Past 80% they change the keys, and the same request opens everything again, because nobody has closed the hole. The first town has only the looking. Choosing the fix costs and earns nothing. On the other side, where you defend, the second lamp is for closing the hole at the first try. A lost lamp can be earned back by playing the mission again from memory. Lamps give ranks. Towns are sorted into four levels, from no experience at all to a job in security; the first town of every level is open from the start, and enough finished missions open the next ones. "Top" in the header shows the five players with the most lamps, and a page with the first twenty; everybody below sees only their own count. Names appear there, as in the table of the day, unless their owner has hidden them in the account.
 
-After a mission there is a debrief: your own request, the same kind of hole in ordinary code with and without the bug, how to look for it, and where to read more. The player's page shows which kinds of holes are practised and which are not, with a key that jumps to the next mission of that kind, and 24 awards. Others can open the page unless it is hidden; its address is a random string, which the owner can change.
+After a mission there is a debrief: your own request, the same kind of hole in ordinary code with and without the bug, how to look for it, and where to read more. The skill map shows ten kinds of holes as streets and the missions as junctions on them: what is practised, what was done with hints, and which mission comes next. The player's page has the same map and 29 awards.
+
+![The skill map](docs/screenshots/skills.png) Others can open the page unless it is hidden; its address is a random string, which the owner can change.
 
 Somebody who opens the game for the first time gets one ready request and a button. The light switches, the car goes, and what it was is explained afterwards.
 
@@ -91,6 +97,10 @@ Every day at midnight UTC there is a new route and a new hole, the same for ever
 
 The server keeps the time itself and replays your requests against its own copy of the mission, so a result without the hack is refused. The number of hints is what the page reports, so that part is a matter of honour.
 
+## Mission of the week
+
+A hard one with a star, from Monday to Monday (UTC), the same for everybody. An office gives out passes, the crew site lets nobody in without one, and each has a hole of its own. Then the car has to get away from a patrol. The locks, the holes, the town and the route are put together from the number of the week, and a test walks through two years of them to see that every one can be won. There is no clock: the list shows who got through and when. There are three awards for these missions and five for the shifts.
+
 ## Missions by players
 
 In the editor you pick a town, draw a route across the map, and choose the hole, the time of day and the patrols. A mission can be shared only after its author has driven through it, and the server repeats that run before it gives out a link.
@@ -98,6 +108,8 @@ In the editor you pick a town, draw a route across the map, and choose the hole,
 A mission is put together from parts of the game, so there is no code of strangers in it, only a title and a description. Those are plain text, and links, contacts and rude words are refused. A new mission opens by its link alone. To get on the public list it has to be approved by me, and three complaints from different players take down one that nobody has approved.
 
 Whoever has got through can say that they liked it and how hard it was. There is no way to vote a mission down: what is wrong with it goes to me in a complaint or a letter, and the author does not see it. One mission at a time can be the mission of the week.
+
+Every mission has an address, `/go/<id>` (on the static copy `#go/<id>`), and a key under its title copies it. It opens that mission straight away, in a closed town too, which is handy under an article or a video about that kind of hole.
 
 A link to a mission or to a player's page shows a card with its own title, text and a picture of the town in messengers.
 
@@ -143,7 +155,7 @@ Signing in with GitHub is optional. Create an OAuth app with the callback `https
 - `src/missions` holds one file per mission: texts, hints, route, fix options and the vulnerable server.
 - `src/net` has HTTP parsing, JWT, SHA-256, CRC-16, a template engine and small SQL and GraphQL engines.
 - `src/shell` is the console, `src/ui` is everything on screen, `server` is accounts, progress, the rating and the table of the day.
-- `src/cases` is the other side: the nights, the logs and the patches. `src/daily` makes the shift of the day.
+- `src/cases` is the other side: the nights, the logs and the patches. `src/daily` makes the shift of the day and the mission of the week.
 - `src/story` has the passengers, what they, the papers and the residents say, `src/radio.ts` decides who talks when, `src/ui/photo.ts` draws the pictures, `src/ui/face.ts` the portraits, `src/sandbox.ts` is the town without a goal.
 - `src/press` is the newspapers: what every paper looks like and all the articles.
 - `src/trace.ts` and `src/deeds.ts` record a run and repeat it. The server does that in a thread of its own (`server/referee.ts`).

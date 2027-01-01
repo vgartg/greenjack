@@ -9,8 +9,9 @@ import { isObvious } from '../src/passwords';
 import { countLamps } from '../server/lamps';
 import { MAX_SESSIONS, MemoryStore, PgStore, secured, type Store } from '../server/store';
 import { missions } from '../src/cities';
-import { dayId, today } from '../src/daily/days';
+import { dayId, thisWeek, today, weekId } from '../src/daily/days';
 import { shiftOf } from '../src/daily/shift';
+import { weeklyOf } from '../src/daily/weekly';
 import { leastSeconds } from '../src/trace';
 import { settle, type Proofs } from '../src/deeds';
 import { TERMS } from '../src/legal/version';
@@ -496,6 +497,52 @@ describe.each(stores)('accounts in %s', (_, makeStore) => {
       await a.go('POST', '/api/delete', { password: 'long enough' });
     });
 
+    test('the mission of the week: a list by the time since Monday, awards, and no mix-up with the shifts', async () => {
+      await restart();
+      const week = thisWeek();
+      const mission = weeklyOf(week);
+      /** Another wait, another run: a copy of somebody else's is refused. */
+      const win = (from: number) => {
+        for (let wait = from; wait < from + 60; wait += 3) {
+          const g = new Game(mission, mission.site!);
+          for (const code of mission.hints.flatMap((x) => x.en.split(CODE).filter((c, i) => i % 2 && RUNNABLE.test(c)))) run(g, code.startsWith('http:') ? `curl "${code}"` : code);
+          for (let i = 0; i < wait * 30; i++) g.world.step(1 / 30);
+          if (drive(g, 7).state === 'arrived') return g.trace.list;
+        }
+        throw new Error(`nobody gets through week ${week}`);
+      };
+      const before = (await browser()('GET', '/api/weekly')).data;
+      expect(before).toMatchObject({ week, me: null });
+      const a = await join('w1');
+      const b = await join('w2');
+      const deed = (p: typeof a, d: object) => p.go('POST', '/api/deed', { deed: { id: weekId(week), ...d } });
+      expect((await deed(a, { do: 'drive', trace: [] })).data.error).toBe('trace');
+      expect((await a.go('GET', '/api/weekly')).data).toMatchObject({ total: before.total, me: { place: null } });
+      expect((await deed(a, { do: 'hint', i: 0 })).status).toBe(200);
+      const trace = win(0);
+      const won = await deed(a, { do: 'drive', trace });
+      expect(won.data.fresh).toContain('star');
+      expect(won.data.fresh).not.toContain('pure');
+      expect((await deed(b, { do: 'drive', trace })).data.error).toBe('copied');
+      const second = await deed(b, { do: 'drive', trace: win(61) });
+      expect(second.data.fresh).toEqual(expect.arrayContaining(['star', 'pure']));
+      const now = (await b.go('GET', '/api/weekly')).data;
+      expect(now.total).toBe(before.total + 2);
+      expect(now.top.find((r: { me: boolean }) => r.me)).toMatchObject({ name: null, hints: 0 });
+      expect((await a.go('GET', '/api/weekly')).data.top.find((r: { me: boolean }) => r.me).hints).toBe(1);
+      expect(JSON.stringify(now)).not.toContain('userId');
+      // A second run changes nothing, and a week is not a shift.
+      const { seconds } = now.top.find((r: { me: boolean }) => r.me);
+      await store.endWeek(week, b.id, seconds + 50, 3);
+      expect((await b.go('GET', '/api/weekly')).data.top.find((r: { me: boolean }) => r.me)).toMatchObject({ seconds, hints: 0 });
+      expect(await store.daysOf(b.id)).toEqual([]);
+      expect(await store.career(b.id)).toMatchObject({ days: [], sprint: null, weeks: 1, pure: 1 });
+      expect((await browser()('POST', '/api/step', { id: weekId(week), what: 'open' })).status).toBe(200);
+      expect((await store.funnel(today())).weekly!.open).toBeGreaterThan(0);
+      for (const p of [a, b]) await p.go('POST', '/api/delete', { password: 'long enough' });
+      expect((await browser()('GET', '/api/weekly')).data.total).toBe(before.total);
+    });
+
     test('a shift begun yesterday counts for yesterday, and days in a row are counted', async () => {
       const a = await join('d3');
       for (const d of [day - 1, day - 2, day - 4]) await store.startShift(d, a.id);
@@ -663,7 +710,7 @@ describe.each(stores)('accounts in %s', (_, makeStore) => {
       const page = async (id: string, by = browser()) => by('GET', `/api/player?id=${encodeURIComponent(id)}`);
       const seen = (await page(a.handle)).data;
       expect(seen).toMatchObject({ name: a.name, me: false, lamps: { cabinet: [true, true, true], neighbour: [true, false, true] }, levels: [] });
-      expect(Object.keys(seen).sort()).toEqual(['awards', 'lamps', 'levels', 'me', 'name', 'shifts', 'since']);
+      expect(Object.keys(seen).sort()).toEqual(['awards', 'lamps', 'levels', 'me', 'name', 'shifts', 'since', 'weeks']);
       expect(a.handle).toMatch(/^[a-z0-9]{12}$/);
       for (const id of ['', a.id, a.name, '../me', "x' OR 1=1", 'a'.repeat(12), a.handle.toUpperCase()]) expect((await page(id)).data).toEqual({ error: 'gone' });
       const { handle } = (await a.go('POST', '/api/handle', {})).data.user;
@@ -756,6 +803,12 @@ describe.each(stores)('accounts in %s', (_, makeStore) => {
       expect(card).toContain(`/og/${sample.town}.jpg`);
       expect(card).toContain(a.name);
       expect(await html(`/p/${a.handle}`)).toContain(`content="${a.name} · Greenjack"`);
+      const known = await html('/go/neighbour');
+      expect(known).toContain(`content="${byId('neighbour').title.en.replace(/'/g, '&#39;')} · Greenjack"`);
+      expect(known).toContain('/og/veresk.jpg');
+      expect(known).toContain('/go/neighbour');
+      const wrong = await fetch(`${base}/go/nowhere`, { headers: { accept: 'text/html' }, redirect: 'manual' });
+      expect([wrong.status, wrong.headers.get('location')]).toEqual([302, '/']);
       await a.go('POST', '/api/listed', { on: false });
       for (const path of [`/p/${a.handle}`, `/m/${made.slug}`]) expect(await html(path)).not.toContain(a.name);
       await a.go('POST', '/api/listed', { on: true });

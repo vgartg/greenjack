@@ -25,6 +25,8 @@ export function fixView(
   state: FixState,
   onTry: (index: number) => void,
   onNext: () => void,
+  /** The paper of that morning, once the hole is closed. */
+  paper: HTMLElement | undefined,
   /** Comes after the answer, or it would give it away. */
   debrief: () => HTMLElement | null = () => null,
 ): HTMLElement {
@@ -62,7 +64,7 @@ export function fixView(
         )
       : null,
     done && state.news ? h('p', { class: 'goal' }, state.news) : null,
-    done && !state.last ? h('button', { type: 'button', class: 'key', onclick: onNext }, t(state.next)) : null,
+    done && (!state.last || paper) ? h('p', { class: 'after-fix' }, state.last ? null : h('button', { type: 'button', class: 'key', onclick: onNext }, t(state.next)), paper ?? null) : null,
     done && state.last ? h('p', { class: 'goal' }, t(S.allDone)) : null,
     done ? debrief() : null,
   );

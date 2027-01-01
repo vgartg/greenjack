@@ -6,10 +6,13 @@ import type { Mission, Way } from '../missions/types';
 import { chapterOf, storyOf } from '../story';
 import { cast } from '../story/cast';
 import type { Story } from '../story/types';
+import { missionHash } from './addresses';
+import { copyButton } from './answer';
 import { h, refs, rich, type Uses } from './dom';
 import { face } from './face';
 import { getLang, t } from './i18n';
 import { lampHelp, lampList } from './lamps';
+import { addressOf } from './page';
 import type { Speech } from './speech';
 import { fill, S } from './strings';
 
@@ -44,6 +47,7 @@ export function taskView(game: Game, mark: Mark, byHeart: { seen: Record<string,
     'div',
     { class: 'task' },
     h('h2', {}, t(mission.title)),
+    !!story && h('p', { class: 'link-line' }, copyButton(() => addressOf(missionHash(mission)), t(S.missionLink), t(S.copied))),
     place && h('p', { class: 'where' }, place),
     h('div', { class: 'lamp-line' }, lampList(mission, mark), lampHelp(mission)),
     act.banner ?? null,

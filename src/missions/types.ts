@@ -115,6 +115,8 @@ export interface Mission {
   case?: Case;
   /** A mission made for one day, counted from 1970. */
   day?: number;
+  /** The hard one, made for a whole week. */
+  week?: number;
   /** Made by a player: the end of its address. `free` is the sandbox. */
   level?: string;
   /** Everything obeys at once and nothing is counted. */

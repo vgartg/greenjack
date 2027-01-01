@@ -61,7 +61,7 @@ export const docs: Record<DocId, Doc> = {
       [
         e('The account', 'Аккаунт'),
         e('You need to be at least 14. If you are younger, a parent has to make the account. Keep the password and the recovery code to yourself: without them nobody can give the account back to you.', 'Тебе должно быть не меньше 14 лет. Если меньше, аккаунт создаёт родитель. Береги пароль и код восстановления: без них вернуть аккаунт не сможет никто.'),
-        e('The name in the game and the results are seen by everybody: in the rating, in the table of the day, on your page and under missions on the list. That is a part of the game. You can hide them with one tick on the page of the account.', 'Имя в игре и результаты видны всем: в рейтинге, в таблице дня, на твоей странице и под миссиями из общего списка. Это часть игры. Скрыть их можно одной отметкой на странице аккаунта.'),
+        e('The name in the game and the results are seen by everybody: in the rating, in the tables of the day and of the week, on your page and under missions on the list. That is a part of the game. You can hide them with one tick on the page of the account.', 'Имя в игре и результаты видны всем: в рейтинге, в таблицах дня и недели, на твоей странице и под миссиями из общего списка. Это часть игры. Скрыть их можно одной отметкой на странице аккаунта.'),
         e('The name must not insult anybody, advertise, or pass for another person.', 'Имя не должно оскорблять, рекламировать или выдавать тебя за другого человека.'),
       ],
       [

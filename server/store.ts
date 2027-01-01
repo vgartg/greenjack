@@ -94,6 +94,9 @@ export interface Note {
 }
 
 /** One player's shift of one day. */
+/** Missions of the week stand in the same table as the shifts, below zero. */
+export const rowOf = (week: number) => -week;
+
 export interface Shift {
   userId: string;
   started: Date;
@@ -212,6 +215,8 @@ export interface Store {
   shift(day: number, id: string): Promise<Shift | null>;
   /** Stops the clock once. Later calls change nothing. */
   endShift(day: number, id: string, seconds: number, hints: number): Promise<void>;
+  /** This player has got through the mission of a week, so many seconds after it began. Only the first time counts. */
+  endWeek(week: number, id: string, seconds: number, hints: number): Promise<void>;
   /** The fastest of a day, how many there are, and the place of one of them. */
   table(day: number, size: number, id: string | null): Promise<{ top: Place[]; total: number; place: number | null }>;
   /** Players with the most lamps, and the place of one of them. Of two equals the one who got there first is higher. */
@@ -306,12 +311,14 @@ export class MemoryStore implements Store {
     user.awards = { ...awards, ...user.awards };
   }
   async career(id: string) {
-    const done = [...this.shifts.values()].filter((s) => s.userId === id && s.seconds !== null);
-    const fast = done.filter((s) => !s.hints).map((s) => s.seconds!);
+    const all = [...this.shifts.values()].filter((s) => s.userId === id && s.seconds !== null);
+    const fast = all.filter((s) => s.day > 0 && !s.hints).map((s) => s.seconds!);
     const levels = [...this.made.values()];
     return {
       days: await this.daysOf(id),
       sprint: fast.length ? Math.min(...fast) : null,
+      weeks: all.filter((s) => s.day < 0).length,
+      pure: all.filter((s) => s.day < 0 && !s.hints).length,
       guests: new Set(levels.filter((l) => l.userId === id).flatMap((l) => [...l.won])).size,
       visits: levels.filter((l) => l.won.has(id)).length,
     };
@@ -446,6 +453,10 @@ export class MemoryStore implements Store {
     const s = this.shifts.get(`${day} ${id}`);
     if (s?.seconds === null) Object.assign(s, { seconds, hints });
   }
+  async endWeek(week: number, id: string, seconds: number, hints: number) {
+    const key = `${rowOf(week)} ${id}`;
+    if (!this.shifts.has(key)) this.shifts.set(key, { day: rowOf(week), userId: id, started: new Date(), seconds, hints });
+  }
   async table(day: number, size: number, id: string | null) {
     const all = [...this.shifts.values()].filter((s) => s.day === day && s.seconds !== null && !this.users.get(s.userId)!.blocked).sort((a, b) => a.seconds! - b.seconds! || Number(a.userId) - Number(b.userId));
     const top = all.slice(0, size).map(({ userId, seconds, hints }) => {
@@ -465,7 +476,7 @@ export class MemoryStore implements Store {
     };
   }
   async daysOf(id: string) {
-    return [...this.shifts.values()].filter((s) => s.userId === id && s.seconds !== null).map((s) => s.day).sort((a, b) => b - a);
+    return [...this.shifts.values()].filter((s) => s.userId === id && s.seconds !== null && s.day > 0).map((s) => s.day).sort((a, b) => b - a);
   }
   private notes: Note[] = [];
   async appoint(key: string, githubId: string) {
@@ -746,7 +757,9 @@ export class PgStore implements Store {
     const [days, { rows }] = await Promise.all([
       this.daysOf(id),
       this.query<Omit<Career, 'proofs' | 'days'>>(
-        `SELECT (SELECT min(seconds) FROM shifts WHERE user_id = $1 AND hints = 0) AS sprint,
+        `SELECT (SELECT min(seconds) FROM shifts WHERE user_id = $1 AND hints = 0 AND day > 0) AS sprint,
+           (SELECT count(*)::int FROM shifts WHERE user_id = $1 AND day < 0) AS weeks,
+           (SELECT count(*)::int FROM shifts WHERE user_id = $1 AND day < 0 AND hints = 0) AS pure,
            (SELECT count(DISTINCT wins.user_id)::int FROM wins JOIN levels USING (slug) WHERE levels.user_id = $1) AS guests,
            (SELECT count(*)::int FROM wins WHERE user_id = $1) AS visits`,
         [id],
@@ -941,6 +954,9 @@ export class PgStore implements Store {
   async endShift(day: number, id: string, seconds: number, hints: number) {
     await this.query('UPDATE shifts SET seconds = $3, hints = $4 WHERE day = $1 AND user_id = $2 AND seconds IS NULL', [day, id, seconds, hints]);
   }
+  async endWeek(week: number, id: string, seconds: number, hints: number) {
+    await this.query('INSERT INTO shifts (day, user_id, seconds, hints) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING', [rowOf(week), id, seconds, hints]);
+  }
   async table(day: number, size: number, id: string | null) {
     const { rows } = await this.query<Place & { place: number; total: number }>(
       `SELECT * FROM (
@@ -965,7 +981,7 @@ export class PgStore implements Store {
     return { top: rows.filter((r) => r.place <= size).map(({ userId, name, handle, lamps }) => ({ userId, name, handle, lamps })), place: own?.place ?? null, lamps: own?.lamps ?? 0 };
   }
   async daysOf(id: string) {
-    const { rows } = await this.query<{ day: number }>('SELECT day FROM shifts WHERE user_id = $1 AND seconds IS NOT NULL ORDER BY day DESC LIMIT 400', [id]);
+    const { rows } = await this.query<{ day: number }>('SELECT day FROM shifts WHERE user_id = $1 AND seconds IS NOT NULL AND day > 0 ORDER BY day DESC LIMIT 400', [id]);
     return rows.map((r) => r.day);
   }
   async appoint(key: string, githubId: string) {

@@ -1,3 +1,4 @@
+import { isOwed } from '../marks';
 import '@fontsource/old-standard-tt/latin-700.css';
 import '@fontsource/old-standard-tt/cyrillic-700.css';
 import { cities, cityOf, missions, siteOf } from '../cities';
@@ -56,6 +57,7 @@ export class PaperPage extends Page {
   constructor(
     private progress: Progress,
     private onPick: (m: Mission) => void,
+    private onFix: (m: Mission) => void,
   ) {
     super();
   }
@@ -155,6 +157,7 @@ export class PaperPage extends Page {
         beside(out[at - 1], S.paperPrev) ?? null,
         h('a', { class: 'mini', href: PAPER }, t(S.paperAll)),
         beside(out[at + 1], S.paperNext) ?? null,
+        isOwed(m, this.progress.get(m.id)) && h('button', { type: 'button', class: 'key', onclick: () => this.onFix(m) }, t(S.paperFix)),
         h('button', { type: 'button', class: 'mini', onclick: () => this.onPick(m) }, `${t(S.paperAgain)}: ${numberOf(city, nth)}. ${t(m.title)}`),
       ),
     );

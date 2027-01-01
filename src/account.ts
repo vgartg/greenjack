@@ -1,5 +1,5 @@
 import { missions } from './cities';
-import { today } from './daily/days';
+import { today, weekIn } from './daily/days';
 import type { Deed, Proofs } from './deeds';
 import { load, store } from './storage';
 import type { Letter, Step } from './letters';
@@ -93,6 +93,8 @@ export interface Card {
   /** Only on one's own page. */
   guests?: number;
   visits?: number;
+  pure?: number;
+  weeks: number;
 }
 
 /** The shift of the day: the fastest players and how this one is doing. */
@@ -102,6 +104,14 @@ export interface Table {
   top: { name: string | null; handle: string | null; seconds: number; hints: number; me: boolean }[];
   /** `running`: seconds since the start, null before it and after the end. */
   me: { place: number | null; seconds: number | null; hints: number; running: number | null; streak: number } | null;
+}
+
+/** Who has got through the mission of the week, by the time since Monday. */
+export interface WeekTable {
+  week: number;
+  total: number;
+  top: Table['top'];
+  me: { place: number | null } | null;
 }
 
 /** Players with the most lamps. Only those in it and the player at the keyboard are known here. */
@@ -155,6 +165,7 @@ export class Account {
   github = false;
   table: Table | null = null;
   tableFailed = false;
+  week: WeekTable | null = null;
   rating: Rating | null = null;
   ratingFailed = false;
   /** When the shift of today began, by the clock of this computer. */
@@ -220,6 +231,7 @@ export class Account {
             this.onAward(fresh);
           }
           if (this.rating) void this.loadRating();
+          if (weekIn(deed.id) !== null) void this.loadWeek();
         } catch (e) {
           const code = e instanceof ApiError ? e.code : 'server';
           if (!['deed', 'trace', 'copied', 'size'].includes(code)) {
@@ -270,6 +282,19 @@ export class Account {
   loadTable() {
     if (this.state === 'none') return;
     void this.askTable('GET', 'daily').catch(() => {});
+  }
+
+  async loadWeek() {
+    if (this.state === 'none') return;
+    const { state } = this;
+    try {
+      const week = await api<WeekTable>('GET', 'weekly');
+      if (state !== this.state) return;
+      this.week = week;
+    } catch {
+      /* the sheet says that it is on its way */
+    }
+    this.onChange();
   }
 
   async loadRating() {

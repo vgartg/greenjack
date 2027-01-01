@@ -1,7 +1,6 @@
 import { Worker } from 'node:worker_threads';
 import { missions, siteOf } from '../src/cities';
-import { dayOf } from '../src/daily/days';
-import { shiftOf } from '../src/daily/shift';
+import { datedMission } from '../src/daily/find';
 import { examine, type Deed, type Finding } from '../src/deeds';
 import { missionOf, type Level } from '../src/levels';
 import type { Mission } from '../src/missions/types';
@@ -18,8 +17,7 @@ export type Referee = (job: Case) => Promise<Finding>;
 
 export function missionFor({ id, level }: { id: string; level?: Level }): Mission | undefined {
   if (level) return missionOf(level, id);
-  const day = dayOf(id);
-  return day === null ? missions.find((m) => m.id === id) : shiftOf(day);
+  return missions.find((m) => m.id === id) ?? datedMission(id);
 }
 
 export function judge(job: Case): Finding {

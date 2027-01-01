@@ -1,4 +1,4 @@
-import { missions } from '../src/cities';
+import { cityOf, missions } from '../src/cities';
 import { lamps } from '../src/marks';
 import type { StoredLevel, User } from './store';
 
@@ -20,6 +20,15 @@ export function levelCard({ slug, level, author, wins }: StoredLevel): CardText 
   const by = author ? (ru ? `Миссия игрока ${author}.` : `A mission by ${author}.`) : '';
   const won = wins ? (ru ? ` Прошли: ${wins}.` : ` Got through: ${wins}.`) : '';
   return { title: `${level.title} · Greenjack`, about: `${level.brief} ${by}${won}`.trim(), picture: level.town, address: `/m/${slug}` };
+}
+
+const PICTURES = new Set(['kremen', 'polyn', 'solonets', 'veresk', 'yasen', 'zarnitsa', 'zaton', 'zlatov']);
+
+/** A mission of the game. Its weakness stays a secret here as well. */
+export function missionCard(id: string): CardText {
+  const m = missions.find((x) => x.id === id)!;
+  const city = cityOf(m);
+  return { title: `${m.title.en} · Greenjack`, about: m.brief.en, picture: PICTURES.has(city.id) ? city.id : undefined, address: `/go/${id}` };
 }
 
 export function playerCard({ name, handle, proofs, awards }: User): CardText {

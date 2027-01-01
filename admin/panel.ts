@@ -19,12 +19,12 @@ const STATES = { link: 'только по ссылке', asked: 'ждёт про
 const ABOUT: Record<Kind, string> = { stuck: 'Не могу пройти', task: 'Ошибка в задании или подсказке', look: 'Страница работает не так', idea: 'Идея', other: 'Другое' };
 const PATH: Record<Step, string> = { open: 'открыли', try: 'начали', hint: 'взяли подсказку', break: 'получили доступ', won: 'прошли' };
 const titles = new Map(cities.flatMap((c) => c.missions.map((m, i) => [m.id, `${c.name.ru}, ${c === cities[0] ? i : i + 1}. ${m.title.ru}`] as const)));
-const titleOf = (id: string) => titles.get(id) ?? (id === 'level-draft' ? 'черновик в редакторе' : id.startsWith('level-') ? `миссия игрока ${id.slice(6)}` : id.startsWith('day-') ? 'смена дня' : id || 'без миссии');
+const titleOf = (id: string) => titles.get(id) ?? (id === 'level-draft' ? 'черновик в редакторе' : id.startsWith('level-') ? `миссия игрока ${id.slice(6)}` : id.startsWith('day-') || id === 'daily' ? 'смена дня' : id.startsWith('week') ? 'миссия недели' : id || 'без миссии');
 /** Fewer say nothing yet. */
 const ENOUGH = 5;
 const WORDS: Record<string, string> = {
-  'panel opened': 'Вход в админку',
-  'wrong password': 'Неверный пароль в админке',
+  'panel opened': 'Вход в панель администратора',
+  'wrong password': 'Неверный пароль в панели администратора',
   'level open': 'Миссия в общий список',
   'level link': 'Миссия только по ссылке',
   'level hidden': 'Миссия убрана',
@@ -299,7 +299,7 @@ async function show(next: Tab) {
     h(
       'header',
       {},
-      h('h1', {}, 'Greenjack: админка'),
+      h('h1', {}, 'Greenjack: панель администратора'),
       h('button', { type: 'button', class: 'mini', onclick: () => void call('close').then(leave, fail) }, 'Выйти'),
     ),
     h('nav', {}, ...(Object.keys(TABS) as Tab[]).map((x) => h('button', { type: 'button', 'aria-current': x === next ? 'page' : undefined, onclick: () => void show(x) }, TABS[x]))),

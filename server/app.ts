@@ -2,7 +2,8 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { isIPv6 } from 'node:net';
 import { given } from '../src/awards';
 import { missions, siteOf } from '../src/cities';
-import { dayOf, isRecent, today } from '../src/daily/days';
+import { isRecent, mondayOf, thisWeek, today, weekIn } from '../src/daily/days';
+import { datedMission } from '../src/daily/find';
 import { shiftOf } from '../src/daily/shift';
 import { isSlow, readDeed, settle, type Deed, type Finding, type Proofs } from '../src/deeds';
 import { TERMS } from '../src/legal/version';
@@ -15,11 +16,12 @@ import { isRudeName } from '../src/words';
 import { createAdmin, type Tools } from './admin';
 import { authorizeUrl, whoIs, type GithubApp, type GithubUser } from './github';
 import { Limit } from './limits';
-import { levelCard, playerCard, type CardText } from './card';
+import { levelCard, playerCard, type CardText, missionCard } from './card';
 import { isObvious } from '../src/passwords';
 import { atHand, type Referee } from './referee';
 import { Busy, checkPassword, hashPassword, hashRecovery, newHandle, newRecoveryCode, newToken, same, sha256 } from './secrets';
 import type { Agreement, Store, StoredLevel, User } from './store';
+import { rowOf } from './store';
 
 export interface Options {
   store: Store;
@@ -140,7 +142,7 @@ function readLetter(b: Record<string, unknown>): Letter {
   // An address is personal data, and nobody gives it away by mistake.
   if (contact && b.agree !== true) throw new Refuse(400, 'consent');
   const about = plain(b.about, LETTER.about);
-  if (about && !ids.has(about) && !/^(level-[a-z0-9]{12}|level-draft|day-\d{5})$/.test(about)) throw new Refuse(400, 'about');
+  if (about && !ids.has(about) && !/^(level-[a-z0-9]{12}|level-draft|day-\d{5}|week-\d{4})$/.test(about)) throw new Refuse(400, 'about');
   const commands = Array.isArray(b.commands) ? b.commands.slice(-LETTER.commands).map((c) => plain(c, LETTER.command)).filter(Boolean) : [];
   return { kind: b.kind as Kind, text, contact, about, device: plain(b.device, LETTER.device), commands };
 }
@@ -331,6 +333,13 @@ export function createApp({ store, production, github, files, adminFiles, page, 
     };
   }
 
+  /** Who has got through the mission of the week, the first ones on top. */
+  async function weekFor(user: User | null) {
+    const week = thisWeek();
+    const { top, total, place } = await store.table(rowOf(week), TOP, user?.id ?? null);
+    return { week, total, top: top.map(({ userId, ...row }) => ({ ...row, me: userId === user?.id })), me: user && { place } };
+  }
+
   /** The rating: who has the most lamps. The player's own place is told to nobody else. */
   async function ratingFor(user: User | null) {
     const { top, place, lamps } = await store.rating(RATED, user?.id ?? null);
@@ -421,7 +430,7 @@ export function createApp({ store, production, github, files, adminFiles, page, 
       const user = await member(req, res);
       allow(limits.deed, user.id);
       const body = await readJson(req, MAX_RUN);
-      const find = (id: string) => missions.find((m) => m.id === id) ?? (isRecent(id) ? shiftOf(dayOf(id)!) : undefined);
+      const find = (id: string) => missions.find((m) => m.id === id) ?? (isRecent(id) ? datedMission(id) : undefined);
       const deed = readDeed(body.deed, find);
       if (!deed) throw new Refuse(400, 'deed');
       const mission = find(deed.id)!;
@@ -432,6 +441,9 @@ export function createApp({ store, production, github, files, adminFiles, page, 
         if (deed.do === 'drive') await ownRun(user, mission.id, deed.trace);
       }
       const proofs = await store.prove(user.id, (now) => ({ ...recent(now), [mission.id]: settle(mission, Object.hasOwn(now, mission.id) ? now[mission.id] : undefined, deed, finding) }));
+      if (deed.do === 'drive' && weekIn(mission.id) === thisWeek()) {
+        await store.endWeek(thisWeek(), user.id, Math.floor(Date.now() / 1000) - mondayOf(thisWeek()) * 86400, proofs[mission.id].hints);
+      }
       return { proofs: recent(proofs), fresh: await award(user, proofs) };
     },
     /** Anybody may open it, if the player has agreed to that. A page that is closed looks like one that never was. */
@@ -441,7 +453,7 @@ export function createApp({ store, production, github, files, adminFiles, page, 
       const id = queryOf(req).get('id') ?? '';
       const user = SLUG.test(id) ? await store.byHandle(id) : null;
       if (!user || user.blocked || (!user.listed && user.id !== me?.id)) throw new Refuse(404, 'gone');
-      const [{ days, sprint, guests, visits }, levels] = await Promise.all([store.career(user.id), store.levels({ by: user.id })]);
+      const [{ days, sprint, guests, visits, weeks, pure }, levels] = await Promise.all([store.career(user.id), store.levels({ by: user.id })]);
       return {
         name: user.name,
         since: user.created.toISOString().slice(0, 7),
@@ -450,7 +462,8 @@ export function createApp({ store, production, github, files, adminFiles, page, 
         awards: user.awards,
         shifts: { count: days.length, days: days.slice(0, 60), sprint },
         levels: levels.filter((l) => l.state === 'open').map((l) => shown(l, null)),
-        ...(user.id === me?.id && { guests, visits }),
+        weeks,
+        ...(user.id === me?.id && { guests, visits, pure }),
       };
     },
     'POST /api/handle': async (req, res) => {
@@ -486,7 +499,7 @@ export function createApp({ store, production, github, files, adminFiles, page, 
     'POST /api/step': async (req) => {
       const { id, what } = await readJson(req);
       const name = typeof id === 'string' ? id : '';
-      const mission = ids.has(name) ? name : isRecent(name) ? 'daily' : '';
+      const mission = ids.has(name) ? name : isRecent(name) ? (weekIn(name) === null ? 'daily' : 'weekly') : '';
       if (!mission || !STEPS.includes(what as Step)) throw new Refuse(400, 'step');
       allow(limits.step, address(req));
       await store.step(mission, what as Step, today());
@@ -599,6 +612,7 @@ export function createApp({ store, production, github, files, adminFiles, page, 
     },
     'GET /api/rating': async (req, res) => ratingFor(await viewer(req, res)),
     'GET /api/daily': async (req, res) => tableFor(await viewer(req, res)),
+    'GET /api/weekly': async (req, res) => weekFor(await viewer(req, res)),
     'POST /api/daily/start': async (req, res) => {
       const user = await member(req, res);
       allow(limits.shift, user.id);
@@ -802,6 +816,11 @@ export function createApp({ store, production, github, files, adminFiles, page, 
       if (await admin(req, res, path)) return;
       if (req.method !== 'GET' && req.method !== 'HEAD') throw new Refuse(405, 'method');
       if (files?.(req, res, path)) return;
+      const known = /^\/go\/([a-z0-9-]{2,40})$/.exec(path)?.[1];
+      if (known && ids.has(known) && page) {
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' });
+        return res.end(req.method === 'HEAD' ? undefined : page(missionCard(known)));
+      }
       const [, kind, id] = /^\/([mp])\/([a-z0-9]{12})$/.exec(path) ?? [];
       if (kind && page) {
         const card = await cardFor(req, kind, id);

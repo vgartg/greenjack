@@ -1,10 +1,9 @@
 import { ApiError, type Account, type Card } from '../account';
 import { awards, streakOf } from '../awards';
-import { cities, cityOf, isOpen, missions } from '../cities';
+import { missions } from '../cities';
 import { lamps, rankOf } from '../marks';
 import type { Mission } from '../missions/types';
 import type { Progress } from '../progress';
-import { missionsOf, skills } from '../skills';
 import { copyButton } from './answer';
 import { badge } from './badges';
 import { h } from './dom';
@@ -13,6 +12,7 @@ import { lampWord } from './lamps';
 import { levelRow } from './levels';
 import { isPlayer, ME, playerHash } from './names';
 import { addressOf, Page } from './page';
+import { skillMap } from './skillmap';
 import { fill, S } from './strings';
 import { timeOf } from './table';
 
@@ -102,7 +102,13 @@ export class PlayerPage extends Page {
       ),
       own && (account.me ? this.sharing() : account.state === 'guest' && h('div', { class: 'guest' }, h('p', {}, t(S.pageGuest)), h('button', { type: 'button', class: 'key', onclick: this.onSignIn }, t(S.signIn)))),
       (!!card || !!account.me) && this.awards(card),
-      this.skills(own ? this.mine() : proven, own),
+      h(
+        'section',
+        {},
+        // Without a name the page itself is called so.
+        !!(card || account.me) && h('h3', {}, t(S.skills)),
+        skillMap(own ? this.mine() : proven, own ? { solved: this.progress.solved, pick: this.onPick } : null),
+      ),
       !!card?.levels.length && h('section', {}, h('h3', {}, t(S.theirLevels)), h('ul', { class: 'levels' }, ...card.levels.map((l) => levelRow(l)))),
     );
   }
@@ -126,7 +132,7 @@ export class PlayerPage extends Page {
   private awards(card: Card | null) {
     const mine = this.own ? this.account.me : null;
     const given = mine?.awards ?? card?.awards ?? {};
-    const r = mine && { proofs: mine.proofs, days: card?.shifts.days ?? [], sprint: card?.shifts.sprint ?? null, guests: card?.guests ?? 0, visits: card?.visits ?? 0 };
+    const r = mine && { proofs: mine.proofs, days: card?.shifts.days ?? [], sprint: card?.shifts.sprint ?? null, guests: card?.guests ?? 0, visits: card?.visits ?? 0, weeks: card?.weeks ?? 0, pure: card?.pure ?? 0 };
     const has = (id: string) => Object.hasOwn(given, id);
     const list = [...awards.filter((a) => has(a.id)).sort((a, b) => given[b.id] - given[a.id]), ...(r ? awards.filter((a) => !has(a.id)) : [])];
     return h(
@@ -148,47 +154,6 @@ export class PlayerPage extends Page {
             }),
           )
         : h('p', {}, t(S.awardsNone)),
-    );
-  }
-
-  private skills(lit: Lamps, own: boolean) {
-    const open = (m: Mission) => isOpen(cityOf(m), this.progress.solved);
-    return h(
-      'section',
-      {},
-      // Without a name the page itself is called so.
-      !!(this.card || this.account.me) && h('h3', {}, t(S.skills)),
-      h('p', { class: 'note' }, t(own ? S.skillsNote : S.skillsTheirs)),
-      h(
-        'ul',
-        { class: 'skills' },
-        ...skills.map((s) => {
-          const list = missionsOf(s).sort((a, b) => cities.indexOf(cityOf(a)) - cities.indexOf(cityOf(b)));
-          const left = list.filter((m) => !lit[m.id]?.[0]);
-          const next = left.find(open);
-          const done = list.length - left.length;
-          return h(
-            'li',
-            {},
-            h('div', {}, h('b', {}, t(s.name)), h('small', {}, t(s.about))),
-            h(
-              'div',
-              { class: 'squares' },
-              ...list.map((m) => {
-                const on = lit[m.id];
-                const cls = !on?.[0] ? '' : on[2] ? 'clean' : 'helped';
-                // What is ahead stays a secret: the name of the mission says enough.
-                const label = `${t(cityOf(m).name)}: ${t(m.title)}`;
-                return own && open(m)
-                  ? h('button', { type: 'button', class: cls, title: label, 'aria-label': label, onclick: () => this.onPick(m) })
-                  : h('i', { class: cls, title: label });
-              }),
-              h('span', {}, `${done}/${list.length}`),
-            ),
-            own && (next ? h('button', { type: 'button', class: 'train', 'data-key': s.id, onclick: () => this.onPick(next) }, t(S.train)) : h('small', { class: 'after' }, t(left.length ? S.trainShut : S.trainDone))),
-          );
-        }),
-      ),
     );
   }
 }

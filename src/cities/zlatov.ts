@@ -20,7 +20,6 @@ export const zlatov: City = {
     en: 'The capital at sunset, banks on every corner. The car is followed: open the road ahead and shut it behind.',
     ru: 'Столица на закате, банки на каждом углу. За машиной погоня: открывай дорогу впереди и закрывай позади.',
   },
-  after: 'solonets',
   map: new CityMap({
     cols: [6, 15, 22, 27, 38, 45],
     rows: [4, 10, 17, 24, 29],

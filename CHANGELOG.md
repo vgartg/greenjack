@@ -2,6 +2,17 @@
 
 Every release has a tag and a section here. The number stands under the name of the game and leads to its release.
 
+## 2.18.0
+
+- Mission of the week: two holes one after the other and a patrol, new every Monday. There is a list of everybody who got through, and hints are there for those who want them.
+- Five new awards: two for the shift of the day, three for the mission of the week.
+- Towns are sorted into four levels, and the first one of every level is open from the start. Newcomers with experience can pick a town right away.
+- Skill map: ten kinds of holes as streets, every mission a junction on them, and a key to what comes next. Guests have it as well.
+- Every mission has a link of its own, for an article or a video. It opens the mission at once, even in a closed town, and shows a card in messengers.
+- After a win the hole comes first. The newspaper opens once it is closed, and an issue about a hole that is still open has a key back to it.
+- The page no longer reloads itself in the middle of a run when a new version has been put out meanwhile. On the other side that could cut off the night that tests your patch.
+- Names in the tables of the day and of the week are readable in the dark theme. They were links in the blue of the browser.
+
 ## 2.17.1
 
 - The shift of the day and the missions of players open again. They had been broken since 2.15.2.

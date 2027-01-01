@@ -1,8 +1,9 @@
 import type { Account } from '../account';
-import { cities, cityBefore, cityOf, isOpen, toOpen, watch } from '../cities';
+import { cities, cityBefore, cityOf, gradeOf, grades, isOpen, toOpen, watch } from '../cities';
 import type { City } from '../cities/types';
 import { daily } from '../daily';
 import { dayOfMonth } from '../daily/days';
+import { weekly } from '../daily/weekly';
 import { HEIGHT, WIDTH } from '../city/map';
 import { lamps, rankOf, RANKS } from '../marks';
 import type { Mission } from '../missions/types';
@@ -14,20 +15,19 @@ import { t } from './i18n';
 import { lampHelp, lampRow } from './lamps';
 import { freeHash, towns } from '../sandbox';
 import { chapterOf } from '../story';
-import { PAPER, SHELF } from './addresses';
-import { ME } from './names';
+import { PAPER, SHELF, SKILLS } from './addresses';
 import { fill, S } from './strings';
-import { tableView, untilNext } from './table';
+import { tableView, untilMonday, untilNext, weekView } from './table';
 
 export const lampsOf = (progress: Progress, m: Mission) => lamps(progress.get(m.id), m);
 export const countLamps = (progress: Progress, list: Mission[]) =>
   list.reduce((n, m) => n + lampsOf(progress, m).filter(Boolean).length, 0);
 
 /** Day shift is the training run, so the first city counts from zero. */
-export const numberOf = (city: City, index: number) => (city.id === 'daily' ? dayOfMonth(city.missions[index].day!) : city === cities[0] ? index : index + 1);
+export const numberOf = (city: City, index: number) => (city.id === 'weekly' ? '★' : city.id === 'daily' ? dayOfMonth(city.missions[index].day!) : city === cities[0] ? index : index + 1);
 
 /** The city on the plate: the days have one of their own. */
-export const townOf = (m: Mission): City => (m.day ? daily() : m.level ? guestTown(m) : cityOf(m));
+export const townOf = (m: Mission): City => (m.day ? daily() : m.week ? weekly() : m.level ? guestTown(m) : cityOf(m));
 
 let guest: City | null = null;
 /** A mission of a player stands alone in a city of its own. */
@@ -47,7 +47,7 @@ const pictures = new Map<string, HTMLCanvasElement>();
 /** A small board without labels. Painted once: the city does not change. */
 function picture(city: City): HTMLCanvasElement {
   // Tomorrow's shift has another map.
-  const key = city.id === 'daily' ? city.missions.at(-1)!.id : city.id;
+  const key = city.id === 'daily' || city.id === 'weekly' ? city.missions.at(-1)!.id : city.id;
   let c = pictures.get(key);
   if (!c) {
     const unit = 16;
@@ -77,13 +77,13 @@ export class Region {
     return this.dialog.open;
   }
 
-  /** With `days` the shift of the day is on top, whatever is being played. */
-  show(current: Mission, days = false) {
+  /** `on` is the town to begin with: the shift of the day or the mission of the week, whatever is being played. */
+  show(current: Mission, on?: City) {
     this.current = current;
-    if (days) this.chosen = daily();
+    if (on) this.chosen = on;
     else if (!this.open) this.chosen = current.level ? cities[0] : townOf(current);
-    else if (this.chosen.id === 'daily') this.chosen = daily();
-    if (!this.open && this.chosen.id === 'daily') this.account.loadTable();
+    else this.chosen = this.now(this.chosen);
+    if (!this.open) this.load();
     this.render();
     this.dialog.el.querySelector<HTMLElement>('li [aria-current], .stop[aria-pressed=true]')?.focus({ preventScroll: true });
   }
@@ -92,9 +92,19 @@ export class Region {
   refresh() {
     const at = document.activeElement;
     const keep = at?.closest('li') ? 'li [aria-current]' : at?.matches('.close') ? '.close' : '.stop[aria-pressed=true]';
-    if (this.chosen.id === 'daily') this.chosen = daily();
+    this.chosen = this.now(this.chosen);
     this.render();
     this.dialog.el.querySelector<HTMLElement>(keep)?.focus({ preventScroll: true });
+  }
+
+  /** After midnight the sheet may still be open. */
+  private now(city: City) {
+    return city.id === 'daily' ? daily() : city.id === 'weekly' ? weekly() : city;
+  }
+
+  private load() {
+    if (this.chosen.id === 'daily') this.account.loadTable();
+    if (this.chosen.id === 'weekly') void this.account.loadWeek();
   }
 
   private render() {
@@ -111,10 +121,13 @@ export class Region {
         h('progress', { max: String(next ? next.from - rank.from : 1), value: String(next ? count - rank.from : 1) }),
         h('p', {}, next ? fill(t(S.nextRank), { name: t(next.name), n: next.from - count }) : t(S.topRank)),
       ),
-      h('div', { class: 'cities', role: 'group', 'aria-label': t(S.cities) }, ...cities.filter((c) => c !== watch).map((c) => this.stop(c))),
-      h('div', { class: 'cities wide', role: 'group', 'aria-label': t(S.moreWork) }, this.stop(watch), this.stop(daily())),
+      h('div', { class: 'cities', role: 'group', 'aria-label': t(S.cities) }, ...grades.map((g, i) =>
+          h('div', { class: 'grade', role: 'group', 'aria-label': t(g.name), 'data-size': String(g.cities.length) }, h('p', {}, h('b', {}, String(i + 1)), ` ${t(g.name)}`), h('div', {}, ...g.cities.map((c) => this.stop(c)))),
+        ),
+      ),
+      h('div', { class: 'cities wide', role: 'group', 'aria-label': t(S.moreWork) }, this.stop(daily()), this.stop(weekly()), this.stop(watch)),
       this.details(this.chosen),
-      h('nav', { class: 'more-pages' }, this.page(freeHash((towns.find((c) => c === this.chosen) ?? towns[0]).id), t(S.free), t(S.freeAbout)), this.page(PAPER, t(S.paperTitle), fill(t(S.paperHow), { n: all.filter((m) => this.progress.solved(m.id)).length, all: all.length })), this.page(ME, t(S.myPage), t(S.skills)), this.account.state !== 'none' && this.page(SHELF, t(S.levels), t(S.levelsMake))),
+      h('nav', { class: 'more-pages' }, this.page(freeHash((towns.find((c) => c === this.chosen) ?? towns[0]).id), t(S.free), t(S.freeAbout)), this.page(PAPER, t(S.paperTitle), fill(t(S.paperHow), { n: all.filter((m) => this.progress.solved(m.id)).length, all: all.length })), this.page(SKILLS, t(S.skillMap), t(S.skillMapAbout)), this.account.state !== 'none' && this.page(SHELF, t(S.levels), t(S.levelsMake))),
     );
   }
 
@@ -132,7 +145,7 @@ export class Region {
         'aria-pressed': String(city === this.chosen),
         onclick: () => {
           this.chosen = city;
-          if (city.id === 'daily') this.account.loadTable();
+          this.load();
           this.render();
           this.dialog.el.querySelector<HTMLElement>('.stop[aria-pressed=true]')?.focus({ preventScroll: true });
         },
@@ -140,6 +153,7 @@ export class Region {
       picture(city),
       h('b', {}, t(city.name)),
       city.id === 'daily' && h('small', {}, untilNext()),
+      city.id === 'weekly' && h('small', {}, untilMonday()),
       h('span', {}, open ? `${countLamps(this.progress, city.missions)}/${city.missions.length * 3}` : t(S.shutShort)),
     );
   }
@@ -155,7 +169,7 @@ export class Region {
           this.onPick(m);
         },
       },
-      t(this.progress.solved(m.id) ? S.openAgain : S.openShift),
+      t(this.progress.solved(m.id) ? S.openAgain : m.week ? S.openWeek : S.openShift),
     );
   }
 
@@ -163,6 +177,7 @@ export class Region {
     const { progress } = this;
     const before = cityBefore(city);
     const open = isOpen(city, progress.solved);
+    const made = city.id === 'daily' || city.id === 'weekly';
     const done = before?.missions.filter((m) => progress.solved(m.id)).length ?? 0;
     return h(
       'section',
@@ -172,12 +187,14 @@ export class Region {
         { class: 'about' },
         h('h3', {}, t(city.name)),
         h('p', {}, t(city.about)),
-        open && city.id !== 'daily' ? h('p', { class: 'intro' }, t(chapterOf(city.missions[0])!.intro)) : null,
+        made ? null : h('p', { class: 'knows' }, h('b', {}, fill(t(S.gradeOf), { n: gradeOf(city) + 1, all: grades.length })), ` ${t(grades[gradeOf(city)].knows)}`),
+        open && !made ? h('p', { class: 'intro' }, t(chapterOf(city.missions[0])!.intro)) : null,
         open || !before ? null : h('p', { class: 'gate' }, fill(t(S.shut), { city: t(before.name), n: done, all: toOpen(before) })),
-        city.id === 'daily' && this.todayKey(city.missions.at(-1)!),
+        made && this.todayKey(city.missions.at(-1)!),
       ),
       city.id === 'daily' && tableView(this.account, this.onSignIn),
-      h(
+      city.id === 'weekly' && weekView(this.account, this.onSignIn),
+      city.id !== 'weekly' && h(
         'ol',
         {},
         ...city.missions.map((m, i) => {

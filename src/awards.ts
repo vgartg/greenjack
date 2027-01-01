@@ -12,6 +12,9 @@ export interface Career {
   days: number[];
   /** The fastest shift without hints, in seconds. */
   sprint: number | null;
+  /** Missions of the week, and those of them without a hint. */
+  weeks: number;
+  pure: number;
   /** How many others have got through a mission this player has made. */
   guests: number;
   /** Missions of other players this one has got through. */
@@ -122,6 +125,18 @@ export const awards: Award[] = [
     count: (r) => [skills.filter((s) => missionsOf(s).some((m) => solved(r, m.id))).length, skills.length],
   },
   {
+    id: 'shift',
+    name: { en: 'Signed the log', ru: 'Запись в журнале' },
+    how: { en: 'Finish your first shift of the day.', ru: 'Закрой первую смену дня.' },
+    count: (r) => [Math.min(1, r.days.length), 1],
+  },
+  {
+    id: 'shifts',
+    name: { en: 'On the staff', ru: 'В штате' },
+    how: { en: 'Finish ten shifts of the day.', ru: 'Закрой десять смен дня.' },
+    count: (r) => [r.days.length, 10],
+  },
+  {
     id: 'week',
     name: { en: 'Seven days running', ru: 'Семь дней подряд' },
     how: { en: 'Finish the shift of the day seven days in a row.', ru: 'Закрой смену дня семь дней подряд.' },
@@ -138,6 +153,24 @@ export const awards: Award[] = [
     name: { en: 'Five minutes flat', ru: 'За пять минут' },
     how: { en: 'Finish a shift of the day within five minutes and without a hint.', ru: 'Закрой смену дня за пять минут и без подсказок.' },
     count: (r) => [r.sprint !== null && r.sprint <= SPRINT ? 1 : 0, 1],
+  },
+  {
+    id: 'star',
+    name: { en: 'With an asterisk', ru: 'Со звёздочкой' },
+    how: { en: 'Get through a mission of the week before Monday.', ru: 'Пройди миссию недели до понедельника.' },
+    count: (r) => [Math.min(1, r.weeks), 1],
+  },
+  {
+    id: 'pure',
+    name: { en: 'The hard way', ru: 'Своим умом' },
+    how: { en: 'Get through a mission of the week without a hint.', ru: 'Пройди миссию недели без подсказок.' },
+    count: (r) => [Math.min(1, r.pure), 1],
+  },
+  {
+    id: 'stars',
+    name: { en: 'Constellation', ru: 'Созвездие' },
+    how: { en: 'Get through five missions of the week.', ru: 'Пройди пять миссий недели.' },
+    count: (r) => [r.weeks, 5],
   },
   {
     id: 'guest',

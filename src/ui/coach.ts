@@ -35,13 +35,15 @@ interface Acts {
   onSend: () => void;
   onDrive: () => void;
   onSkip: () => void;
+  /** Somebody with experience picks a town. */
+  onChoose: () => void;
 }
 
 /** One thing to do at a time. What it was is told at the end. */
-export function coachView(stage: Stage, failed: boolean, { onSend, onDrive, onSkip }: Acts): HTMLElement {
+export function coachView(stage: Stage, failed: boolean, { onSend, onDrive, onSkip, onChoose }: Acts): HTMLElement {
   const skip = h('button', { type: 'button', class: 'mini', onclick: onSkip }, t(S.coachSkip));
   if (stage === 'send') {
-    return h('div', { class: 'task coach' }, h('h2', {}, t(S.coach1)), h('p', { class: 'brief' }, ...refs(t(S.coach1Text))), h('pre', { class: 'order-line' }, ...paint(FIRST)), h('p', { class: 'keys-row' }, h('button', { type: 'button', class: 'key big', onclick: onSend }, t(S.coachSend)), skip));
+    return h('div', { class: 'task coach' }, h('h2', {}, t(S.coach1)), h('p', { class: 'brief' }, ...refs(t(S.coach1Text))), h('pre', { class: 'order-line' }, ...paint(FIRST)), h('p', { class: 'keys-row' }, h('button', { type: 'button', class: 'key big', onclick: onSend }, t(S.coachSend)), skip), h('p', { class: 'versed' }, `${t(S.coachVersed)} `, h('button', { type: 'button', class: 'mini', onclick: onChoose }, t(S.coachChoose))));
   }
   if (stage === 'drive') {
     return h('div', { class: 'task coach' }, h('h2', {}, t(failed ? S.coachStopped : S.coach2)), h('p', { class: 'brief' }, t(failed ? S.coachAgain : S.coach2Text)), h('p', { class: 'keys-row' }, h('button', { type: 'button', class: 'key big', onclick: onDrive }, t(S.launch)), skip));

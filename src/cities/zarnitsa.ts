@@ -18,7 +18,6 @@ export const zarnitsa: City = {
     en: 'A science town around a lake, a few years ahead of the others. AI helpers, GraphQL, caches and build servers: the holes here are recent ones.',
     ru: 'Наукоград вокруг озера, на несколько лет впереди остальных. ИИ-помощники, GraphQL, кэши и серверы сборки: дыры здесь появились недавно.',
   },
-  after: 'solonets',
   map: new CityMap({
     cols: [6, 14, 21, 30, 38, 45],
     rows: [4, 10, 17, 23, 29],
