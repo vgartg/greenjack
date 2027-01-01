@@ -2,6 +2,10 @@
 
 Every release has a tag and a section here. The number stands under the name of the game and leads to its release.
 
+## 2.16.3
+
+- Every command in the text of a mission goes to the console on a click. `crc HEX`, `xor HEX HEX` and `jwt decode TOKEN` were copied before. What you have to fill in yourself is left off, and the caret waits in its place.
+
 ## 2.16.2
 
 - In a mission that is behind you the passenger tells how it ended, and a key plays the recording of what they said before the trip. A run from memory ends with the last words as well.
