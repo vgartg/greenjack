@@ -8,7 +8,7 @@ const LIST = new URL('voices.json', import.meta.url);
 const CLIPS = new URL('../public/voices/', import.meta.url);
 
 /** Still to be recorded. Their lines are typed out until then. */
-const SILENT = ['towline', 'rolling', 'leap', 'cashvan', 'motorcade', 'transfer', 'extra', 'farewell', 'snapshot', 'pinger', 'nightpass', 'echo', 'cellar', 'letterhead', 'tearoom', 'shopwindow', 'stamps', 'errand', 'blotter', 'everybody'];
+const SILENT: string[] = [];
 
 /** Every line with a short hash of its words: when the words change, the clip has to be made anew. */
 const lines = Object.fromEntries(

@@ -2,6 +2,11 @@
 
 Every release has a tag and a section here. The number stands under the name of the game and leads to its release.
 
+## 2.24.0
+
+- Every mission is spoken now, the big jobs and the other side included: 99 missions in English and Russian.
+- Most of the English voices are new, and some Russian lines have been recorded again with clearer pauses.
+
 ## 2.23.0
 
 - Three big jobs at the end of Zarnitsa, Polyn and Gromada. Each one is a chain of holes with a plan, followed by a drive of its own kind: towing a safe that knocks over patrols on corners, driving up the ramp of a moving lorry, jumping over drawbridges while they open.

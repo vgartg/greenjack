@@ -102,7 +102,7 @@ export function whereabouts(mission: Mission) {
 }
 
 /** Browsers keep a clip for a day. A new recording of the lines needs a new number. */
-const CAST = 3;
+const CAST = 4;
 
 /** Rook drives in every mission, and the player helps Rook. Whoever speaks is the passenger of this trip. */
 function spoken({ id, case: kase }: Mission, { who, say, home }: Story, over: boolean, speech: Speech) {
