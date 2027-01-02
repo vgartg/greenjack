@@ -2,6 +2,10 @@
 
 Every release has a tag and a section here. The number stands under the name of the game and leads to its release.
 
+## 2.24.1
+
+- All the English voices are new now, and each character sounds more alike from mission to mission.
+
 ## 2.24.0
 
 - Every mission is spoken now, the big jobs and the other side included: 99 missions in English and Russian.

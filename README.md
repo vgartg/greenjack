@@ -73,7 +73,7 @@ Zaton shows its devices one at a time, then two together, and ends with missions
 
 Rook drives an orange car for people who would rather not be seen: a card player with five aces, a minister in a wig, a witness, a singer who wants a melon. Each mission has another passenger with a portrait and a few words to say. About once in every town it is the Client, who pays and wears a mask. You are the accomplice nobody has ever met, and from Zlatov on there is a crew and a safe with eight locks. The portraits are drawn by the page as well, from a short description in `src/story/cast.ts`.
 
-The voices are made by neural networks and not by actors. Every character was described in words, age, timbre and manner, and [Qwen3-TTS VoiceDesign](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign) made a voice out of that. The Russian lines are spoken in it by [ESpeech](https://huggingface.co/ESpeech/ESpeech-TTS-1_RL-V2), with the stress of every word set by [RUAccent](https://huggingface.co/ruaccent/accentuator-v2). Most of the English ones come from Qwen3-TTS itself, and a few are still by [Supertonic 3](https://huggingface.co/Supertone/supertonic-3). The clips lie in `public/voices` and are loaded one at a time, only with the sound on.
+The voices are made by neural networks and not by actors. Every character was described in words, age, timbre and manner, and [Qwen3-TTS VoiceDesign](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign) made a voice out of that. The Russian lines are spoken in it by [ESpeech](https://huggingface.co/ESpeech/ESpeech-TTS-1_RL-V2), with the stress of every word set by [RUAccent](https://huggingface.co/ruaccent/accentuator-v2). The English ones come from Qwen3-TTS itself. The clips lie in `public/voices` and are loaded one at a time, only with the sound on.
 
 Under the map runs the radio: the patrols, the control room, people in the street and Rook. They talk about what is happening on the map at that moment. The lines lie in `src/chat`, one per row in both languages, and come after the map has been loaded. A click on the line opens what was said before.
 
@@ -192,6 +192,6 @@ Try these techniques only on systems you own or have permission to test.
 
 ## License
 
-MIT. The clips in `public/voices` are synthetic speech generated with ESpeech and Qwen3-TTS, both under Apache 2.0, and with Supertonic 3, whose weights come under the OpenRAIL-M licence. Keep that note if you reuse them, and do not pass them off as recordings of a person. The fonts in `src/press/fonts` are cut out of Liberation Serif and stay under the SIL Open Font License, see `OFL.txt` there.
+MIT. The clips in `public/voices` are synthetic speech generated with ESpeech and Qwen3-TTS, both under Apache 2.0. Keep that note if you reuse them, and do not pass them off as recordings of a person. The fonts in `src/press/fonts` are cut out of Liberation Serif and stay under the SIL Open Font License, see `OFL.txt` there.
 
 The cities, the people and the break-ins are invented. What that means is written down on the page [What the game is for](https://greenjack.onrender.com/#fiction).
